@@ -1692,3 +1692,39 @@ Management handbook. Existing account consent versions were not changed.
 Full Sail regression suite passed all 1,121 tests (12,088 assertions). Scoped
 Pint and `git diff --check` passed. No route definitions changed.
 Next: owner review of the new wording before production launch.
+
+
+### Durable object storage preparation (1 October 2026)
+
+Implemented configurable original, derivative, watermark, publicity, conversation
+attachment and archive responsibilities using existing Laravel disks. Photo
+receipt/catalogue/gallery paths now honour recorded original disks. GD/ZIP work
+uses private UUID scratch directories and publishes finished results to the
+configured disk; normal success/failure paths clean temporary copies. Watermark
+artwork can be decoded from bounded stored bytes. Existing local fixtures and
+authorisation/release/purchase/family restrictions are preserved.
+
+Large ZIP requests now queue an exact authorised asset snapshot, deduplicate via
+shared cache, and retain the existing secure collection link and completed archive
+records. Collection repeats access checks; queued preparation does not count a
+download. Publicity slides now record a nullable disk identifier; the additive
+local migration ran successfully and down behaviour was reviewed. Database backups
+can upload gzip/manifest to S3; S3 health probes are read-only. Remote S3 roots are
+intentional prefixes and production validation rejects filesystem paths/local
+durable stores. CloudFront viewer-prefix configuration preserves tracked delivery
+and signed HLS cookies.
+
+Verification: full `sail artisan test --compact` passed 1,133 tests and 12,156
+assertions; scoped `sail pint`, `sail artisan route:list` and `git diff --check`
+passed. The new tests exercise remote adapters with filesystem paths forbidden,
+photo receipt, watermark/derivative processing, temporary cleanup including failed
+uploads, queued ZIP contents, conversation access, publicity disks, remote backups,
+unsafe prefixes, signing prefixes and read-only S3 health checks.
+
+See [Durable storage](../handbook/Durable-Storage.md), the complete source occurrence
+inventory and storage decision linked there. No AWS changes or existing file/data
+cutover were performed. Next: enumerate real V2/local files and all database
+references, authorise a verified copy-only cutover, review bucket/CloudFront paths
+and IAM, configure archive-worker retry intervals above 900 seconds, and rehearse
+private delivery plus replacement-instance recovery. These production checks
+remain open; local tests do not prove live AWS integration.

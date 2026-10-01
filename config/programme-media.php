@@ -1,8 +1,8 @@
 <?php
 
 return [
-    // This first transport targets private local storage. Production activation
-    // requires an explicit opt-in and persistent storage/deployment review.
+    // Programme originals and derivatives use the configured durable disks.
+    // Production activation still requires an explicit opt-in after file cutover.
     'uploads_enabled' => env('PROGRAMME_PHOTO_UPLOADS_ENABLED', in_array(env('APP_ENV'), ['local', 'testing'], true)),
     'max_image_pixels' => 60000000,
 ];

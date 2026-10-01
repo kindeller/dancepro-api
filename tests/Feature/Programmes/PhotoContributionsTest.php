@@ -102,6 +102,21 @@ class PhotoContributionsTest extends TestCase
             $this->transformHeadersToServerVars(['Content-Type' => 'image/jpeg', 'Accept' => 'application/json']), $bytes);
     }
 
+    public function test_verified_photo_upload_uses_configured_remote_disk(): void
+    {
+        Storage::fake('local');
+        Storage::fake('s3');
+        config(['durable-storage.disks.originals' => 's3', 'durable-storage.disks.derivatives' => 's3']);
+        $f = $this->fixture(competition: true);
+        $bytes = $this->jpegBytes();
+        $reservation = $this->reserveBytes($f, $bytes);
+        $this->sendBytes($f['event'], $reservation['uuid'], $bytes)->assertOk();
+        $file = ProgrammePhotoFile::where('uuid', $reservation['uuid'])->firstOrFail();
+        $this->assertSame('s3', $file->storage_disk);
+        $this->assertSame($bytes, Storage::disk('s3')->get($file->storage_key));
+        Storage::disk('local')->assertDirectoryEmpty('/');
+    }
+
     public function test_concert_upload_automatically_builds_private_gallery_without_manual_sync(): void
     {
         Storage::fake('local');

@@ -23,6 +23,15 @@ return [
 
     'access_retention_days' => (int) env('DOWNLOAD_ACCESS_RETENTION_DAYS', 180),
 
+    // Viewer paths may map to different private origins. These prefixes include
+    // any disk root unless CloudFront's origin path already supplies it.
+    'cloudfront_disk_paths' => [
+        's3' => env('DOWNLOAD_CLOUDFRONT_DEFAULT_PATH', env('AWS_ROOT', '')),
+        's3_competitions' => env('DOWNLOAD_CLOUDFRONT_COMPETITIONS_PATH', env('AWS_COMPETITIONS_ROOT', '')),
+        's3_concerts' => env('DOWNLOAD_CLOUDFRONT_CONCERTS_PATH', env('AWS_CONCERT_ROOT', '')),
+        's3_concerts_legacy' => env('DOWNLOAD_CLOUDFRONT_LEGACY_PATH', env('AWS_CONCERT_LEGACY_ROOT', '')),
+    ],
+
     'cloudfront' => [
         'domain' => env('DOWNLOAD_CLOUDFRONT_DOMAIN'),
         'key_pair_id' => env('DOWNLOAD_CLOUDFRONT_KEY_PAIR_ID'),

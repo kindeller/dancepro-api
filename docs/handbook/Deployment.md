@@ -422,21 +422,26 @@ Every live deployment runs `php artisan database:backup --prune` after entering
 maintenance mode and before reviewing or running migrations. The command uses
 the configured MySQL/MariaDB connection, passes its password to the dump process
 through the child-process environment rather than command-line arguments, and
-creates a private gzip archive plus SHA-256 manifest beneath
-`storage/app/private/backups/database`. A failed dump, compression, or integrity
-check stops deployment and removes the incomplete artifact.
+creates a private gzip archive plus SHA-256 manifest. With
+`DATABASE_BACKUP_DISK` selecting S3, the command uploads both beneath
+`DATABASE_BACKUP_PREFIX` and removes the local processing workspace. Local
+development keeps the previous `storage/app/private/backups/database` output.
+A failed dump, compression, integrity check or upload stops deployment. See
+[Durable storage](Durable-Storage.md) for configuration and cutover requirements.
 
 Set `DATABASE_BACKUP_ENABLED=true` in production. The server must provide the
 configured `DATABASE_BACKUP_DUMP_BINARY` (normally `mysqldump`), and the backup
-directory must itself be included in encrypted off-server backups. Retention
+disk must be private S3 storage in production. Remote retention requires an
+operator-reviewed S3 policy; `--prune` does not delete S3 objects. Local retention
 only removes expired files matching the command's managed `dancepro-*.sql.gz`
-name; the default is 30 days. The application also schedules
+name; the local default is 30 days. The application also schedules
 `database:backup --prune` daily at `DATABASE_BACKUP_SCHEDULE_TIME` (02:00 by
 default, in `APP_TIMEZONE`). It uses overlap and single-server locks, so the
 production scheduler must run once per minute and the shared cache must support
 atomic locks.
 
-An operator can recheck an archive without exposing its contents:
+An operator can recheck a downloaded temporary copy of an archive without
+exposing its contents:
 
 ```bash
 php artisan database:backup-verify storage/app/private/backups/database/dancepro-YYYY-MM-DD_HH-MM-SS-ID.sql.gz

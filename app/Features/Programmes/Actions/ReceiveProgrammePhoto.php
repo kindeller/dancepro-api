@@ -43,10 +43,11 @@ class ReceiveProgrammePhoto
                     ->where('sha256', $file->sha256)->where('byte_count', $file->byte_count)
                     ->where('status', 'verified')->whereNull('duplicate_of_file_id')->where('id', '!=', $file->id)->first();
                 $key = $file->storage_key ?? $duplicate?->storage_key ?? 'programme-photos/'.$event->uuid.'/'.$gallery->uuid.'/'.$file->uuid.'.jpg';
-                $disk = Storage::disk('local');
+                $diskName = $duplicate?->storage_disk ?? $file->storage_disk ?? config('durable-storage.disks.originals');
+                $disk = Storage::disk($diskName);
                 rewind($temp);
                 if (! $duplicate) {
-                    abort_unless($disk->put($key, $temp, ['visibility' => 'private']), 503, 'Unable to save the photo. Retry it.');
+                    abort_unless($disk->put($key, $temp, []), 503, 'Unable to save the photo. Retry it.');
                 }
                 $stored = $disk->readStream($key);
                 abort_unless(is_resource($stored), 503, 'Unable to verify the saved photo.');
@@ -59,7 +60,7 @@ class ReceiveProgrammePhoto
                 }
                 $firstReceipt = $file->status !== 'verified';
                 $file->update([
-                    'programme_photo_gallery_id' => $gallery->id, 'storage_disk' => 'local', 'storage_key' => $key,
+                    'programme_photo_gallery_id' => $gallery->id, 'storage_disk' => $diskName, 'storage_key' => $key,
                     'status' => 'verified', 'verified_at' => $file->verified_at ?? now(),
                     'uploaded_by_user_id' => $firstReceipt ? $user->id : $file->uploaded_by_user_id,
                     'duplicate_of_file_id' => $duplicate?->id ?? $file->duplicate_of_file_id,

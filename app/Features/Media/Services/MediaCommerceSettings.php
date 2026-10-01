@@ -21,6 +21,7 @@ class MediaCommerceSettings
         'upsell_enabled' => true,
         'watermark_text' => 'DANCEPRO PREVIEW DO NOT COPY',
         'competition_watermark_path' => null,
+        'competition_watermark_disk' => null,
         'receipt_email_subject' => 'Your DancePro order confirmation',
         'receipt_email_body' => 'Thank you for your order. Ready downloads are available in My Media, and pending items will appear when processing is complete.',
         'ready_email_subject' => 'Your DancePro media is ready',

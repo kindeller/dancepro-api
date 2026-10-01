@@ -35,10 +35,13 @@ class DownloadUrlSigner
 
     private function cloudFrontSignedUrl(DownloadLink $downloadLink, int $expiresAt): string
     {
+        $prefix = config('downloads.cloudfront_disk_paths.'.$downloadLink->storage_disk, config('filesystems.disks.'.$downloadLink->storage_disk.'.root', ''));
+        $key = trim((string) $prefix, '/');
+        $key = ($key !== '' ? $key.'/' : '').ltrim($downloadLink->storage_key, '/');
         $resourceUrl = sprintf(
             'https://%s/%s',
             trim((string) config('downloads.cloudfront.domain'), '/'),
-            implode('/', array_map('rawurlencode', explode('/', $downloadLink->storage_key))),
+            implode('/', array_map('rawurlencode', explode('/', $key))),
         );
 
         return (new UrlSigner(

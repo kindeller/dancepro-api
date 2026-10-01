@@ -93,10 +93,35 @@ class ProductionEnvironmentValidationTest extends TestCase
             ->assertFailed();
     }
 
+    public function test_s3_roots_cannot_contain_server_paths_and_all_durable_categories_are_checked(): void
+    {
+        $this->setSecureProductionConfiguration();
+        config(['filesystems.disks.s3.root' => '/var/www/storage/app/private', 'durable-storage.disks.derivatives' => 'local']);
+        $this->artisan('production:validate')
+            ->expectsOutputToContain('derivatives storage must use S3 in production.')
+            ->expectsOutputToContain('S3 disk [s3] root must be an intentional object prefix')
+            ->assertFailed();
+    }
+
+    public function test_s3_configuration_has_empty_remote_roots_instead_of_local_aws_paths(): void
+    {
+        $configuration = require base_path('config/filesystems.php');
+        foreach ($configuration['disks'] as $disk) {
+            if ($disk['driver'] === 's3') {
+                $this->assertStringNotContainsString('storage/', (string) $disk['root']);
+                $this->assertFalse(str_starts_with((string) $disk['root'], '/'));
+            }
+        }
+    }
+
     private function setSecureProductionConfiguration(): void
     {
         $this->app['env'] = 'production';
+        foreach (array_keys(config('durable-storage.disks')) as $responsibility) {
+            config(['durable-storage.disks.'.$responsibility => 's3']);
+        }
         config([
+            'backups.database.disk' => 's3',
             'app.debug' => false,
             'app.key' => 'base64:test-key',
             'app.url' => 'https://dancepro.example',

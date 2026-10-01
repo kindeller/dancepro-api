@@ -77,6 +77,12 @@ final class ProductionDependencyCheck
 
     private function checkStorageDisk(string $diskName, string $label): void
     {
+        if (config("filesystems.disks.{$diskName}.driver") === 's3') {
+            // Operational checks must never create/delete S3 probes implicitly.
+            $this->checkReadableStorageDisk($diskName, $label);
+
+            return;
+        }
         $disk = Storage::disk($diskName);
         $storagePath = 'deployment-health/'.Str::uuid().'.txt';
         try {

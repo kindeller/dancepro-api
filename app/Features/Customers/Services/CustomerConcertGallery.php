@@ -80,7 +80,7 @@ class CustomerConcertGallery
         $asset = $this->assetForReleasedConcert($concert, $assetUuid);
         $key = $preview->key($asset, $size);
 
-        return Storage::disk('local')->response($key, $asset->uuid.'-'.$size.'.jpg', [
+        return Storage::disk(config('durable-storage.disks.derivatives'))->response($key, $asset->uuid.'-'.$size.'.jpg', [
             'Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ], 'inline');
@@ -120,7 +120,7 @@ class CustomerConcertGallery
         abort_unless($asset, 404);
         $key = $preview->key($asset, 'cover');
 
-        return Storage::disk('local')->response($key, $group->uuid.'-cover.jpg', [
+        return Storage::disk(config('durable-storage.disks.derivatives'))->response($key, $group->uuid.'-cover.jpg', [
             'Content-Type' => 'image/jpeg', 'Cache-Control' => 'public, max-age=300',
             'X-Content-Type-Options' => 'nosniff',
         ], 'inline');

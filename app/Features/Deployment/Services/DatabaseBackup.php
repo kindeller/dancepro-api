@@ -2,6 +2,7 @@
 
 namespace App\Features\Deployment\Services;
 
+use App\Shared\Storage\TemporaryWorkspace;
 use Illuminate\Support\Facades\File;
 use RuntimeException;
 use Symfony\Component\Process\ExecutableFinder;
@@ -11,7 +12,7 @@ use Throwable;
 final class DatabaseBackup
 {
     /**
-     * @return array{path:string, manifest:string, bytes:int, sha256:string, removed:int}
+     * @return array{disk:string, path:string, manifest:string, bytes:int, sha256:string, removed:int}
      */
     public function create(bool $prune = false): array
     {
@@ -33,7 +34,11 @@ final class DatabaseBackup
             throw new RuntimeException('The configured database dump executable was not found.');
         }
 
-        $configuredDirectory = (string) config('backups.database.directory');
+        $durableDisk = (string) config('backups.database.disk');
+        $remote = config("filesystems.disks.{$durableDisk}.driver") !== 'local';
+        $configuredDirectory = $remote
+            ? rtrim(config('durable-storage.temporary_directory'), '/').'/backup-'.bin2hex(random_bytes(16))
+            : (string) config('backups.database.directory');
         $directory = str_starts_with($configuredDirectory, DIRECTORY_SEPARATOR)
             ? $configuredDirectory
             : storage_path('app/private/'.trim($configuredDirectory, '/'));
@@ -63,11 +68,19 @@ final class DatabaseBackup
             ], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR).PHP_EOL, true);
             File::chmod($manifestPath, 0600);
 
+            $archiveKey = trim(config('backups.database.prefix'), '/').'/'.basename($archivePath);
+            if ($remote) {
+                $workspace = app(TemporaryWorkspace::class);
+                $workspace->upload($archivePath, $durableDisk, $archiveKey);
+                $workspace->upload($manifestPath, $durableDisk, $archiveKey.'.json');
+            }
+
             return [
-                'path' => $archivePath,
-                'manifest' => $manifestPath,
+                'disk' => $durableDisk,
+                'path' => $remote ? $archiveKey : $archivePath,
+                'manifest' => $remote ? $archiveKey.'.json' : $manifestPath,
                 ...$verification,
-                'removed' => $prune ? $this->prune($directory) : 0,
+                'removed' => $prune && ! $remote ? $this->prune($directory) : 0,
             ];
         } catch (Throwable $exception) {
             File::delete([$sqlPath, $archivePath, $manifestPath]);
@@ -75,6 +88,9 @@ final class DatabaseBackup
             throw $exception;
         } finally {
             File::delete($sqlPath);
+            if ($remote) {
+                File::deleteDirectory($directory);
+            }
         }
     }
 

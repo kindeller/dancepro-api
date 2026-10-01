@@ -113,9 +113,9 @@ class AdminTopPics
         abort_unless(in_array($event->event_type->value, ['competition', 'concert'], true), 404);
         $file = $this->files()->where('galleries.scheduling_event_id', $event->id)
             ->where('programme_photo_files.uuid', $uuid)->select('programme_photo_files.*')->firstOrFail();
-        abort_unless($file->storage_disk === 'local' && Storage::disk('local')->exists($file->storage_key), 404);
+        abort_unless($file->storage_disk && Storage::disk($file->storage_disk)->exists($file->storage_key), 404);
         $this->audit->record($event, $file->contribution->role->uuid, $actor, 'admin_top_pic_download', $file->uuid);
 
-        return Storage::disk('local')->download($file->storage_key, $file->file_name, ['Cache-Control' => 'private, no-store']);
+        return Storage::disk($file->storage_disk)->download($file->storage_key, $file->file_name, ['Cache-Control' => 'private, no-store']);
     }
 }

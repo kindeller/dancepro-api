@@ -56,7 +56,7 @@ return [
 
         's3' => [
             'driver' => $localAwsDisks ? 'local' : 's3',
-            'root' => storage_path('app/local-aws/default'),
+            'root' => $localAwsDisks ? storage_path('app/local-aws/default') : env('AWS_ROOT', ''),
             'serve' => $localAwsDisks,
             'key' => env('AWS_ACCESS_KEY_ID'),
             'secret' => env('AWS_SECRET_ACCESS_KEY'),
@@ -72,7 +72,7 @@ return [
 
         's3_public_uploads' => [
             'driver' => $localAwsDisks ? 'local' : 's3',
-            'root' => storage_path('app/local-aws/public-uploads'),
+            'root' => $localAwsDisks ? storage_path('app/local-aws/public-uploads') : env('AWS_PUBLIC_UPLOADS_ROOT', ''),
             'serve' => $localAwsDisks,
             'key' => env('AWS_PUBLIC_UPLOADS_ACCESS_KEY_ID', env('AWS_ACCESS_KEY_ID')),
             'secret' => env('AWS_PUBLIC_UPLOADS_SECRET_ACCESS_KEY', env('AWS_SECRET_ACCESS_KEY')),
@@ -89,7 +89,7 @@ return [
 
         's3_competitions' => [
             'driver' => $localAwsDisks ? 'local' : 's3',
-            'root' => storage_path('app/local-aws/competitions'),
+            'root' => $localAwsDisks ? storage_path('app/local-aws/competitions') : env('AWS_COMPETITIONS_ROOT', ''),
             'serve' => $localAwsDisks,
             'key' => env('AWS_COMPETITIONS_ACCESS_KEY_ID', env('AWS_ACCESS_KEY_ID')),
             'secret' => env('AWS_COMPETITIONS_SECRET_ACCESS_KEY', env('AWS_SECRET_ACCESS_KEY')),
@@ -100,11 +100,12 @@ return [
             'use_path_style_endpoint' => env('AWS_COMPETITIONS_USE_PATH_STYLE_ENDPOINT', env('AWS_USE_PATH_STYLE_ENDPOINT', false)),
             'throw' => true,
             'report' => true,
+            'persistent' => true,
         ],
 
         's3_concerts' => [
             'driver' => $localAwsDisks ? 'local' : 's3',
-            'root' => storage_path('app/local-aws/concerts'),
+            'root' => $localAwsDisks ? storage_path('app/local-aws/concerts') : env('AWS_CONCERT_ROOT', ''),
             'serve' => $localAwsDisks,
             'key' => env('AWS_CONCERT_ACCESS_KEY_ID', env('AWS_ACCESS_KEY_ID')),
             'secret' => env('AWS_CONCERT_SECRET_ACCESS_KEY', env('AWS_SECRET_ACCESS_KEY')),
@@ -115,11 +116,12 @@ return [
             'use_path_style_endpoint' => env('AWS_CONCERT_USE_PATH_STYLE_ENDPOINT', env('AWS_USE_PATH_STYLE_ENDPOINT', false)),
             'throw' => true,
             'report' => true,
+            'persistent' => true,
         ],
 
         's3_concerts_legacy' => [
             'driver' => $localAwsDisks ? 'local' : 's3',
-            'root' => storage_path('app/local-aws/concerts-legacy'),
+            'root' => $localAwsDisks ? storage_path('app/local-aws/concerts-legacy') : env('AWS_CONCERT_LEGACY_ROOT', ''),
             'serve' => $localAwsDisks,
             'key' => env('AWS_CONCERT_LEGACY_ACCESS_KEY_ID', env('AWS_ACCESS_KEY_ID')),
             'secret' => env('AWS_CONCERT_LEGACY_SECRET_ACCESS_KEY', env('AWS_SECRET_ACCESS_KEY')),
@@ -130,6 +132,7 @@ return [
             'use_path_style_endpoint' => env('AWS_CONCERT_LEGACY_USE_PATH_STYLE_ENDPOINT', env('AWS_USE_PATH_STYLE_ENDPOINT', false)),
             'throw' => true,
             'report' => true,
+            'persistent' => true,
         ],
 
     ],

@@ -29,7 +29,40 @@ sail pint
 Avoid bare `php artisan`, `composer`, or `vendor/bin/pint` commands unless
 explicitly working inside the Sail container.
 
+## Separate redesign clone
+
+This checkout uses Compose project `dancepro-v3` from `.env.example`. Its
+containers are `dancepro-v3-laravel.test-1`, `dancepro-v3-mysql-1`,
+`dancepro-v3-redis-1`, and `dancepro-v3-mailpit-1`. Compose creates the
+`dancepro-v3_sail` network and the `dancepro-v3_sail-mysql` and
+`dancepro-v3_sail-redis` volumes. The MySQL volume belongs only to this
+project. The application, Vite, MySQL, Redis, Mailpit SMTP, and Mailpit UI use
+host ports 8001, 5174, 3307, 6380, 1026, and 8026 respectively. Inside the
+network, the application reaches MySQL at `mysql:3306`.
+
+From this checkout, start with `sail up -d` and stop without deleting data
+with `sail down`. To deliberately reset **only** the V3 database and Redis
+data, first verify `docker volume ls --format '{{.Name}}'` shows the separate
+`dancepro-v3_sail-mysql` and `dancepro-v3_sail-redis` volumes, then run
+`sail down -v`. This removes those V3 volumes. Never use a global Docker prune
+command for this task. Check both environments with `docker compose ls` and
+`docker ps --format 'table {{.Names}}\t{{.Ports}}'`.
+
+For a future V2 migration rehearsal, dump the V2 local database from its own
+checkout with `docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD"
+exec mysqldump -uroot --single-transaction --routines --triggers DB_NAME'
+> /tmp/dancepro-v2.sql` (supply the actual V2 database name). In this V3
+checkout, create a fresh V3 database and import the dump with `docker compose
+exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot
+dancepro_v3' < /tmp/dancepro-v2.sql`, then run
+`sail artisan migrate`. Verify with `sail artisan migrate:status`, application
+tests, and representative records. If the rehearsal fails, reset only V3 as
+above, start it again, and migrate or reimport. Confirm the dump has no
+`CREATE DATABASE` or `USE` statements naming V2 before importing. Never run
+redesign migrations in the V2 checkout.
+
 ## Local media and production isolation
+
 
 With `APP_ENV=local`, all AWS-named filesystem disks are backed by separate
 private folders under `storage/app/local-aws/`. The database continues to use

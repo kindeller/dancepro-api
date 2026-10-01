@@ -33,6 +33,7 @@
     @if($kind === 'concert' && $event->event_date)<p class="lead">{{ $event->event_date->format('j M Y') }}</p>@endif
 </div></section>
 <section class="section"><div class="container">
+    @if(session('status'))<p class="library-note" role="status">{{ session('status') }}</p>@endif
     @if($is_preview)<p class="library-note">Sample layout using local review media. This is not a purchase or download.</p>@endif
     @if(!$is_preview && ($selectedFolder ?? null))
         <div style="margin-bottom:24px"><p class="eyebrow" style="color:#087bab">{{ $selectedFolder['context'] }}</p><h2 style="margin-bottom:5px">{{ $selectedFolder['title'] }}</h2><p class="meta">{{ $selectedFolder['assets']->count() }} {{ Str::plural('file', $selectedFolder['assets']->count()) }}</p></div>

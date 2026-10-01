@@ -43,7 +43,7 @@ class CompetitionSlideTemplates
         $slide = collect($this->promotions($event))->firstWhere('id', $id);
         abort_unless($slide, 404);
         $key = 'publicity/generated/'.$slide['version'].'.png';
-        $disk = Storage::disk('local');
+        $disk = Storage::disk(config('durable-storage.disks.publicity'));
         if ($disk->exists($key)) {
             return $key;
         }

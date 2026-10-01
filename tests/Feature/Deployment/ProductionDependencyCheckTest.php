@@ -3,6 +3,7 @@
 namespace Tests\Feature\Deployment;
 
 use App\Features\Deployment\Services\ProductionDependencyCheck;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
@@ -51,6 +52,19 @@ class ProductionDependencyCheckTest extends TestCase
         ], $checks);
         Storage::disk('local')->assertDirectoryEmpty('deployment-health');
         Storage::disk('public')->assertDirectoryEmpty('deployment-health');
+    }
+
+    public function test_s3_storage_health_probe_is_read_only(): void
+    {
+        $disk = \Mockery::mock(FilesystemAdapter::class);
+        $disk->shouldReceive('directories')->once()->with('deployment-health-probe')->andReturn([]);
+        $disk->shouldReceive('exists')->once()->with('deployment-health/read-access-probe')->andReturn(false);
+        $disk->shouldNotReceive('put');
+        $disk->shouldNotReceive('delete');
+        Storage::set('s3', $disk);
+        config(['filesystems.disks.s3.driver' => 's3']);
+        $method = new \ReflectionMethod(ProductionDependencyCheck::class, 'checkStorageDisk');
+        $method->invoke(app(ProductionDependencyCheck::class), 's3', 'Private storage');
     }
 
     public function test_invalid_concert_signing_key_fails_the_dependency_check(): void

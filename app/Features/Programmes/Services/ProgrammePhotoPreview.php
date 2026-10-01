@@ -6,6 +6,7 @@ use App\Features\Media\Services\MediaWatermarkRenderer;
 use App\Features\Media\Services\MediaWatermarks;
 use App\Features\Programmes\Models\ProgrammePhotoFile;
 use App\Features\Scheduling\Models\SchedulingEvent;
+use App\Shared\Storage\TemporaryWorkspace;
 use GdImage;
 use Illuminate\Support\Facades\Storage;
 
@@ -32,24 +33,18 @@ class ProgrammePhotoPreview
 
     private function derivative(ProgrammePhotoFile $file, int $edge, ?array $watermark, string $prefix, string $version, bool $cover = false): string
     {
-        $disk = Storage::disk('local');
-        abort_unless($file->storage_disk === 'local' && $disk->exists($file->storage_key), 404);
+        $diskName = config('durable-storage.disks.derivatives');
+        $disk = Storage::disk($diskName);
+        abort_unless($file->storage_disk && Storage::disk($file->storage_disk)->exists($file->storage_key), 404);
         $key = $prefix.'/'.$file->uuid.'/'.$version.'.jpg';
-        if ($disk->exists($key)) {
-            return $key;
-        }
-        $disk->makeDirectory(dirname($key));
-        $path = $disk->path($key);
-        $lock = fopen($path.'.lock', 'c');
-        abort_unless(is_resource($lock), 503, 'Unable to prepare photo preview.');
-        try {
-            abort_unless(flock($lock, LOCK_EX), 503, 'Unable to lock photo preview.');
-            if (! is_file($path)) {
-                $this->render($disk->path($file->storage_key), $watermark, $path, $edge, $file->sha256, $cover);
-            }
-        } finally {
-            flock($lock, LOCK_UN);
-            fclose($lock);
+        if (! $disk->exists($key)) {
+            app(TemporaryWorkspace::class)->run(function (string $directory, TemporaryWorkspace $workspace) use ($file, $watermark, $edge, $cover, $diskName, $key): void {
+                $source = $directory.'/source.jpg';
+                $destination = $directory.'/preview.jpg';
+                $workspace->download($file->storage_disk, $file->storage_key, $source);
+                $this->render($source, $watermark, $destination, $edge, $file->sha256, $cover);
+                $workspace->upload($destination, $diskName, $key);
+            });
         }
 
         return $key;

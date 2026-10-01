@@ -200,9 +200,10 @@ class StudioCommunicationHistory
         if (! $file) {
             return;
         }
-        $key = $file->store('studio-communications/'.$message->studio_id.'/'.$message->uuid, 'local');
+        $disk = config('durable-storage.disks.attachments');
+        $key = $file->store('studio-communications/'.$message->studio_id.'/'.$message->uuid, $disk);
         StudioConversationAttachment::create([
-            'studio_conversation_message_id' => $message->id, 'disk' => 'local', 'storage_key' => $key,
+            'studio_conversation_message_id' => $message->id, 'disk' => $disk, 'storage_key' => $key,
             'original_name' => $file->getClientOriginalName(), 'mime_type' => $file->getMimeType() ?: 'application/octet-stream',
             'size_bytes' => $file->getSize(),
         ]);

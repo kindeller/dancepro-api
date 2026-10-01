@@ -67,7 +67,7 @@ class CustomerPrivacyData
         $messages = CustomerSupportMessage::whereHas('conversation', fn ($query) => $query->where('user_id', $customer->id))->get();
         foreach ($messages as $message) {
             if ($path = data_get($message->attachment, 'path')) {
-                Storage::disk('local')->delete($path);
+                Storage::disk(data_get($message->attachment, 'disk', 'local'))->delete($path);
             }
             $message->update(['body' => '[redacted]', 'attachment' => null]);
         }

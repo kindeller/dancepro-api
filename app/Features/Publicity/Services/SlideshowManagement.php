@@ -89,9 +89,10 @@ class SlideshowManagement
             ob_start();
             imagejpeg($output, null, 88);
             $jpeg = ob_get_clean();
+            $data['storage_disk'] = config('durable-storage.disks.publicity');
             $data['image_key'] = 'publicity/slides/'.Str::uuid().'.jpg';
             $data['image_hash'] = hash('sha256', $jpeg);
-            Storage::disk('local')->put($data['image_key'], $jpeg);
+            Storage::disk(config('durable-storage.disks.publicity'))->put($data['image_key'], $jpeg);
         }
         $slide ??= new PublicitySlide(['scheduling_event_id' => $event?->id, 'created_by' => $actor->id]);
         $slide->fill($data)->save();

@@ -20,6 +20,7 @@ return [
 
         'cloudfront' => [
             'domain' => env('CLOUDFRONT_CONCERT_DOMAIN'),
+            'path_prefix' => env('CLOUDFRONT_CONCERT_PATH_PREFIX', env('AWS_CONCERT_ROOT', '')),
             'key_pair_id' => env('CLOUDFRONT_CONCERT_KEY_PAIR_ID'),
             'private_key' => env('CLOUDFRONT_CONCERT_PRIVATE_KEY'),
             'private_key_path' => storage_path(env(

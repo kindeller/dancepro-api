@@ -45,13 +45,13 @@ class AdvertisingVideo
         $key = 'publicity/slides/'.Str::uuid().'.mp4';
         $stream = fopen($file->getRealPath(), 'rb');
         try {
-            if (! Storage::disk('local')->put($key, $stream)) {
+            if (! Storage::disk(config('durable-storage.disks.publicity'))->put($key, $stream)) {
                 throw ValidationException::withMessages(['video' => 'The video could not be saved. Please try again.']);
             }
         } finally {
             fclose($stream);
         }
 
-        return ['video_key' => $key, 'video_hash' => hash_file('sha256', $file->getRealPath()), 'video_bytes' => $file->getSize(), 'video_seconds' => max(1, (int) ceil($seconds)), 'image_key' => null, 'image_hash' => null];
+        return ['storage_disk' => config('durable-storage.disks.publicity'), 'video_key' => $key, 'video_hash' => hash_file('sha256', $file->getRealPath()), 'video_bytes' => $file->getSize(), 'video_seconds' => max(1, (int) ceil($seconds)), 'image_key' => null, 'image_hash' => null];
     }
 }

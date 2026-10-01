@@ -78,11 +78,20 @@ class SlideshowPlaylist
         return $positions;
     }
 
+    public function imageDisk(string $key): string
+    {
+        if (str_starts_with($key, 'slide-')) {
+            return PublicitySlide::where('uuid', substr($key, 6))->firstOrFail()->storage_disk ?: 'local';
+        }
+
+        return config('durable-storage.disks.'.(str_starts_with($key, 'photo-') ? 'derivatives' : 'publicity'));
+    }
+
     public function video(SchedulingEvent $event, string $key): string
     {
         abort_unless(str_starts_with($key, 'slide-'), 404);
         $slide = PublicitySlide::where('uuid', substr($key, 6))->where('enabled', true)->forEvent($event)->firstOrFail();
-        abort_unless($slide->video_key && Storage::disk('local')->exists($slide->video_key), 404);
+        abort_unless($slide->video_key && Storage::disk($slide->storage_disk ?: 'local')->exists($slide->video_key), 404);
 
         return $slide->video_key;
     }
@@ -104,7 +113,7 @@ class SlideshowPlaylist
         abort_unless(str_starts_with($key, 'slide-'), 404);
         $slide = PublicitySlide::where('uuid', substr($key, 6))->where('enabled', true)
             ->forEvent($event)->firstOrFail();
-        abort_unless($slide->image_key && Storage::disk('local')->exists($slide->image_key), 404);
+        abort_unless($slide->image_key && Storage::disk($slide->storage_disk ?: 'local')->exists($slide->image_key), 404);
 
         return $slide->image_key;
     }

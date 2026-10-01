@@ -26,6 +26,9 @@ class ConcertCloudFrontSigner
 
     public function urlFor(string $key): string
     {
+        $prefix = trim((string) config('concerts.playback.cloudfront.path_prefix', ''), '/');
+        $key = ($prefix !== '' ? $prefix.'/' : '').ltrim($key, '/');
+
         return sprintf(
             'https://%s/%s',
             trim((string) config('concerts.playback.cloudfront.domain'), '/'),

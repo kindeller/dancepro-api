@@ -81,11 +81,11 @@ class AdminSlideshowController extends Controller
 
     public function image(AdminTopPicsRequest $request, SchedulingEvent $schedulingEvent, string $key, SlideshowPlaylist $playlist): StreamedResponse
     {
-        return Storage::disk('local')->response($playlist->image($schedulingEvent, $key), null, ['Cache-Control' => 'private, no-store']);
+        return Storage::disk($playlist->imageDisk($key))->response($playlist->image($schedulingEvent, $key), null, ['Cache-Control' => 'private, no-store']);
     }
 
     public function video(AdminTopPicsRequest $request, SchedulingEvent $schedulingEvent, string $key, SlideshowPlaylist $playlist): StreamedResponse
     {
-        return Storage::disk('local')->response($playlist->video($schedulingEvent, $key), null, ['Cache-Control' => 'private, no-store', 'Content-Type' => 'video/mp4']);
+        return Storage::disk($playlist->imageDisk($key))->response($playlist->video($schedulingEvent, $key), null, ['Cache-Control' => 'private, no-store', 'Content-Type' => 'video/mp4']);
     }
 }

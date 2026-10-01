@@ -32,5 +32,5 @@
 @endif
 
 @if(app(\App\Features\Tracking\Services\ConcertEmailRehearsal::class)->capturesLocally())
-    <div style="padding:8px 16px;background:#e1f4fb;color:#143544;text-align:center;font-size:14px" role="status">Local email rehearsal · Emails stay in the test inbox. <a href="http://localhost:8025" target="_blank" rel="noopener">Open test inbox</a></div>
+    <div style="padding:8px 16px;background:#e1f4fb;color:#143544;text-align:center;font-size:14px" role="status">Local email rehearsal · Emails stay in the test inbox. <a href="{{ config('services.local_mailpit_url') }}" target="_blank" rel="noopener">Open test inbox</a></div>
 @endif

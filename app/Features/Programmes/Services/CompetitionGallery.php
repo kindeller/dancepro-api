@@ -89,9 +89,9 @@ class CompetitionGallery
         $gallery = ProgrammePhotoGallery::where('scheduling_event_id', $event->id)->firstOrFail();
         $file = $this->files($gallery)->where('programme_photo_files.uuid', $uuid)->firstOrFail();
         // The current transport stores verified originals only on the private local disk.
-        abort_unless($file->storage_disk === 'local' && Storage::disk('local')->exists($file->storage_key), 404);
+        abort_unless($file->storage_disk && Storage::disk($file->storage_disk)->exists($file->storage_key), 404);
 
-        return Storage::disk('local')->response($this->previews->key($file, $size, $event), $file->uuid.'-'.$size.'.jpg', [
+        return Storage::disk(config('durable-storage.disks.derivatives'))->response($this->previews->key($file, $size, $event), $file->uuid.'-'.$size.'.jpg', [
             'Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ], 'inline');

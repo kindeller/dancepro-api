@@ -15,6 +15,7 @@ use App\Features\Media\Requests\SaveMediaDiscountCodeRequest;
 use App\Features\Media\Requests\SaveMediaPriceListRequest;
 use App\Features\Media\Services\MediaCommerceSettings;
 use App\Features\Media\Services\MediaPriceLists;
+use App\Features\Media\Services\MediaWatermarks;
 use App\Features\Payments\Models\CustomerMediaNotification;
 use App\Features\Payments\Requests\GrantCustomerCreditRequest;
 use App\Features\Payments\Requests\SendMediaNotificationTestRequest;
@@ -124,7 +125,8 @@ class AdminMediaCommerceController extends Controller
         } elseif ($section === 'watermarks') {
             $input = ['watermark_text' => $input['watermark_text']];
             if ($request->hasFile('competition_watermark')) {
-                $input['competition_watermark_path'] = $request->file('competition_watermark')->store('media-watermarks', 'local');
+                $input['competition_watermark_path'] = app(MediaWatermarks::class)->storeArtwork($request->file('competition_watermark'));
+                $input['competition_watermark_disk'] = config('durable-storage.disks.watermarks');
             }
         } else {
             if ($section === 'help') {
@@ -198,9 +200,10 @@ class AdminMediaCommerceController extends Controller
     public function watermark(MediaCommerceSettings $settings): Response
     {
         $path = $settings->get('competition_watermark_path');
-        abort_unless($path && Storage::disk('local')->exists($path), 404);
+        $disk = $settings->get('competition_watermark_disk') ?: 'local';
+        abort_unless($path && Storage::disk($disk)->exists($path), 404);
 
-        return response(Storage::disk('local')->get($path), 200, ['Content-Type' => 'image/png', 'Cache-Control' => 'private, no-store']);
+        return response(Storage::disk($disk)->get($path), 200, ['Content-Type' => 'image/png', 'Cache-Control' => 'private, no-store']);
     }
 
     private function discountCodeValues(SaveMediaDiscountCodeRequest $request): array

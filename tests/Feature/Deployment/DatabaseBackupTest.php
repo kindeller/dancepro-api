@@ -5,6 +5,7 @@ namespace Tests\Feature\Deployment;
 use App\Features\Deployment\Services\DatabaseBackup;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 use Symfony\Component\Process\Exception\ProcessFailedException;
 use Tests\TestCase;
 
@@ -98,6 +99,20 @@ class DatabaseBackupTest extends TestCase
         $this->assertSame(config('app.timezone'), $event->timezone);
         $this->assertTrue($event->withoutOverlapping);
         $this->assertTrue($event->onOneServer);
+    }
+
+    public function test_remote_backup_persists_archive_and_manifest_and_removes_scratch_files(): void
+    {
+        Storage::fake('s3');
+        config(['backups.database.disk' => 's3', 'backups.database.dump_binary' => $this->fakeDumpExecutable(success: true),
+            'durable-storage.temporary_directory' => $this->testDirectory.'/scratch']);
+        $result = app(DatabaseBackup::class)->create(prune: true);
+        $disk = Storage::disk('s3');
+        $disk->assertExists([$result['path'], $result['manifest']]);
+        $this->assertSame($result['sha256'], hash('sha256', $disk->get($result['path'])));
+        $this->assertSame([], File::directories($this->testDirectory.'/scratch'));
+        $this->assertSame(0, $result['removed']);
+        $this->assertStringNotContainsString('storage/', $result['path']);
     }
 
     private function fakeDumpExecutable(bool $success): string

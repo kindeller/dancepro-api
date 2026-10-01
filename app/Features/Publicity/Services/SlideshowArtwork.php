@@ -30,7 +30,7 @@ class SlideshowArtwork
     {
         $data = $this->data($event);
         $key = 'publicity/generated/'.hash('sha256', json_encode($data)).'.jpg';
-        $disk = Storage::disk('local');
+        $disk = Storage::disk(config('durable-storage.disks.publicity'));
         if ($disk->exists($key)) {
             return $key;
         }

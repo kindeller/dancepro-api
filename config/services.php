@@ -40,4 +40,6 @@ return [
         'server_key' => env('GOOGLE_MAPS_SERVER_KEY'),
     ],
 
+    'local_mailpit_url' => env('LOCAL_MAILPIT_URL', 'http://localhost:8025'),
+
 ];

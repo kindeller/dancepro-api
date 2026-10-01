@@ -121,6 +121,26 @@ final class ProductionEnvironmentValidator
         $this->validateLogging($errors);
         $this->validateFilesystem('operations.filesystem_disk', 'OPERATIONS_FILESYSTEM_DISK', $errors, requirePrivate: true, requirePersistent: true);
         $this->validateFilesystem('uploads.public_disk', 'PUBLIC_UPLOAD_DISK', $errors, requirePublic: true, requirePersistent: true);
+        foreach (config('durable-storage.disks') as $responsibility => $disk) {
+            $this->validateFilesystem('durable-storage.disks.'.$responsibility, strtoupper($responsibility).' storage', $errors, requirePrivate: true, requirePersistent: true);
+            $this->require(config("filesystems.disks.{$disk}.driver") === 's3', "{$responsibility} storage must use S3 in production.", $errors);
+        }
+        $this->validateFilesystem('backups.database.disk', 'DATABASE_BACKUP_DISK', $errors, requirePrivate: true, requirePersistent: true);
+        foreach (config('filesystems.disks') as $name => $disk) {
+            if (($disk['driver'] ?? null) !== 's3') {
+                continue;
+            }
+            $root = (string) ($disk['root'] ?? '');
+            $this->require(! str_starts_with($root, '/') && ! str_contains($root, '\\')
+                && ! preg_match('~(^|/)(?:storage|app|\.\.)(/|$)~', $root),
+                "S3 disk [{$name}] root must be an intentional object prefix, never a server filesystem path.", $errors);
+        }
+        foreach (['media.upload_disk', 'media.competition_disk', 'media.legacy_disk', 'operations.filesystem_disk', 'uploads.public_disk', 'backups.database.disk'] as $key) {
+            $disk = config($key);
+            $this->require(config("filesystems.disks.{$disk}.driver") === 's3', "{$key} must use S3 in production.", $errors);
+        }
+        $this->require(in_array(config('cache.default'), ['database', 'redis', 'memcached', 'dynamodb'], true),
+            'CACHE_STORE must use a shared store for archive requests and locks.', $errors);
         $this->validateDownloadSigner($errors);
 
         return $errors;

@@ -29,7 +29,7 @@ class CompetitionOrderCatalogue
             ->orderBy('programme_photo_files.id')->get();
         abort_if($files->isEmpty(), 409, 'This routine has no orderable photos.');
         foreach ($files as $file) {
-            abort_unless($file->storage_disk === 'local' && Storage::disk('local')->exists($file->storage_key), 409,
+            abort_unless($file->storage_disk && Storage::disk($file->storage_disk)->exists($file->storage_key), 409,
                 'A routine photo is temporarily unavailable.');
         }
 
@@ -42,7 +42,7 @@ class CompetitionOrderCatalogue
                 'catalogue_mode' => 'managed',
                 'status' => 'published',
                 'visibility' => 'customer',
-                'storage_disk' => 'local',
+                'storage_disk' => config('durable-storage.disks.originals'),
                 'storage_prefix' => 'programme-photo-galleries/'.$gallery->uuid.'/'.$itemUuid,
                 'published_at' => now(),
                 'metadata' => ['item_uuid' => $itemUuid, 'source' => 'programme_photo_gallery'],
@@ -69,7 +69,7 @@ class CompetitionOrderCatalogue
                     'size_bytes' => $file->byte_count,
                     'mime_type' => 'image/jpeg',
                     'extension' => 'jpg',
-                    'thumbnail_storage_disk' => 'local',
+                    'thumbnail_storage_disk' => config('durable-storage.disks.derivatives'),
                     'thumbnail_storage_key' => $thumbnail,
                     'verified_at' => $file->verified_at,
                     'metadata' => ['programme_photo_file_uuid' => $file->uuid],

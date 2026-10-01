@@ -125,7 +125,7 @@ class ConcertPhotoGallerySetup
         $collection = MediaCollection::firstOrCreate(['uuid' => $uuid], [
             'concert_id' => $concert->id, 'name' => $name ?: 'Photo album', 'media_type' => 'photo',
             'catalogue_mode' => 'managed', 'status' => 'draft', 'visibility' => 'private',
-            'storage_disk' => 'local', 'storage_prefix' => 'programme-photo-galleries/'.$gallery->uuid.'/'.$item['uuid'],
+            'storage_disk' => config('durable-storage.disks.originals'), 'storage_prefix' => 'programme-photo-galleries/'.$gallery->uuid.'/'.$item['uuid'],
             'sort_order' => $position, 'metadata' => ['source' => 'concert_programme_photo_gallery',
                 'item_uuid' => $item['uuid'], 'scheduling_event_uuid' => $event->uuid],
         ]);
@@ -137,7 +137,7 @@ class ConcertPhotoGallerySetup
 
     private function syncAsset(SchedulingEvent $event, MediaCollection $collection, ProgrammePhotoFile $file, int $index): void
     {
-        abort_unless($file->storage_disk === 'local' && Storage::disk('local')->exists($file->storage_key), 409,
+        abort_unless($file->storage_disk && Storage::disk($file->storage_disk)->exists($file->storage_key), 409,
             $file->file_name.' is missing from private storage.');
         $thumbnail = $this->previews->key($file, 'thumbnail', $event);
         $assetUuid = Uuid::uuid5($file->uuid, 'concert-customer-photo')->toString();
@@ -151,7 +151,7 @@ class ConcertPhotoGallerySetup
         MediaAsset::updateOrCreate(['uuid' => $assetUuid], [
             'media_collection_id' => $collection->id, 'media_type' => 'photo',
             'storage_disk' => $file->storage_disk, 'storage_key' => $file->storage_key,
-            'thumbnail_storage_disk' => 'local', 'thumbnail_storage_key' => $thumbnail,
+            'thumbnail_storage_disk' => config('durable-storage.disks.derivatives'), 'thumbnail_storage_key' => $thumbnail,
             'original_filename' => $file->file_name, 'display_name' => $asset?->display_name ?? $file->file_name,
             'status' => $asset?->status ?? 'available', 'is_visible' => $asset?->is_visible ?? ($collection->published_at === null), 'sort_order' => $asset?->sort_order ?? $index,
             'size_bytes' => $file->byte_count, 'mime_type' => 'image/jpeg', 'extension' => 'jpg',

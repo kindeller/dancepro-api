@@ -214,7 +214,7 @@ Schedule::command('shifts:record-scheduled-finishes')->everyMinute()->withoutOve
 
 Artisan::command('tracker:rehearse-email {delivery : Delivery UUID} {--at= : Simulated date/time for this message only}', function (RehearseConcertEmail $rehearse): int {
     $delivery = $rehearse->execute($this->argument('delivery'), $this->option('at'));
-    $this->info('Test email status: '.$delivery->status.'. Local inbox: http://localhost:8025');
+    $this->info('Test email status: '.$delivery->status.'. Local inbox: '.config('services.local_mailpit_url'));
 
     return self::SUCCESS;
 })->purpose('Capture one simulated tracker email locally without processing other queued jobs');

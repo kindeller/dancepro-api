@@ -63,9 +63,9 @@ class AdminConcertPhotoGalleryController extends Controller
         abort_unless($schedulingEvent->event_type->value === 'concert', 404);
         $gallery = ProgrammePhotoGallery::where('scheduling_event_id', $schedulingEvent->id)->firstOrFail();
         $file = ProgrammePhotoFile::inGallery($gallery)->where('programme_photo_files.uuid', $photo)->firstOrFail();
-        abort_unless($file->storage_disk === 'local' && Storage::disk('local')->exists($file->storage_key), 404);
+        abort_unless($file->storage_disk && Storage::disk($file->storage_disk)->exists($file->storage_key), 404);
 
-        return Storage::disk('local')->response($preview->key($file, $request->validated('size', 'preview'), $schedulingEvent),
+        return Storage::disk(config('durable-storage.disks.derivatives'))->response($preview->key($file, $request->validated('size', 'preview'), $schedulingEvent),
             $file->uuid.'.jpg', ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, no-store'], 'inline');
     }
 

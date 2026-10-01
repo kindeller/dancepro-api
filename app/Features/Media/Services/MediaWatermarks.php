@@ -31,7 +31,7 @@ class MediaWatermarks
             return MediaWatermark::create([
                 'name' => $input['name'], 'gallery_type' => $input['gallery_type'], 'mode' => $input['mode'],
                 'text' => $input['mode'] === 'text' ? $input['text'] : null,
-                'storage_disk' => $key ? 'local' : null, 'storage_key' => $key,
+                'storage_disk' => $key ? config('durable-storage.disks.watermarks') : null, 'storage_key' => $key,
                 'is_default' => $input['is_default'], 'is_active' => true, 'created_by_user_id' => $actor->id,
             ]);
         });
@@ -65,7 +65,7 @@ class MediaWatermarks
         }
 
         $key = 'media-watermarks/library/'.Str::uuid().'.png';
-        if (! Storage::disk('local')->put($key, $bytes)) {
+        if (! Storage::disk(config('durable-storage.disks.watermarks'))->put($key, $bytes)) {
             throw ValidationException::withMessages(['artwork' => 'The watermark PNG could not be stored.']);
         }
 
@@ -134,14 +134,21 @@ class MediaWatermarks
         }
     }
 
+    public function artworkBytes(string $disk, string $key): string
+    {
+        abort_unless(Storage::disk($disk)->size($key) <= 16 * 1024 * 1024, 503, 'Watermark artwork is too large.');
+
+        return Storage::disk($disk)->get($key);
+    }
+
     private function descriptor(?MediaWatermark $watermark, string $fallback): array
     {
         if ($watermark?->mode === 'image' && $watermark->storage_disk && $watermark->storage_key
             && Storage::disk($watermark->storage_disk)->exists($watermark->storage_key)) {
-            $path = Storage::disk($watermark->storage_disk)->path($watermark->storage_key);
+            $bytes = $this->artworkBytes($watermark->storage_disk, $watermark->storage_key);
 
-            return ['mode' => 'image', 'path' => $path, 'text' => null,
-                'fingerprint' => $watermark->uuid.':'.hash_file('sha256', $path)];
+            return ['mode' => 'image', 'bytes' => $bytes, 'path' => null, 'text' => null,
+                'fingerprint' => $watermark->uuid.':'.hash('sha256', $bytes)];
         }
         if ($watermark?->mode === 'text' && $watermark->text) {
             return ['mode' => 'text', 'path' => null, 'text' => $watermark->text,
@@ -149,8 +156,14 @@ class MediaWatermarks
         }
         if ($fallback === 'competition') {
             $configured = app(MediaCommerceSettings::class)->get('competition_watermark_path');
-            $path = $configured && Storage::disk('local')->exists($configured)
-                ? Storage::disk('local')->path($configured) : resource_path('images/watermarks/competition-2026.png');
+            $disk = app(MediaCommerceSettings::class)->get('competition_watermark_disk') ?: 'local';
+            if ($configured && Storage::disk($disk)->exists($configured)) {
+                $bytes = $this->artworkBytes($disk, $configured);
+
+                return ['mode' => 'image', 'bytes' => $bytes, 'path' => null, 'text' => null,
+                    'fingerprint' => 'legacy:'.hash('sha256', $bytes)];
+            }
+            $path = resource_path('images/watermarks/competition-2026.png');
             abort_unless(is_file($path), 503, 'The competition watermark is unavailable.');
 
             return ['mode' => 'image', 'path' => $path, 'text' => null,

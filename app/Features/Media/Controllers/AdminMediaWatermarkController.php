@@ -50,7 +50,7 @@ class AdminMediaWatermarkController extends Controller
         abort_unless($watermark->mode === 'text' || ($watermark->storage_disk && $watermark->storage_key
             && Storage::disk($watermark->storage_disk)->exists($watermark->storage_key)), 404);
         $descriptor = $watermark->mode === 'image'
-            ? ['mode' => 'image', 'path' => Storage::disk($watermark->storage_disk)->path($watermark->storage_key), 'text' => null]
+            ? ['mode' => 'image', 'bytes' => app(MediaWatermarks::class)->artworkBytes($watermark->storage_disk, $watermark->storage_key), 'text' => null]
             : ['mode' => 'text', 'path' => null, 'text' => $watermark->text];
         $renderer->apply($image, $descriptor);
         ob_start();

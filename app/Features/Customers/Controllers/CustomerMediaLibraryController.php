@@ -11,6 +11,7 @@ use App\Features\Media\Services\StoredGalleryCover;
 use App\Features\Orders\Actions\RecordPurchasedMediaDownload;
 use App\Features\Orders\Services\AuthorizePurchasedMediaDownload;
 use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -56,7 +57,7 @@ class CustomerMediaLibraryController extends Controller
             'X-Content-Type-Options' => 'nosniff'], 'inline');
     }
 
-    public function downloadAll(CustomerCompetitionsRequest $request, string $kind, string $event, CustomerPurchasedMedia $purchases, CustomerMediaArchives $archives, RecordPurchasedMediaDownload $record): StreamedResponse
+    public function downloadAll(CustomerCompetitionsRequest $request, string $kind, string $event, CustomerPurchasedMedia $purchases, CustomerMediaArchives $archives, RecordPurchasedMediaDownload $record): StreamedResponse|RedirectResponse
     {
         $album = $purchases->albumForUser($request->user(), $kind, $event, $request->validated('routine'));
         $assets = $album['assets'];
@@ -67,7 +68,10 @@ class CustomerMediaLibraryController extends Controller
             }
         }
         $archiveTitle = $album['selectedFolder']['title'] ?? $album['title'];
-        $archive = $archives->archive($request->user(), $kind, $event, $archiveTitle, $assets);
+        $archive = $archives->request($request->user(), $kind, $event, $archiveTitle, $assets);
+        if (! $archive) {
+            return back()->with('status', 'Your archive is being prepared. Use Download all again shortly to collect it.');
+        }
         foreach ($assets as $asset) {
             if ($entitlement = $album['entitlementByAsset']->get($asset->id)) {
                 $record->execute($request->user(), $entitlement, $asset, $request);

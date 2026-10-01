@@ -44,6 +44,19 @@ class DownloadUrlSignerTest extends TestCase
         $this->assertSame('https://s3.example.test/competition/video.mp4?signature=test', $url);
     }
 
+    public function test_cloudfront_viewer_path_includes_configured_disk_prefix(): void
+    {
+        $key = openssl_pkey_new(['private_key_bits' => 2048]);
+        openssl_pkey_export($key, $pem);
+        config(['downloads.cloudfront.domain' => 'downloads.dancepro.test',
+            'downloads.cloudfront.key_pair_id' => 'TEST', 'downloads.cloudfront.private_key' => $pem,
+            'downloads.cloudfront_disk_paths.s3_competitions' => 'media/competitions']);
+        $link = DownloadLink::factory()->create(['storage_disk' => 's3_competitions', 'storage_key' => '2026/show/video one.mp4']);
+        $url = app(DownloadUrlSigner::class)->signedUrl($link);
+        $this->assertSame('/media/competitions/2026/show/video%20one.mp4', parse_url($url, PHP_URL_PATH));
+        $this->assertStringNotContainsString('storage/app', $url);
+    }
+
     public function test_cloudfront_urls_use_a_valid_canned_policy_signature(): void
     {
         $privateKey = openssl_pkey_new([

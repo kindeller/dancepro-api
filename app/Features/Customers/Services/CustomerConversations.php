@@ -91,16 +91,17 @@ class CustomerConversations
         if (! $file) {
             return;
         }
-        $path = $file->store('customer-messages/'.$message->uuid, 'local');
+        $disk = config('durable-storage.disks.attachments');
+        $path = $file->store('customer-messages/'.$message->uuid, $disk);
         throw_unless($path, \RuntimeException::class, 'The attachment could not be saved. Please try again.');
-        $message->update(['attachment' => ['path' => $path, 'name' => basename($file->getClientOriginalName()), 'size' => $file->getSize()]]);
+        $message->update(['attachment' => ['disk' => $disk, 'path' => $path, 'name' => basename($file->getClientOriginalName()), 'size' => $file->getSize()]]);
     }
 
     public function attachment(CustomerSupportMessage $message, User $user, bool $admin = false)
     {
         $admin ? abort_unless($user->canAccessAdmin(), 403) : $this->assertOwner($message->conversation, $user);
-        abort_unless($message->attachment && Storage::disk('local')->exists($message->attachment['path']), 404);
+        abort_unless($message->attachment && Storage::disk($message->attachment['disk'] ?? 'local')->exists($message->attachment['path']), 404);
 
-        return Storage::disk('local')->download($message->attachment['path'], $message->attachment['name'], ['X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store']);
+        return Storage::disk($message->attachment['disk'] ?? 'local')->download($message->attachment['path'], $message->attachment['name'], ['X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store']);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Features\Media\Services;
 
+use App\Shared\Storage\TemporaryWorkspace;
 use GdImage;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -16,19 +17,14 @@ class StoredGalleryCover
     {
         $watermark = $this->watermarks->galleryCover();
         $key = 'gallery-covers/'.hash('sha256', json_encode([$disk, $sourceKey, $revision, $watermark['fingerprint']])).'.jpg';
-        $cache = Storage::disk('local');
-        $cache->makeDirectory(dirname($key));
-        $destination = $cache->path($key);
-        $lock = fopen($destination.'.lock', 'c');
-        abort_unless(is_resource($lock), 503);
-        try {
-            abort_unless(flock($lock, LOCK_EX), 503);
-            if (! is_file($destination)) {
+        $diskName = config('durable-storage.disks.derivatives');
+        $cache = Storage::disk($diskName);
+        if (! $cache->exists($key)) {
+            app(TemporaryWorkspace::class)->run(function (string $directory, TemporaryWorkspace $workspace) use ($disk, $sourceKey, $watermark, $diskName, $key): void {
+                $destination = $directory.'/cover.jpg';
                 $this->render($disk, $sourceKey, $destination, $watermark);
-            }
-        } finally {
-            flock($lock, LOCK_UN);
-            fclose($lock);
+                $workspace->upload($destination, $diskName, $key);
+            });
         }
 
         return $cache->response($key, 'cover.jpg', ['Content-Type' => 'image/jpeg',

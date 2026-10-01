@@ -23,7 +23,7 @@ class MediaWatermarkRenderer
     public function apply(GdImage $image, array $watermark): void
     {
         if ($watermark['mode'] === 'image') {
-            $mark = @imagecreatefrompng($watermark['path']);
+            $mark = isset($watermark['bytes']) ? @imagecreatefromstring($watermark['bytes']) : @imagecreatefrompng($watermark['path']);
             abort_unless($mark instanceof GdImage, 503, 'Watermark artwork cannot be decoded.');
             $scale = isset($watermark['width_ratio'])
                 ? min(imagesx($image) * $watermark['width_ratio'] / imagesx($mark), imagesy($image) * 0.8 / imagesy($mark))

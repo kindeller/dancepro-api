@@ -5,6 +5,7 @@ namespace App\Features\Customers\Services;
 use App\Features\Media\Models\MediaAsset;
 use App\Features\Media\Services\MediaWatermarkRenderer;
 use App\Features\Media\Services\MediaWatermarks;
+use App\Shared\Storage\TemporaryWorkspace;
 use GdImage;
 use Illuminate\Support\Facades\Storage;
 
@@ -14,33 +15,26 @@ class ConcertPhotoPreview
 
     public function key(MediaAsset $asset, string $size): string
     {
-        abort_unless($asset->storage_disk === 'local' && $asset->mime_type === 'image/jpeg', 404);
-        $disk = Storage::disk('local');
-        abort_unless($disk->exists($asset->storage_key), 404);
-        $source = $disk->path($asset->storage_key);
-        $digest = hash_file('sha256', $source);
-        abort_unless($digest !== false, 503);
-        $edge = $size === 'cover' ? 600 : ($size === 'thumbnail' ? 480 : 1600);
-        $watermark = $size === 'cover' ? $this->watermarks->galleryCover() : $this->watermarks->concert($asset->collection);
-        $key = 'concert-previews/'.$asset->uuid.'/'.hash('sha256', 'v3:'.$digest.':'.$edge.':'.$watermark['fingerprint']).'.jpg';
-        if ($disk->exists($key)) {
-            return $key;
-        }
-        $disk->makeDirectory(dirname($key));
-        $destination = $disk->path($key);
-        $lock = fopen($destination.'.lock', 'c');
-        abort_unless(is_resource($lock), 503);
-        try {
-            abort_unless(flock($lock, LOCK_EX), 503);
-            if (! is_file($destination)) {
-                $this->render($source, $destination, $edge, $watermark, $size === 'cover');
-            }
-        } finally {
-            flock($lock, LOCK_UN);
-            fclose($lock);
-        }
+        abort_unless($asset->storage_disk && $asset->mime_type === 'image/jpeg', 404);
+        abort_unless(Storage::disk($asset->storage_disk)->exists($asset->storage_key), 404);
 
-        return $key;
+        return app(TemporaryWorkspace::class)->run(function (string $directory, TemporaryWorkspace $workspace) use ($asset, $size): string {
+            $source = $directory.'/source.jpg';
+            $destination = $directory.'/preview.jpg';
+            $workspace->download($asset->storage_disk, $asset->storage_key, $source);
+            $digest = hash_file('sha256', $source);
+            abort_unless($digest !== false, 503);
+            $edge = $size === 'cover' ? 600 : ($size === 'thumbnail' ? 480 : 1600);
+            $watermark = $size === 'cover' ? $this->watermarks->galleryCover() : $this->watermarks->concert($asset->collection);
+            $key = 'concert-previews/'.$asset->uuid.'/'.hash('sha256', 'v3:'.$digest.':'.$edge.':'.$watermark['fingerprint']).'.jpg';
+            $diskName = config('durable-storage.disks.derivatives');
+            if (! Storage::disk($diskName)->exists($key)) {
+                $this->render($source, $destination, $edge, $watermark, $size === 'cover');
+                $workspace->upload($destination, $diskName, $key);
+            }
+
+            return $key;
+        });
     }
 
     private function render(string $source, string $destination, int $edge, array $watermark, bool $cover): void

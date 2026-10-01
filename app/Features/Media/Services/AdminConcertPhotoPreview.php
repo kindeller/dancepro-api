@@ -27,7 +27,7 @@ class AdminConcertPhotoPreview
         if ($size === 'cover') {
             $key = app(ConcertPhotoPreview::class)->key($asset, 'cover');
 
-            return Storage::disk('local')->response($key, $asset->uuid.'-cover.jpg',
+            return Storage::disk(config('durable-storage.disks.derivatives'))->response($key, $asset->uuid.'-cover.jpg',
                 ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, no-store'], 'inline');
         }
 

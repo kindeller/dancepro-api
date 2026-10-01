@@ -56,7 +56,7 @@ class ScreenController extends Controller
         $screen = $request->screen();
         abort_unless($screen->paired_at && $screen->event && $screen->event->event_type->value === 'competition' && ! $screen->event->cancelled_at && $management->settings($screen->event)->enabled, 403);
 
-        return Storage::disk('local')->response($playlist->image($screen->event, $key), null, ['Cache-Control' => 'private, no-store']);
+        return Storage::disk($playlist->imageDisk($key))->response($playlist->image($screen->event, $key), null, ['Cache-Control' => 'private, no-store']);
     }
 
     public function video(ScreenRequest $request, string $key, SlideshowPlaylist $playlist, SlideshowManagement $management): StreamedResponse
@@ -64,6 +64,6 @@ class ScreenController extends Controller
         $screen = $request->screen();
         abort_unless($screen->paired_at && $screen->event && $screen->event->event_type->value === 'competition' && ! $screen->event->cancelled_at && $management->settings($screen->event)->enabled, 403);
 
-        return Storage::disk('local')->response($playlist->video($screen->event, $key), null, ['Cache-Control' => 'private, no-store', 'Content-Type' => 'video/mp4']);
+        return Storage::disk($playlist->imageDisk($key))->response($playlist->video($screen->event, $key), null, ['Cache-Control' => 'private, no-store', 'Content-Type' => 'video/mp4']);
     }
 }

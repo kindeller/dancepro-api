@@ -2511,3 +2511,14 @@ Task 1.3 keeps the family and role-seat badges, using consecutive seat ranges (f
 
 
 Concert-week email (task 1.4) uses the same compact seat formatter as the tracker. Event-detail email blocks list each role on its own line, for example Photographer P1: J15 and Videographer V: J16-20. The shared renderer also keeps other event-detail emails consistent; previously frozen/sent message bodies are retained.
+
+
+### Production storage implementation (1 October 2026)
+
+Durable media, generated derivatives, watermarks, attachments and archives now use
+configurable logical filesystem responsibilities; private processing copies remain
+temporary on EC2. Large customer archives can be queued without bypassing purchase
+or family access checks. Existing local development and protected delivery remain
+available. See [Durable storage](../handbook/Durable-Storage.md) for the source
+audit, disk/environment layout, CloudFront mapping and required existing-file
+cutover. Live AWS transfer, recovery and delivery validation remain pending.
