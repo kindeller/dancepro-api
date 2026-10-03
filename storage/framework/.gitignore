@@ -7,3 +7,9 @@ routes.php
 routes.scanned.php
 schedule-*
 services.json
+deployment.lock
+scheduler.lock
+/media-processing/
+/pdf-processing/
+/uploads/
+/tmp/

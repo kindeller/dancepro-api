@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# Install as /usr/local/bin/dancepro-mysqldump-rds. The application passes
+# connection arguments and MYSQL_PWD to this process; never echo them.
+exec /usr/bin/mysqldump --set-gtid-purged=OFF --ssl-mode=VERIFY_IDENTITY \
+    --ssl-ca=/etc/ssl/certs/rds-global-bundle.pem "$@"

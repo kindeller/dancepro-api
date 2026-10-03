@@ -79,11 +79,25 @@ final class ProductionEnvironmentValidator
             'CACHE_STORE must use a persistent store.',
             $errors,
         );
+        $queue = config('queue.connections.'.config('queue.default'), []);
         $this->require(
-            ! in_array(config('queue.default'), ['sync', 'null'], true),
+            in_array($queue['driver'] ?? null, ['database', 'redis', 'beanstalkd', 'sqs'], true),
             'QUEUE_CONNECTION must use an asynchronous persistent connection.',
             $errors,
         );
+        $this->require(($queue['queue'] ?? null) === 'default',
+            'The general worker requires the default queue name.', $errors);
+        if (in_array($queue['driver'] ?? null, ['database', 'redis', 'beanstalkd'], true)) {
+            $this->require((int) ($queue['retry_after'] ?? 0) > 900,
+                'The general queue retry_after must exceed the 900-second archive timeout.', $errors);
+        }
+        $programmes = config('queue.connections.programmes', []);
+        $this->require(($programmes['driver'] ?? null) === 'database'
+            && ($programmes['queue'] ?? null) === 'programmes'
+            && (int) ($programmes['retry_after'] ?? 0) > 180,
+            'The programmes database queue must reserve jobs for longer than its 180-second timeout.', $errors);
+        $this->require(config('app.maintenance.driver') === 'file',
+            'APP_MAINTENANCE_DRIVER must be file for the systemd maintenance guard.', $errors);
 
         $this->require(filled(config('services.google_maps.server_key')), 'GOOGLE_MAPS_SERVER_KEY must be configured for mobile address search.', $errors);
         $this->require(

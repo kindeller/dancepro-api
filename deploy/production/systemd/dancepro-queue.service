@@ -1,0 +1,24 @@
+[Unit]
+Description=DancePro general Laravel queue
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=!/var/www/dancepro-api/storage/framework/down
+
+[Service]
+Type=simple
+User=dancepro
+Group=www-data
+WorkingDirectory=/var/www/dancepro-api
+ExecStart=/usr/bin/php8.5 artisan queue:work --queue=default --sleep=3 --tries=3 --timeout=900 --memory=512 --max-time=3600
+Restart=always
+RestartSec=5
+KillSignal=SIGTERM
+KillMode=mixed
+TimeoutStopSec=960
+UMask=0027
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=dancepro-queue
+
+[Install]
+WantedBy=multi-user.target

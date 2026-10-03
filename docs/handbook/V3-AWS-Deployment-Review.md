@@ -1,5 +1,142 @@
 # V3 AWS deployment review
 
+## Current assessment - 3 October 2026
+
+Re-reviewed the working snapshot on `management-hub-mobile-api`, HEAD
+`31267c3e64a27f59970aeb43752351b894270031`, including the existing uncommitted
+runtime/environment preparation. This is a repository review. No AWS resources,
+production configuration, databases or objects were accessed or changed.
+
+**Begin installation and a controlled deployment on the new EC2/RDS environment.**
+The previous major local-storage code blockers have been addressed. There is no
+remaining finding from this sweep that requires a general storage rewrite before
+that deployment. Opening the selected workflows to real users still requires
+the server/provider and data checks below; this is not a production acceptance
+test. Customer payments remain deliberately outside this launch assessment.
+
+The 1 October findings below are retained as historical evidence. Read their
+current status here before treating them as outstanding implementation work.
+
+| Earlier finding | Current source status |
+| --- | --- |
+| S3 roots contain server paths | Fixed: remote roots default to empty/intentional object prefixes; local emulation remains conditional on `APP_ENV=local`. |
+| Photo/gallery paths require local originals | Fixed for new production writes: configurable originals/derivatives, streamed processing copies and remote-backed authorised responses. Existing recorded local files still need cutover. |
+| Customer checkout disabled | Still true; accepted deferred feature. Studio invoice payments remain a separate integration. |
+| EC2 processes/runtime missing | Repository preparation exists: PHP/FPM/Nginx settings, two systemd workers, guarded minute cron, runtime checks and worker-draining deployment script. Actual clean-host operation remains unverified. |
+| Publicity, watermarks, conversations and ZIPs stored locally | Durable disks now configurable. Large ZIPs queue above 50 MiB by default; finished archives persist remotely. Small ZIPs and first image rendering still run in HTTP requests. |
+| Backups local and dump TLS missing | Remote gzip/manifest persistence exists. Supplied MySQL wrapper enables identity-verified TLS and disables GTID purging; install/select it explicitly and rehearse RDS restore. |
+| Dependency probe writes/deletes S3 objects | Fixed: S3 probes now read-only. They still do not prove writes, provider delivery or job consumption. |
+| CloudFront not universally required | Still true. Tracked downloads retain the short-lived S3 fallback; documents/previews/ZIPs can stream through Laravel. Configure and exercise CloudFront for the intended original/playback paths. |
+
+### Remaining launch findings
+
+1. **High for studio uploads: server limits do not match the implemented upload
+   contract.** `UploadStudioEventFilesRequest` accepts up to 20 files of 2 GiB
+   each; the admin form advertises this limit. These are multipart form uploads
+   through PHP and `OperationsFileStorage`, including synchronous ClamAV scanning,
+   not the managed-video direct S3 upload path. The supplied PHP configuration
+   permits 200 MiB per file and 220 MiB per request; Nginx permits 220 MiB per
+   request. The EC2 guide configures ClamAV `StreamMaxLength`/`MaxFileSize` at
+   110 MiB. Files above 110 MiB can fail scanning and those above the HTTP/PHP
+   limits fail earlier. Photo reservations also accept 512 MiB while their raw
+   HTTP upload encounters the 220 MiB Nginx limit. Align the application/UI,
+   ingress/PHP, scanner and timeout limits for the selected workflows before
+   exposing them. Supporting large studio videos robustly would need a separate
+   direct-upload/quarantine/scan workflow; the existing managed-video uploader
+   does not automatically provide it. This does not prevent launching workflows
+   that do not use these large uploads.
+
+2. **Deployment scope decision: production preflight still requires optional
+   product integrations.** `ProductionEnvironmentValidator` unconditionally
+   requires Maps, an HTTPS mobile push gateway and its authentication, mobile
+   support/privacy URLs, ClamAV and application backups. `ProductionDependencyCheck`
+   also probes the legacy concert disk and concert signing regardless of which
+   galleries are in the initial rollout. The deploy script invokes these checks
+   before activation. Either provision the required integrations or explicitly
+   adjust checks to approved enabled features; a partial launch does not yet
+   bypass these requirements. Do not fill them with invented live values to make
+   validation pass. Payments are not a prerequisite for this deployment review.
+
+3. **High when importing a database snapshot: its files are a separate cutover.**
+   `DURABLE_STORAGE_DISK=s3` controls new/default writes; it does not rewrite stored
+   `storage_disk`, attachment JSON, null publicity disks, source documents,
+   thumbnail references or immutable order/download snapshots. Copy and verify
+   existing files before updating all corresponding references. Path-only public
+   and operational assets also need copying before their global disk changes.
+   `uploads:migrate-public` covers selected logos/reference images, not all media,
+   website or crew images, and is not a universal verified migration command.
+   Follow [Durable storage](Durable-Storage.md#database-changes-and-existing-file-migration).
+   A fresh empty RDS database avoids historical-file migration, but importing V2
+   data still requires separate schema/data compatibility work. A code snapshot
+   alone does not include ignored local media or a production data migration.
+
+4. **Server setup: install the locked runtime and prove both processing paths.**
+   Use the [EC2 runtime guide](EC2-Production-Runtime.md), not a generic PHP 8.3
+   Laravel tutorial: the current lock requires PHP >=8.4.1 and the supplied
+   services target PHP 8.5. Python, Poppler and Tesseract with English data are
+   required for programme extraction; FFmpeg/FFprobe are optional advertising
+   checks. The general and `programmes` workers and minute cron are all needed.
+   Database sessions/cache/queues can use RDS; Redis/SQS are not mandatory.
+   Keep writable processing space on EC2, size it for concurrent originals plus
+   ZIPs and SQL/gzip backups, and measure image/ClamAV/FPM memory. This temporary
+   disk use is compatible with deployment; it is not authoritative media storage.
+
+5. **Provider/data verification remains necessary.** Check RDS connectivity/TLS,
+   schema migration and an isolated backup restore; real S3 read/write and
+   checksum verification; public logo delivery; signed playback/downloads for
+   each disk/origin; actual mail delivery; queue consumption, minute scheduling
+   and reboot recovery. Prefix mappings, CORS and cookie scope are configuration
+   work. `/up` dispatches Laravel's health event, but this app registers no custom
+   dependency listener, so a 200 alone does not prove RDS/S3/mail health. Keep
+   the dependency command and workflow smoke tests separate.
+
+6. **Operational policies: existing remote cleanup needs deliberate handling.**
+   Hourly `PruneCustomerMediaArchives` deletes expired archive objects from their
+   recorded disks. Existing replacement/privacy/error-cleanup actions also invoke
+   deletion. With a role that prohibits all S3 deletion, these operations can
+   fail; do not solve that by granting blanket original-media deletion. Review
+   the intended archive/replacement policy and recovery protections before those
+   workflows run. No deletion or permission change was performed in this review.
+
+7. **Fresh-install/data boundary.** The updater expects a bootstrapped clean
+   `master` checkout and does not install an empty host; follow the explicit first
+   installation sequence. This working snapshot has uncommitted/untracked runtime
+   files that must be included in the eventual approved release. The default
+   `DatabaseSeeder` creates demo data using factories; it is not a production
+   bootstrap. Provision the initial authorised account or import approved V3
+   records separately and keep fictional accounts/data out of the public launch.
+
+### Verification for this sweep
+
+- `sail artisan test --compact`: **1,137 tests, 1,136 passed, 1 failed;
+  12,169 assertions**. The failure is
+  `PhotoReleaseAudienceTest::test_three_messages_cover_two_events_once_and_keep_customer_and_studio_inboxes_separate`:
+  expected customer photo-release inbox records were absent. Email-count and
+  delivery-status assertions preceding it passed. A focused rerun using
+  `sail artisan test --compact --filter=PhotoReleaseAudienceTest` passed all five
+  tests / 75 assertions. The full-suite failure remains unresolved; the focused
+  pass does not establish a clean full suite or prove a particular root cause.
+  This is not evidence of an EC2/local-storage incompatibility.
+- `sail composer check-platform-reqs --lock --no-dev`: passed on Sail PHP 8.5.11.
+- `sail artisan route:list --json`: passed, 716 routes (702 excluding vendor).
+- `sail npm run build`: passed, including the concert-player manifest.
+- `sail php scripts/check-production-runtime.php`: passed.
+- `sail php scripts/audit-production-environment.php --check`: passed, 303 source
+  variables classified and template/AWS credential-omission checks passed.
+- `bash -n scripts/dancepro-deploy.sh deploy/production/mysqldump-rds`: passed.
+- `python3 tests/Deployment/test_deploy.py`: passed, four isolated lifecycle tests
+  including nine deployment failure stages.
+- `git diff --check`: passed.
+
+Source inspection covered application storage/path/process calls, environment
+consumption, database/queue/cache/session configuration, schedulers, migrations,
+upload/delivery paths, production templates and deployment procedures. No code,
+routes, migrations or infrastructure were changed. Existing working changes were
+preserved. Actual EC2/FPM/Nginx/systemd/RDS/S3/CloudFront/provider acceptance tests
+and browser/device smoke tests were not run against a production environment.
+
+## Historical review - 1 October 2026
+
 Reviewed 1 October 2026 against branch `management-hub-mobile-api`, HEAD
 `b03785da5a1304f52ee2e865be218b24208a6015`, including the uncommitted local
 environment isolation changes. This is a source review, not an audit of the
@@ -24,7 +161,7 @@ photo workflows and delivery, customer payments, and production verification.
 | New programme photo receipt | Currently uploads through Laravel and stores originals on local disk (`ReceiveProgrammePhoto`) |
 | Thumbnails, watermarks and gallery covers | GD processing on EC2; many generated files and delivery paths currently use local disk |
 | PDF programme extraction | Dedicated EC2 queue worker, Python, Poppler and Tesseract; retained sources can be read from S3 into temporary local workspace |
-| Advertising video validation | FFmpeg/FFprobe on EC2; current advertising video and slideshow storage/delivery is local |
+| Advertising video validation | Optional FFmpeg/FFprobe checks when both tools are installed; absent tools do not block MP4 uploads. Request type/size checks remain. |
 | ZIP downloads | Currently built synchronously on EC2, retained locally, with database archive records |
 | Operational documents | Configurable private storage; supported on S3, but Laravel streams some responses |
 | Email | Laravel and queues on EC2 deliver through SES or another configured mail provider |
@@ -68,11 +205,14 @@ photo workflows and delivery, customer payments, and production verification.
    documentation, locked production Symfony 8.1 packages require PHP 8.4.1 or
    later. Sail uses PHP 8.5. Check the production platform against the lock file.
    Install GD, ZIP and database extensions plus Python, Poppler, Tesseract,
-   FFmpeg/FFprobe and a compatible MySQL dump client. Run a general persistent
+   a compatible MySQL dump client; FFmpeg/FFprobe are optional for advertising-upload checks. Run a general persistent
    queue worker, a separate `programmes` connection/queue worker, and cron for
    `schedule:run` each minute. The Sail supervisor runs the programme worker
    but does not provision the general production worker or cron. Restart workers
-   after deployment; `dancepro-deploy.sh` currently does not do that.
+   after deployment. This runtime gap is now addressed in repository configuration:
+   see [EC2 production runtime](EC2-Production-Runtime.md). The updated script drains
+   both services before code/schema changes and starts them after HTTPS health.
+   Clean-host installation and real reboot/job/RDS rehearsals remain unverified.
 
 5. **Medium/high: other durable content and downloads still rely on EC2 disk.**
    `CustomerMediaArchives`, custom `MediaWatermarks`, publicity slides/videos and

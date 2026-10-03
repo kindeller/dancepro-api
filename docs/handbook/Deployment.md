@@ -1,275 +1,39 @@
 # Deployment
 
-This document describes the deployment process for the DancePro API.
+For clean EC2 installation and the exact runtime, systemd workers, scheduler,
+permissions, update and recovery commands, use
+[EC2 production runtime](EC2-Production-Runtime.md). The baseline is Ubuntu 24.04,
+PHP 8.5 FPM and Nginx, application user `dancepro`, database queues on RDS MySQL
+8.4 and S3 for durable files. **composer.lock requires PHP >=8.4.1** despite the
+root's older `^8.3` constraint. Sail remains the local development environment.
 
-The project is developed locally using Docker/Sail and deployed to a Linux
-production server running PHP 8.3+ with Laravel 13. These are minimum PHP and
-framework requirements, not a claim that local Sail and production run the same
-PHP patch version. Verify the actual versions with `php -v` and
-`php artisan --version` on each environment before deploying.
+Production environment values remain outside Git. Follow the controlled key
+recovery process in [Sensitive Data Retention and Key Recovery](Sensitive-Data-Retention-and-Key-Recovery.md).
+Use [`.env.production.example`](../../.env.production.example) and the
+[production environment inventory](Production-Environment.md) for classified
+settings, source references and values to obtain externally. `.env.example`
+remains the local development starting point.
 
-The production server retains its own environment configuration. Sensitive values such as application keys, database credentials and AWS credentials are **never committed to the repository**.
+After approved merge into `master`, run the tracked
+[deployment script](../../scripts/dancepro-deploy.sh) as `dancepro` from a clean
+production checkout: first `dancepro-deploy --dry-run`, then `dancepro-deploy`.
+The script expects the existing origin URL and a bootstrapped application. It
+locks out the scheduler, enters maintenance, drains both queues, backs up the
+old working release, activates the reviewed commit, installs/builds, prompts for
+migrations, checks health and starts new workers. Failure leaves maintenance and
+workers stopped. It creates a local rollback tag, not a database rollback.
 
----
-
-# Deployment Workflow
-
-The intended deployment workflow is:
-
-1. Develop and test locally using Docker/Sail.
-2. Commit changes to a feature branch.
-3. Push to GitHub.
-4. Open and review a Pull Request; run the required Sail checks locally.
-5. Merge into `master`.
-6. Create and verify a production database backup on EC2.
-7. Run `dancepro-deploy --dry-run` and review the proposed changes.
-8. Run `dancepro-deploy` on EC2.
-9. Perform a production smoke test.
-
-The checked-in [deployment script](../../scripts/dancepro-deploy.sh) requires a
-clean `master` checkout and deploys `origin/master`. The Git branch is independent
-of PHP/Laravel versions. If the repository later adopts `main`, update and test
-the script and this handbook together before changing the production branch.
-
----
-
-# Production Environment
-
-The production server should provide:
-
-- PHP 8.3+
-- Composer
-- Node.js 20.19+ or 22.12+
-- npm 10+
-- Apache
-- Git
-- MySQL or MariaDB dump client
-- AWS CLI
-- Required PHP extensions
-- Laravel writable directories
-- Production `.env` configuration
-
-The production `.env` file is maintained only on the server.
-
-It must never be committed to Git.
-
-The production `APP_KEY` must also have a separately controlled recovery copy,
-and database restoration must be tested with that matching key. Follow
-[Sensitive Data Retention and Key Recovery](Sensitive-Data-Retention-and-Key-Recovery.md)
-before generating, recovering or rotating an encryption key.
-
----
-
-# Pre-Deployment Database Backup
-
-While the production MySQL/MariaDB database is hosted on the EC2 application
-server, create a compressed logical backup before each deployment. The deployment
-script does **not** create or upload this backup; its confirmation prompt only
-reminds the operator that a verified backup should already exist. This is a
-manual step until a separately tested backup automation is added.
-
-Use the existing `dance-pro-db-backup` bucket, after confirming that its access
-and encryption settings meet the production backup policy. The bucket name is
-an identifier, not a credential. The EC2 instance needs permission to write a
-new object there and read its metadata. Do not place AWS keys in these commands.
-Uploads incur S3 storage and request charges; retain and restore-test backups
-under the bucket's established retention policy.
-
-## Check the database and tools
-
-From `/var/www/dancepro-api` on the production EC2 instance:
-
-```bash
-php artisan about --only=environment
-grep -E '^DB_(CONNECTION|HOST|PORT|DATABASE|USERNAME)=' .env
-command -v mariadb-dump || command -v mysqldump
-aws --version
-```
-
-Confirm `DB_CONNECTION` is `mysql` or `mariadb`, and that the dump client can
-connect to the **same** database as Laravel. Do not display or paste
-`DB_PASSWORD`. The commands below request the password interactively; obtain it
-through the server's approved access method. If the server uses a socket or a
-configured client option file instead of password authentication, adapt the
-connection flags to match and verify the selected database before dumping.
-
-## Create and check the local dump
-
-Set the non-secret values from the production configuration. Keep the dump out
-of the Git checkout and restrict its permissions:
-
-```bash
-set -o pipefail
-umask 077
-BACKUP_TIMESTAMP=$(date -u +'%Y-%m-%d_%H-%M-%S-%N')
-BACKUP_FILE="/tmp/dancepro-db-${BACKUP_TIMESTAMP}.sql.gz"
-test ! -e "$BACKUP_FILE" || { echo 'Backup file already exists; stop' >&2; exit 1; }
-DB_HOST_VALUE='<DB_HOST>'
-DB_PORT_VALUE='<DB_PORT>'
-DB_USER_VALUE='<DB_USERNAME>'
-DB_NAME_VALUE='<DB_DATABASE>'
-```
-
-Replace the four placeholders with the values shown above. If only `mysqldump`
-is installed, substitute that command for `mariadb-dump`. Then run:
-
-```bash
-if mariadb-dump \
-    --host="$DB_HOST_VALUE" \
-    --port="$DB_PORT_VALUE" \
-    --user="$DB_USER_VALUE" \
-    --password \
-    --single-transaction \
-    --quick \
-    --routines \
-    --triggers \
-    --events \
-    "$DB_NAME_VALUE" | gzip > "$BACKUP_FILE"; then
-    echo 'Database dump completed'
-else
-    echo 'Database dump failed; stop the deployment' >&2
-    exit 1
-fi
-
-test -s "$BACKUP_FILE" && gzip -t "$BACKUP_FILE"
-stat -c 'Local backup size: %s bytes' "$BACKUP_FILE"
-```
-
-`set -o pipefail` makes a dump failure fail the pipeline even if `gzip` exits
-successfully. `--single-transaction` gives a consistent snapshot for
-transactional tables such as InnoDB; avoid schema changes during the dump and
-review any nontransactional tables separately. The application can stay online
-for this snapshot, but writes after the snapshot will not exist in a restore.
-Stop if the dump, size check or gzip check fails. A small dump compared with
-previous backups needs investigation before proceeding.
-
-## Upload and verify the exact object
-
-```bash
-BACKUP_KEY=$(basename "$BACKUP_FILE")
-aws s3 cp "$BACKUP_FILE" "s3://dance-pro-db-backup/$BACKUP_KEY" --no-progress
-LOCAL_BYTES=$(stat -c %s "$BACKUP_FILE")
-if S3_BYTES=$(aws s3api head-object \
-    --bucket dance-pro-db-backup \
-    --key "$BACKUP_KEY" \
-    --query ContentLength \
-    --output text) && \
-    test "$LOCAL_BYTES" -gt 0 && test "$LOCAL_BYTES" = "$S3_BYTES"; then
-    printf 'Verified backup: s3://dance-pro-db-backup/%s (%s bytes)\n' "$BACKUP_KEY" "$S3_BYTES"
-else
-    echo 'S3 backup verification failed; keep the local file and stop deployment' >&2
-    exit 1
-fi
-```
-
-`head-object` checks the exact key without requiring permission to list the
-whole bucket. Record the key and `git rev-parse HEAD` in the deployment record.
-The size check detects an incomplete upload; it does not prove that SQL will
-restore successfully. Retain the local file if upload or verification fails and
-stop the deployment. After successful verification, remove the temporary EC2
-copy using `rm -f "$BACKUP_FILE"` and confirm it is gone with
-`test ! -e "$BACKUP_FILE"`.
-
-Run `dancepro-deploy --dry-run`, review the commits and migration diff, then run
-`dancepro-deploy`. The dry run fetches remote Git metadata and writes a
-deployment log; it leaves the application, database, checked-out code and
-services unchanged. The live script creates a rollback tag, enters maintenance
-mode, updates code, and prompts before running migrations. It leaves the site
-in maintenance mode if deployment fails after that point.
-
-Periodically restore a downloaded backup into an isolated nonproduction database
-to test recoverability. A production restore is a separate recovery operation:
-review the backup timestamp, application commit, migration state, and customer
-data written since the dump before replacing any live database.
-
----
-
-# Deployment Steps
-
-For normal production updates, use `dancepro-deploy` after the verified backup
-and dry run above. Its underlying operations include:
-
-```bash
-composer install \
-    --no-dev \
-    --prefer-dist \
-    --optimize-autoloader \
-    --no-interaction
-
-npm ci --include=dev --no-audit --no-fund
-rm -f public/hot
-npm run build
-npm prune --omit=dev --no-audit --no-fund
-npm ls --omit=dev --depth=0
-
-php artisan migrate --force
-
-php artisan operations:secure-documents
-php artisan operations:secure-documents --apply --force
-
-php artisan optimize:clear
-
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
-```
-
-The generated `public/build` directory is intentionally not committed. Every
-deployment rebuilds it from `package-lock.json`, removes any stale Vite hot-file,
-and stops before reopening the application unless the manifest contains the
-concert-player entry point. Composer always reconciles the production `vendor`
-directory against `composer.lock`, even when the Composer files did not change,
-so a missing or incomplete dependency directory cannot silently survive a
-deployment. Frontend development dependencies are installed only for the Vite
-build and pruned after the manifest is verified; runtime dependencies remain in
-`node_modules`.
-
-If queue workers are used:
-
-```bash
-php artisan queue:restart
-```
-
-The script does not currently restart queue workers, so handle this separately
-when production workers exist. It also does not build Vite assets; confirm the
-matching frontend build is present before exposing new concert-player changes.
-
----
-
-# File Permissions
-
-Apache must be able to write to:
-
-```text
-storage/
-bootstrap/cache/
-```
-
-Typical ownership:
-
-```bash
-sudo chown -R ec2-user:apache storage bootstrap/cache
-```
-
-Typical permissions:
-
-```bash
-find storage bootstrap/cache -type d -exec chmod 775 {} \;
-find storage bootstrap/cache -type f -exec chmod 664 {} \;
-```
-
-Never use `chmod -R 777`.
+Initial setup, database restoration and object-storage cutover are separate
+reviewed operations. No CI/CD or AWS infrastructure is configured by these files.
 
 ---
 
 # Environment Changes
 
-Whenever the production `.env` file changes:
-
-```bash
-php artisan optimize:clear
-php artisan config:cache
-```
+Whenever the production `.env` file changes, use the coordinated exclusive-lock,
+maintenance, worker stop, cache rebuild, FPM reload, health and worker start
+sequence in [EC2 production runtime](EC2-Production-Runtime.md). Cached config
+and persistent workers must both receive the new configuration.
 
 Do not rely on `env()` values during runtime.
 
@@ -279,33 +43,24 @@ Laravel should access configuration using the `config()` helper.
 
 # AWS Configuration
 
-The production environment requires valid AWS credentials.
+The production S3 and SES API configuration uses the EC2 instance role and AWS
+default credential provider chain. Do not provision static AWS credential
+assignments from the development example. Existing optional credential lookups
+remain documented in the production inventory for compatibility.
 
 Competition storage uses the `s3_competitions` filesystem disk. Concert media
 uses `s3_concerts`, while unmigrated V1 concert media may use
 `s3_concerts_legacy`. Production credentials should be scoped to the required
 bucket and operations for each domain.
 
-The following values must be configured:
+The selected baseline supplies these values; classification and optional
+per-disk overrides are detailed in the production inventory:
 
 ```text
-AWS_ACCESS_KEY_ID
-AWS_SECRET_ACCESS_KEY
 AWS_DEFAULT_REGION
-
-AWS_COMPETITIONS_ACCESS_KEY_ID
-AWS_COMPETITIONS_SECRET_ACCESS_KEY
-AWS_COMPETITIONS_DEFAULT_REGION
+AWS_BUCKET
 AWS_COMPETITIONS_BUCKET
-
-AWS_CONCERT_ACCESS_KEY_ID
-AWS_CONCERT_SECRET_ACCESS_KEY
-AWS_CONCERT_DEFAULT_REGION
 AWS_CONCERT_BUCKET
-
-AWS_CONCERT_LEGACY_ACCESS_KEY_ID
-AWS_CONCERT_LEGACY_SECRET_ACCESS_KEY
-AWS_CONCERT_LEGACY_DEFAULT_REGION
 AWS_CONCERT_LEGACY_BUCKET
 
 CONCERT_PLAYBACK_SIGNED_URL_TTL_MINUTES
@@ -327,7 +82,7 @@ AWS_PUBLIC_UPLOADS_URL
 ```
 
 In production, `OPERATIONS_FILESYSTEM_DISK` must use durable private shared
-storage and `PUBLIC_UPLOAD_DISK` must use durable public shared storage. The
+storage and `PUBLIC_UPLOAD_DISK` must provide durable browser-accessible URLs. The
 included `s3` and `s3_public_uploads` disks satisfy those application checks;
 local development continues to use `local` and `public`.
 `AWS_PUBLIC_UPLOADS_URL` should be the public CDN/CloudFront base URL. The S3
@@ -363,13 +118,11 @@ Laravel resolves this relative to `storage_path()`. The deployment process must
 place the key at that runtime location without adding it to the deployment
 artifact or Git repository.
 
-The configured region should always resolve to:
-
-```text
-ap-southeast-2
-```
-
-A missing region will prevent Laravel from constructing the AWS S3 client.
+The production example uses `ap-southeast-2`; confirm the actual bucket and SES
+regions before deployment. Omitted per-disk region overrides inherit
+`AWS_DEFAULT_REGION`. Do not assign them empty values, which suppress the
+fallback. SES API uses the global region. A missing region prevents construction
+of the AWS client.
 
 ---
 
@@ -406,9 +159,10 @@ The production `.env` must provide all of the following:
 - A non-debug production log channel.
 - Valid configured disks for private operational files and directory logos.
 
-Local filesystem disks are valid only when the server's `storage` directory is
-on durable backed-up storage. Moving uploads to shared object storage is tracked
-separately and should be completed before horizontal scaling.
+Production validation requires S3 for durable file responsibilities, operational
+files, public uploads, media and backups. Local directories are runtime/scratch
+only; changing configuration does not migrate existing recorded local objects.
+See [Durable storage](Durable-Storage.md).
 
 Download CloudFront signer values are optional until that delivery path is
 enabled. If any signer value is supplied, validation requires the distribution
@@ -419,7 +173,8 @@ keys.
 ## Database backups and restoration
 
 Every live deployment runs `php artisan database:backup --prune` after entering
-maintenance mode and before reviewing or running migrations. The command uses
+maintenance mode and draining both workers, **before changing code** or running
+migrations. The scheduler is excluded throughout by the deployment lock. The command uses
 the configured MySQL/MariaDB connection, passes its password to the dump process
 through the child-process environment rather than command-line arguments, and
 creates a private gzip archive plus SHA-256 manifest. With
@@ -581,50 +336,17 @@ commit deployed when it was made, all migrations applied since then, and any
 customer data written afterward. Restoring an older dump replaces that later
 database activity. Reverting Git alone does not revert migrations or S3 objects.
 
-If production moves to Amazon RDS, replace this EC2 dump procedure with a tested
-RDS backup and recovery plan, including retention, point-in-time recovery,
-encryption, monitoring and periodic restores. A deployment backup remains a
-separate decision from routine database protection.
+For the RDS target, use the compatible MySQL client/TLS dump wrapper in the
+runtime guide and rehearse restores. RDS automated backups and point-in-time
+recovery are separate from the application's verified pre-deployment logical dump.
 
 ---
 
-# Automated Deployment
+# Deployment automation
 
-The long-term deployment strategy is:
-
-```
-Developer
-        │
-        ▼
-Feature Branch
-        │
-        ▼
-Pull Request
-        │
-        ▼
-GitHub Actions
-        │
-        ▼
-Run Tests
-        │
-        ▼
-Merge to master
-        │
-        ▼
-Deploy to EC2
-        │
-        ▼
-Production Smoke Tests
-```
-
-GitHub Actions should eventually perform the deployment automatically by connecting to the EC2 instance and executing the production deployment script.
-
-That automation is a future plan, not a current deployment check. It must also
-create and verify a database backup before running migrations while MySQL or
-MariaDB remains local to EC2. After a move to RDS, replace this logical-dump
-procedure with a tested RDS backup and recovery plan.
-
-The production `.env` file should remain on the EC2 instance and should not be recreated during deployment.
+The tracked operator-run deployment script is the current workflow. No CI/CD,
+GitHub Actions or AWS deployment automation is configured here. Infrastructure
+and automation require a separate request and review.
 
 ---
 

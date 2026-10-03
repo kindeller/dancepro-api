@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# DancePro V2 production deployment script - V3
+# DancePro production deployment script
 #
 # Normal deployment:
 #   dancepro-deploy
@@ -17,7 +17,8 @@
 #   - creates a timestamped rollback tag
 #   - logs the complete deployment
 #   - enters Laravel maintenance mode using a pre-rendered maintenance page
-#   - performs a fast-forward-only update
+#   - excludes the scheduler and drains workers before any code/schema changes
+#   - backs up using the old code, then activates the reviewed fast-forward commit
 #   - reconciles locked production PHP dependencies on every deployment
 #   - installs locked frontend dependencies, creates a verified Vite build and
 #     removes build-only Node.js packages
@@ -25,18 +26,22 @@
 #   - moves tracked operational documents out of public storage
 #   - rebuilds Laravel caches
 #   - verifies the public storage symlink
-#   - reloads PHP-FPM when available
+#   - reloads PHP 8.5 FPM and starts fresh workers only after HTTP health passes
 #   - returns the application to service
 #   - performs an HTTP health check
 #   - prints rollback commands, timing and a deployment summary
 #
 set -Eeuo pipefail
+umask 027
 
 APP_DIR="/var/www/dancepro-api"
 BRANCH="master"
 REMOTE="origin"
 EXPECTED_REMOTE_URL="https://github.com/kindeller/dancepro-api.git"
 SCRIPT_RELATIVE_PATH="scripts/dancepro-deploy.sh"
+PHP_BIN="/usr/bin/php8.5"
+PHP_FPM_SERVICE="php8.5-fpm.service"
+WORKER_SERVICES=(dancepro-queue.service dancepro-programmes.service)
 HEALTHCHECK_URL=""
 DEPLOY_LOG_DIR="$APP_DIR/storage/logs/deployments"
 
@@ -125,22 +130,15 @@ print_rollback_instructions() {
 
     cat <<EOF
 
-Rollback commands:
-
-  cd "$APP_DIR"
-  php artisan down --render="errors.503"
-  git reset --hard "$ROLLBACK_TAG"
-  composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
-  php artisan optimize:clear
-  php artisan config:cache
-  php artisan event:cache
-  php artisan route:cache
-  php artisan view:cache
-  php artisan up
-
-Important:
-  A code rollback does not reverse database migrations automatically.
-  Review database changes before rolling back a deployment that ran migrations.
+Recovery:
+  Keep maintenance mode active and both worker services stopped.
+  Follow docs/handbook/EC2-Production-Runtime.md (Recovery) while holding
+  storage/framework/deployment.lock exclusively. Recovery requires compatible
+  code, dependencies, assets and schema, then caches, FPM reload, dependency
+  checks and HTTPS /up health before workers start.
+  Previous code reference: $ROLLBACK_TAG
+  A code rollback does not reverse migrations. Review schema compatibility
+  and the verified database backup before choosing a recovery release.
 EOF
 }
 
@@ -154,7 +152,10 @@ on_exit() {
 
     if [[ "$DEPLOY_STARTED" == true && "$DEPLOY_SUCCEEDED" != true ]]; then
         printf '\n\033[1;31mDeployment did not complete.\033[0m\n'
-        printf 'The application has intentionally been left in maintenance mode.\n'
+        # Also fail closed if health or worker startup failed after artisan up.
+        "$PHP_BIN" artisan down >/dev/null 2>&1 || warn "Could not re-enter maintenance mode; intervene immediately."
+        sudo -n /usr/bin/systemctl stop "${WORKER_SERVICES[@]}" || warn "Could not stop workers; intervene immediately."
+        printf 'Maintenance mode requested and workers stopped; inspect any warnings above.\n'
         printf 'Elapsed time: %s\n' "$duration"
         printf 'Deployment log: %s\n' "$DEPLOY_LOG_FILE"
         print_rollback_instructions
@@ -163,6 +164,8 @@ on_exit() {
     exit "$exit_code"
 }
 trap on_exit EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 log "DancePro deployment starting"
 printf 'Mode:          %s\n' "$([[ "$DRY_RUN" == true ]] && echo "DRY RUN" || echo "LIVE DEPLOYMENT")"
@@ -176,9 +179,18 @@ log "Preflight validation"
 
 [[ -d "$APP_DIR" ]] || fail "Application directory does not exist: $APP_DIR"
 cd "$APP_DIR"
+[[ "$(id -un)" == dancepro ]] || fail "Run deployments as the dancepro application user."
+
+# Cron holds a shared lock for the entire scheduler run. An exclusive lock
+# waits for existing runs and excludes new runs and concurrent deployments.
+if [[ "$DRY_RUN" != true ]]; then
+    exec 9>storage/framework/deployment.lock
+    flock --exclusive 9
+fi
 
 command -v git >/dev/null 2>&1 || fail "Git is not installed."
-command -v php >/dev/null 2>&1 || fail "PHP is not installed."
+[[ -x "$PHP_BIN" ]] || fail "PHP 8.5 CLI is not installed at $PHP_BIN."
+command -v flock >/dev/null 2>&1 || fail "flock (util-linux) is not installed."
 command -v composer >/dev/null 2>&1 || fail "Composer is not installed."
 command -v node >/dev/null 2>&1 || fail "Node.js is not installed. Node 20.19+ or 22.12+ is required."
 command -v npm >/dev/null 2>&1 || fail "npm is not installed. npm 10+ is required."
@@ -226,12 +238,12 @@ fi
 # Laravel 13 reports the environment as:
 # "INFO  The application environment is [production]."
 APP_ENV_VALUE="$(
-    php artisan env --no-ansi 2>/dev/null |
+    "$PHP_BIN" artisan env --no-ansi 2>/dev/null |
     sed -n 's/.*application environment is \[\([^]]*\)\].*/\1/p'
 )"
 
 if [[ "$APP_ENV_VALUE" != "production" ]]; then
-    php artisan about --only=environment || true
+    "$PHP_BIN" artisan about --only=environment || true
     fail "This application is not reporting APP_ENV=production."
 fi
 
@@ -241,8 +253,24 @@ printf 'Branch:        verified\n'
 printf 'Working tree:  clean\n'
 printf 'Environment:   production\n'
 
+log "Runtime and service checks"
+"$PHP_BIN" scripts/check-production-runtime.php
+composer check-platform-reqs --lock --no-dev
+"$PHP_BIN" artisan production:validate
+for service in "${WORKER_SERVICES[@]}" "$PHP_FPM_SERVICE"; do
+    [[ "$(systemctl show "$service" --property=LoadState --value)" == loaded ]] || \
+        fail "Required service is not installed: $service"
+    systemctl is-enabled --quiet "$service" || fail "Required service is not enabled: $service"
+done
+# Check the exact privileged operations up front; sudo must not prompt after down.
+if [[ "$DRY_RUN" != true ]]; then
+    sudo -n -l /usr/bin/systemctl stop "${WORKER_SERVICES[@]}" >/dev/null
+    sudo -n -l /usr/bin/systemctl start "${WORKER_SERVICES[@]}" >/dev/null
+    sudo -n -l /usr/bin/systemctl reload "$PHP_FPM_SERVICE" >/dev/null
+fi
+
 log "Database connectivity check"
-php artisan migrate:status >/dev/null
+"$PHP_BIN" artisan migrate:status >/dev/null
 printf 'Database connection: OK\n'
 
 log "Fetch latest code"
@@ -340,17 +368,32 @@ ROLLBACK_TAG="pre-deploy-$(date -u +'%Y%m%d-%H%M%S')"
 git tag "$ROLLBACK_TAG" "$CURRENT_COMMIT"
 printf 'Created local rollback tag: %s -> %s\n' "$ROLLBACK_TAG" "$CURRENT_COMMIT"
 
+DEPLOY_STARTED=true
 log "Enable maintenance mode"
 if [[ -f resources/views/errors/503.blade.php ]]; then
-    php artisan down --render="errors.503"
+    "$PHP_BIN" artisan down --render="errors.503"
 else
     printf 'Custom 503 view not present; using Laravel default maintenance response.\n'
-    php artisan down
+    "$PHP_BIN" artisan down
 fi
-DEPLOY_STARTED=true
+log "Drain and stop queue workers"
+sudo -n /usr/bin/systemctl stop "${WORKER_SERVICES[@]}"
+for service in "${WORKER_SERVICES[@]}"; do
+    [[ "$(systemctl show "$service" --property=ActiveState --value)" == inactive ]] || \
+        fail "Worker did not stop cleanly: $service"
+    [[ "$(systemctl show "$service" --property=Result --value)" == success ]] || \
+        fail "Worker stop failed or exceeded its graceful timeout: $service"
+done
+
+# Take the recovery point using the still-installed, working code and schema.
+log "Create verified database backup"
+"$PHP_BIN" artisan database:backup --prune
 
 log "Update production branch"
-git pull --ff-only "$REMOTE" "$BRANCH"
+# Deploy the reviewed, pinned commit even if the remote advances during approval.
+git merge --ff-only "$REMOTE_COMMIT"
+"$PHP_BIN" scripts/check-production-runtime.php
+composer check-platform-reqs --lock --no-dev
 
 log "Production dependencies"
 
@@ -374,47 +417,49 @@ npm prune --omit=dev --no-audit --no-fund
 npm ls --omit=dev --depth=0
 
 log "Clear old Laravel caches"
-php artisan optimize:clear
+"$PHP_BIN" artisan optimize:clear
 
 log "Validate production environment"
-php artisan production:validate
+"$PHP_BIN" artisan production:validate
 
-HEALTHCHECK_URL="$(php artisan production:healthcheck-url --no-ansi)"
+HEALTHCHECK_URL="$("$PHP_BIN" artisan production:healthcheck-url --no-ansi)"
 
 [[ "$HEALTHCHECK_URL" == https://*/up ]] || \
     fail "Health check must use the production HTTPS /up endpoint: $HEALTHCHECK_URL"
 
-log "Create verified database backup"
-php artisan database:backup --prune
-
 log "Review database migration status"
-php artisan migrate:status
+"$PHP_BIN" artisan migrate:status
 
 if [[ -n "$MIGRATION_CHANGES" ]]; then
     printf '\nThis deployment contains migration-file changes.\n'
     if confirm "Have you reviewed them and want to run pending migrations now?"; then
-        php artisan migrate --force
+        "$PHP_BIN" artisan migrate --force
     else
         fail "Migration changes were not approved. Deployment stopped safely."
     fi
 else
     printf '\nNo migration files changed in this deployment.\n'
     if confirm "Run pending migrations anyway?"; then
-        php artisan migrate --force
+        "$PHP_BIN" artisan migrate --force
     else
         printf 'Skipping migrations.\n'
     fi
 fi
 
+# Laravel 13 supports a nonzero status when pending migrations remain. Do not
+# reopen a release whose required schema was skipped or only partially applied.
+"$PHP_BIN" artisan migrate:status --pending=1 --no-ansi || \
+    fail "Pending migrations remain. Deployment cannot reopen the application."
+
 log "Secure internal operational documents"
-php artisan operations:secure-documents
-php artisan operations:secure-documents --apply --force
+"$PHP_BIN" artisan operations:secure-documents
+"$PHP_BIN" artisan operations:secure-documents --apply --force
 
 log "Rebuild production caches"
-php artisan config:cache
-php artisan event:cache
-php artisan route:cache
-php artisan view:cache
+"$PHP_BIN" artisan config:cache
+"$PHP_BIN" artisan event:cache
+"$PHP_BIN" artisan route:cache
+"$PHP_BIN" artisan view:cache
 
 log "Verify public storage link"
 EXPECTED_STORAGE_TARGET="$APP_DIR/storage/app/public"
@@ -427,29 +472,12 @@ if [[ -L public/storage ]]; then
 elif [[ -e public/storage ]]; then
     fail "public/storage exists but is not a symbolic link. Inspect it manually."
 else
-    php artisan storage:link
+    "$PHP_BIN" artisan storage:link
     printf 'Storage link created.\n'
 fi
 
 log "Reload PHP-FPM"
-PHP_FPM_SERVICE=""
-
-for candidate in php-fpm php8.5-fpm php85-php-fpm; do
-    if systemctl list-unit-files "$candidate.service" 2>/dev/null | grep -q "^$candidate.service"; then
-        PHP_FPM_SERVICE="$candidate"
-        break
-    fi
-done
-
-if [[ -n "$PHP_FPM_SERVICE" ]]; then
-    if sudo systemctl reload "$PHP_FPM_SERVICE"; then
-        printf 'Reloaded service: %s\n' "$PHP_FPM_SERVICE"
-    else
-        fail "Could not reload $PHP_FPM_SERVICE."
-    fi
-else
-    warn "No recognised PHP-FPM service was found. Skipping reload."
-fi
+sudo -n /usr/bin/systemctl reload "$PHP_FPM_SERVICE"
 
 log "Final checks before reopening"
 
@@ -458,11 +486,11 @@ if [[ -n "$(git status --porcelain)" ]]; then
     fail "Deployment changed tracked or untracked repository files."
 fi
 
-php artisan about --only=environment
-php artisan production:check-dependencies
+"$PHP_BIN" artisan about --only=environment
+"$PHP_BIN" artisan production:check-dependencies
 
 log "Return application to service"
-php artisan up
+"$PHP_BIN" artisan up
 
 log "HTTP health check"
 HEALTHCHECK_ATTEMPTS=5
@@ -495,17 +523,23 @@ for ((attempt=1; attempt<=HEALTHCHECK_ATTEMPTS; attempt++)); do
 done
 
 if [[ "$HEALTHCHECK_OK" != true ]]; then
-    php artisan down --render="errors.503"
+    "$PHP_BIN" artisan down --render="errors.503"
     fail "Health check failed. The application was returned to maintenance mode."
 fi
 
+log "Start workers on the verified release"
+sudo -n /usr/bin/systemctl start "${WORKER_SERVICES[@]}"
+sleep 2
+for service in "${WORKER_SERVICES[@]}"; do
+    systemctl is-active --quiet "$service" || fail "Worker failed to start: $service"
+done
 DEPLOY_SUCCEEDED=true
 
 END_EPOCH="$(date +%s)"
 DURATION="$(format_duration $((END_EPOCH - START_EPOCH)))"
 DEPLOYED_COMMIT="$(git rev-parse HEAD)"
-LARAVEL_VERSION="$(php artisan --version | sed 's/^Laravel Framework //')"
-PHP_VERSION="$(php -r 'echo PHP_VERSION;')"
+LARAVEL_VERSION="$("$PHP_BIN" artisan --version | sed 's/^Laravel Framework //')"
+PHP_VERSION="$("$PHP_BIN" -r 'echo PHP_VERSION;')"
 
 log "Deployment successful"
 
@@ -514,7 +548,7 @@ cat <<EOF
 ────────────────────────────────────────────────────────
 DancePro Deployment Successful
 ────────────────────────────────────────────────────────
-Application:    DancePro V2
+Application:    DancePro
 Laravel:        $LARAVEL_VERSION
 PHP:            $PHP_VERSION
 Branch:         $BRANCH

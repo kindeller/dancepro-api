@@ -4,14 +4,14 @@ namespace App\Features\Timesheets\Services;
 
 use App\Features\Operations\Services\OperationsFileStorage;
 use App\Features\Timesheets\Models\CrewInvoice;
+use App\Shared\Pdf\PdfOptions;
 use Dompdf\Dompdf;
-use Dompdf\Options;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\View;
 
 class CrewInvoicePdf
 {
-    public function __construct(private readonly OperationsFileStorage $files) {}
+    public function __construct(private readonly OperationsFileStorage $files, private readonly PdfOptions $pdfOptions) {}
 
     /** @return array{path: string, checksum: string, bytes: int} */
     public function document(CrewInvoice $invoice): array
@@ -22,7 +22,7 @@ class CrewInvoicePdf
         $disk = $this->disk();
 
         if (! $disk->exists($path)) {
-            $options = new Options;
+            $options = $this->pdfOptions->create();
             $options->set('defaultMediaType', 'print');
             $options->set('isRemoteEnabled', false);
             $options->set('isPhpEnabled', false);

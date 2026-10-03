@@ -1728,3 +1728,120 @@ references, authorise a verified copy-only cutover, review bucket/CloudFront pat
 and IAM, configure archive-worker retry intervals above 900 seconds, and rehearse
 private delivery plus replacement-instance recovery. These production checks
 remain open; local tests do not prove live AWS integration.
+
+### EC2 runtime and worker preparation (1 October 2026)
+
+Prepared the Ubuntu 24.04/PHP 8.5 production runtime from composer.lock, Sail and
+actual application dependencies. Confirmed the locked PHP floor is 8.4.1 and
+Composer runtime API requires 2.2+. Added host configuration for Nginx/FPM,
+private ClamAV, a TLS/GTID-aware RDS MySQL dump wrapper, two systemd workers,
+minute cron, restricted service permissions and log retention. Runtime setup,
+required environment, writable scratch paths, first install, deployment,
+recovery and real-host checks are in the EC2 runtime handbook.
+
+Deployment now excludes the scheduler through a shared/exclusive lock, enters
+maintenance and drains both workers before backing up the old release and
+changing code/dependencies/schema. It activates the reviewed commit, requires no
+pending migrations, reloads FPM, checks dependencies/HTTPS health, then starts
+fresh workers. Failures keep maintenance and workers stopped. General queue
+reservations now default to 960 seconds; production validation rejects intervals
+at/below the 900-second archive timeout and unsafe programme reservations.
+Invoice PDF temporary/font artifacts now use storage rather than vendor.
+
+Verification: full `sail artisan test --compact` passed 1,135 tests / 12,164
+assertions, including existing invoice rendering/layout checks. Four isolated
+shell lifecycle tests passed, covering success, dry run, scheduler coordination
+and nine failure stages. Scoped Sail Pint, runtime tool/extension/GD checks,
+Composer locked production platform checks, bash syntax, sudoers parsing and
+systemd structural validation passed. Systemd validation used a placeholder
+executable on WSL because host `/usr/bin/php8.5` is absent; Sail has the verified
+PHP CLI but no production FPM/Nginx. No routes/migrations changed in this session.
+
+No AWS resources, credentials, production services or standalone clients were
+changed. Next: install/rehearse the runtime on a clean host, verify real worker
+signals/reboot, drain HTTP ingress for in-place releases, verify RDS TLS
+backup/restore and complete the already-open durable-object cutover and private
+media delivery/replacement-instance checks. These remain unverified deployment
+operations, not completed infrastructure work.
+
+### Optional advertising media tools (1 October 2026)
+
+Advertising MP4 uploads now locate FFmpeg and FFprobe before detailed codec,
+duration and decoding checks. If either is absent, those optional checks are
+skipped while the existing Form Request MP4/100 MiB limits remain. Duration
+metadata stays null, so the playlist uses its existing configured slide duration.
+Installed tools still reject invalid clips or probe/decode failures. Production
+runtime checks and installation documentation no longer require these tools.
+Standalone device applications and already-published media were not changed.
+
+Verification: full `sail artisan test --compact` passed 1,137 tests / 12,180
+assertions; scoped Pint, standalone runtime check and `git diff --check` passed. Added tests for either missing tool
+and an installed probe failure. No routes or migrations changed. Next: the
+already-open clean-host runtime and real device/private-media delivery rehearsals.
+
+### Production environment source audit (1 October 2026)
+
+Added [`.env.production.example`](../../.env.production.example) for EC2, private
+RDS/S3, CloudFront, SES API and database queues/cache/sessions. Each setting has a
+launch, feature, optional or development-only classification and source reference.
+The [production environment inventory](../handbook/Production-Environment.md)
+classifies 359 names, including all 303 literal source `env()` names, inherited
+framework options, retained inactive alternatives and local tooling. It flags
+settings absent from the development example and lists external values/resources
+to obtain. Static AWS credential assignments are omitted in favour of the EC2
+role/default provider chain. No real environment or provider values were used.
+
+Documented current launch constraints without changing configuration or checks:
+Maps/push settings and the legacy media disk remain mandatory for existing
+preflight/dependency checks; CloudFront cookie scope/key-path conventions differ;
+photo uploads need explicit production opt-in; existing customer consent version
+must be preserved unless policy reacceptance is intended. Studio Braintree is
+separate from customer checkout, whose production payment gateway is not
+implemented. The deployment guides/checklist now use the production template.
+
+Verification: the source-only inventory check classified all 303 source names,
+with no dynamic lookups, duplicate template settings or AWS credential
+assignments. The installed dotenv parser accepted all 134 active settings;
+blank secret placeholders and selected baseline settings passed offline checks.
+Full `sail artisan test --compact` passed 1,137 tests / 12,180 assertions; scoped
+Sail Pint, relative documentation-link and `git diff --check` checks passed.
+No routes, migrations, standalone clients or AWS infrastructure changed.
+
+Next: obtain and provision reviewed external values/runtime keys on the clean
+target, decide photo-upload and studio-payment launch scope, implement a live
+customer payment gateway before paid sales, then complete the existing real-host,
+provider delivery and replacement-instance recovery rehearsals. This source audit
+does not mark those deployment operations complete.
+
+### EC2/RDS launch snapshot review (3 October 2026)
+
+Re-reviewed the current code and existing runtime/environment working changes in
+[the AWS deployment review](../handbook/V3-AWS-Deployment-Review.md#current-assessment---3-october-2026).
+The original permanent-local-storage blockers are superseded by the durable
+storage implementation. Temporary image/ZIP/PDF/backup processing on EC2 remains
+intentional. No product code, migrations, routes or AWS infrastructure changed.
+
+Found a remaining launch mismatch: studio uploads accept/advertise 2 GiB per file
+through PHP/scanning, while the production PHP file limit is 200 MiB, HTTP request
+limit is 220 MiB and documented ClamAV stream/file limit is 110 MiB. Photo
+reservations also exceed the proposed Nginx body limit. Align the intended upload
+contract and runtime/scanner settings before enabling those workflows. Existing
+file-record cutover, unconditional Maps/push preflight requirements, remote
+archive cleanup policy and actual provider/host recovery checks remain open.
+Customer payments remain an accepted separate, deferred launch scope.
+
+Verification: full `sail artisan test --compact` ran 1,137 tests, with 1,136 passing
+and one failure in the photo-release customer-inbox assertion (12,169 assertions).
+All five `PhotoReleaseAudienceTest` tests passed on focused rerun (75 assertions);
+the full-suite failure remains unresolved. Composer locked production platform,
+runtime tools/extensions, source environment inventory, route listing (716),
+frontend build, four deployment lifecycle tests and shell syntax checks passed.
+`git diff --check` passed. These checks do not validate live RDS/S3/CloudFront,
+FPM/Nginx/systemd, browser/device behavior or production mail/push delivery.
+
+Next: agree the studio upload limits/transport for this snapshot, resolve the
+full-suite inbox failure, then install on the new host with reviewed production
+values and perform real upload/delivery, both-worker/scheduler/reboot and isolated
+RDS backup/restore checks. Verify existing files and all disk/key references if a
+database snapshot is imported. Begin a controlled deployment; public acceptance
+of those workflows remains conditional on these checks.

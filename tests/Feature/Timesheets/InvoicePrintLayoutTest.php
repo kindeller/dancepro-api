@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Timesheets;
 
+use App\Shared\Pdf\PdfOptions;
 use Carbon\Carbon;
 use Dompdf\Dompdf;
-use Dompdf\Options;
 use Tests\TestCase;
 
 class InvoicePrintLayoutTest extends TestCase
@@ -30,7 +30,7 @@ class InvoicePrintLayoutTest extends TestCase
                     'allowance_amount' => 0, 'line_total' => 200,
                 ]),
             ];
-            $options = new Options;
+            $options = app(PdfOptions::class)->create();
             $options->set('defaultMediaType', 'print');
             $pdf = new Dompdf($options);
             $pdf->setPaper('A4', 'portrait');

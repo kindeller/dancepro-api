@@ -1,0 +1,10 @@
+/var/www/dancepro-api/storage/logs/scheduler.log
+/var/www/dancepro-api/storage/logs/php-fpm.log {
+    daily
+    rotate 14
+    compress
+    missingok
+    notifempty
+    copytruncate
+    su dancepro www-data
+}

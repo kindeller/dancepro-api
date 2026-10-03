@@ -64,6 +64,31 @@ class ProductionEnvironmentValidationTest extends TestCase
         }
     }
 
+    public function test_short_reservations_and_nonpersistent_queues_are_rejected(): void
+    {
+        $this->setSecureProductionConfiguration();
+        config(['queue.connections.database.retry_after' => 900, 'queue.connections.programmes.retry_after' => 180]);
+        $this->artisan('production:validate')
+            ->expectsOutputToContain('The general queue retry_after must exceed the 900-second archive timeout.')
+            ->expectsOutputToContain('The programmes database queue must reserve jobs for longer')
+            ->assertFailed();
+
+        config(['queue.default' => 'deferred']);
+        $this->artisan('production:validate')
+            ->expectsOutputToContain('QUEUE_CONNECTION must use an asynchronous persistent connection.')
+            ->assertFailed();
+    }
+
+    public function test_worker_queue_name_and_maintenance_guard_must_match(): void
+    {
+        $this->setSecureProductionConfiguration();
+        config(['queue.connections.database.queue' => 'unprocessed', 'app.maintenance.driver' => 'cache']);
+        $this->artisan('production:validate')
+            ->expectsOutputToContain('The general worker requires the default queue name.')
+            ->expectsOutputToContain('APP_MAINTENANCE_DRIVER must be file')
+            ->assertFailed();
+    }
+
     public function test_partially_configured_download_signer_is_rejected(): void
     {
         $this->setSecureProductionConfiguration();
@@ -141,6 +166,9 @@ class ProductionEnvironmentValidationTest extends TestCase
             'backups.database.schedule_time' => '02:00',
             'cache.default' => 'database',
             'queue.default' => 'database',
+            'queue.connections.database.retry_after' => 960,
+            'queue.connections.database.queue' => 'default',
+            'app.maintenance.driver' => 'file',
             'services.google_maps.server_key' => 'restricted-server-key',
             'mobile.push.gateway_url' => 'https://push.example/notifications',
             'mobile.push.gateway_token' => 'secret-token',

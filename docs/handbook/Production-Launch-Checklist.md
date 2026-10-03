@@ -25,6 +25,10 @@ complete in the private deployment record.
 - [ ] The Laravel scheduler runs every minute and is supervised.
 - [ ] Queue workers use the configured production queue and are supervised.
 - [ ] PHP-FPM and the web server restart automatically after a host reboot.
+- [ ] Install the [EC2 runtime](EC2-Production-Runtime.md) systemd units and guarded
+  minute cron; verify both queues, clean shutdown, reboot and failed-deploy guards.
+- [ ] `DB_QUEUE_RETRY_AFTER=960` exceeds the archive job timeout; programmes
+  reservations exceed 180 seconds. Run runtime and Composer platform checks.
 - [ ] `storage` and `bootstrap/cache` are writable only by the required runtime
   accounts.
 - [ ] TLS is valid for the public hostname and HTTP redirects safely to HTTPS.
@@ -32,7 +36,10 @@ complete in the private deployment record.
 ## Configuration and secrets
 
 - [ ] The production `.env` exists only in the deployment environment and was
-  built from the current `.env.example` keys.
+  reviewed against [`.env.production.example`](../../.env.production.example)
+  and the [production environment inventory](Production-Environment.md), with
+  required blanks/placeholders completed, feature decisions recorded and EC2
+  role credentials used instead of AWS access-key assignments.
 - [ ] Database, mail, AWS and CloudFront credentials have least-privilege access.
 - [ ] The production `APP_KEY` is stored in the secret manager and a separately
   controlled recovery copy exists.
@@ -49,6 +56,12 @@ complete in the private deployment record.
 - [ ] ClamAV or a compatible clamd service is private to the application network,
   current, supervised and configured through `UPLOAD_MALWARE_SCAN_*`.
 - [ ] No local-development credentials or fictional demo data are present.
+- [ ] Customer paid-sales scope is explicit: the current customer gateway is
+  disabled in production and requires a live implementation before paid checkout
+  can launch. Studio Braintree invoice payments are configured and rehearsed
+  separately if selected; credentials do not enable customer checkout.
+- [ ] Customer policy URLs/version and the production photo-upload opt-in are
+  reviewed in the production environment inventory before those features launch.
 
 ## Data, media and recovery
 

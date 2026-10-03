@@ -22,6 +22,7 @@
 /storage/*.key
 /storage/app/private/keys/
 /storage/pail
+/storage/fonts/
 /test-results
 /tmp/
 # Empty scratch output from local review commands.
