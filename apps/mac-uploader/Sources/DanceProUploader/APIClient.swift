@@ -75,7 +75,7 @@ struct APIClient {
     try await request(path, jsonBody: body.map { try JSONSerialization.data(withJSONObject: $0) })
   }
 
-  func request(_ path: String, jsonBody: Data?) async throws -> Data {
+  func request(_ path: String, jsonBody: Data?, timeout: TimeInterval = 60) async throws -> Data {
     guard path.hasPrefix("/api/"), !path.contains(".."),
       let url = URL(string: path, relativeTo: base)?.absoluteURL,
       url.scheme == base.scheme, url.host == base.host, url.port == base.port
@@ -83,6 +83,7 @@ struct APIClient {
       throw PreparationError.invalid("The server returned an invalid download address.")
     }
     var request = URLRequest(url: url)
+    request.timeoutInterval = timeout
     request.setValue("application/json", forHTTPHeaderField: "Accept")
     if let token { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
     if let jsonBody {

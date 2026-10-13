@@ -73,7 +73,7 @@
     </form>
 
     @foreach($items as $item)
-        <form class="programme-upload-form" id="programme-{{ $item->uuid }}" method="POST" enctype="multipart/form-data" action="{{ route('admin.concert-booking-events.programme.store', $item) }}">
+        <form class="programme-upload-form" @if($item->schedulingEvent) data-studio-event="{{ $item->schedulingEvent->uuid }}" @endif id="programme-{{ $item->uuid }}" method="POST" enctype="multipart/form-data" action="{{ route('admin.concert-booking-events.programme.store', $item) }}">
             @csrf
             <input type="file" name="programme" accept="application/pdf,.pdf" required data-programme-input>
         </form>
@@ -103,7 +103,7 @@
             button.addEventListener('click', () => document.querySelector(`#${CSS.escape(button.dataset.programmePicker)} [data-programme-input]`)?.click());
         });
         document.querySelectorAll('[data-programme-input]').forEach((input) => {
-            input.addEventListener('change', () => { if (input.files.length) input.form.submit(); });
+            input.addEventListener('change', () => { if (input.files.length) input.form.requestSubmit(); });
         });
     </script>
 @endpush

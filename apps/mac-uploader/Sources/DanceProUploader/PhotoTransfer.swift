@@ -31,6 +31,13 @@ struct VerifiedPhotoReceipt: Decodable {
   }
 }
 
+private struct DirectPhotoAddress: Decodable {
+  let enabled: Bool
+  let url: String?
+  let headers: [String: String]?
+  let receipt: VerifiedPhotoReceipt?
+}
+
 extension APIClient {
   func transferPhoto(
     manifest: PreparedEvent, receipt: ProgrammeSyncReceipt,
@@ -42,9 +49,29 @@ extension APIClient {
     else {
       throw PreparationError.invalid("The upload destination does not match this prepared event.")
     }
-    let data = try await upload(
-      "/api/staff/events/\(manifest.programme.eventUuid)/programme/photo-files/\(reservation.uuid)/content",
-      from: stagedFile)
+    let path = "/api/staff/events/\(manifest.programme.eventUuid)/programme/photo-files/\(reservation.uuid)"
+    let data: Data
+    let transport: DirectPhotoAddress
+    do {
+      let address = try await request(path + "/upload-url", jsonBody: Data("{}".utf8))
+      transport = try ProgrammeCoding.decoder().decode(APIEnvelope<DirectPhotoAddress>.self, from: address).data
+    } catch APIError.server(let status, _) where status == 404 {
+      // Older servers retain the existing transport until they deploy direct uploads.
+      transport = DirectPhotoAddress(enabled: false, url: nil, headers: nil, receipt: nil)
+    }
+    if let verified = transport.receipt {
+      try verified.validate(reservation: reservation, receipt: receipt)
+      return verified
+    }
+    if transport.enabled {
+      guard let url = transport.url, let headers = transport.headers else {
+        throw PreparationError.invalid("DancePro returned an incomplete photo upload address.")
+      }
+      try await uploadPresigned(url, headers: headers, from: stagedFile)
+      data = try await request(path + "/complete-direct", jsonBody: Data("{}".utf8), timeout: 180)
+    } else {
+      data = try await upload(path + "/content", from: stagedFile)
+    }
     let verified = try ProgrammeCoding.decoder().decode(
       APIEnvelope<VerifiedPhotoReceipt>.self, from: data
     ).data
@@ -61,7 +88,7 @@ enum PhotoUploadRetry {
         .dnsLookupFailed, .notConnectedToInternet, .resourceUnavailable,
       ].contains(error.code)
     }
-    if case APIError.server(let status, _) = error { return [429, 500, 502, 504].contains(status) }
+    if case APIError.server(let status, _) = error { return [429, 500, 502, 503, 504].contains(status) }
     return false
   }
 }

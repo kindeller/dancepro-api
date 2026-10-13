@@ -2522,3 +2522,26 @@ or family access checks. Existing local development and protected delivery remai
 available. See [Durable storage](../handbook/Durable-Storage.md) for the source
 audit, disk/environment layout, CloudFront mapping and required existing-file
 cutover. Live AWS transfer, recovery and delivery validation remain pending.
+
+
+### Direct S3 uploads and deferred application settings (3 October 2026)
+
+Web studio submissions reuse the managed media multipart transport with private
+server-assigned S3 keys, existing studio-file records extended for upload/scan
+state, asynchronous ClamAV streaming and availability/replacement gates. Internal
+admin/crew forms use verified S3 references with their existing validation and
+may skip AV for now. Small customer message attachments use S3 references and
+stream scanning during completion. Failed studio submissions can be withdrawn
+with a review note without deleting their private source. The 2 GiB studio allowance remains; files outside scanner
+limits remain blocked. Mac photo transfers prefer signed S3 PUTs and retain the
+existing reserved/verified JPEG and gallery tracking contract.
+
+The [upload handbook](../handbook/V3-S3-Uploads.md) defines fresh V3 test origins
+and retained/staging prefixes. No live V2 roots or bucket permissions were changed.
+
+Add [Application settings](../epics/Application-Settings.md) as a future feature:
+central validated settings, permissions and audit history, including distinct
+studio, internal and all-files AV policies. **Do not implement these settings or
+toggles in this session.** Pending content must not become clean merely because
+a later settings edit disables scanning. Infrastructure and secrets remain outside
+the settings UI.

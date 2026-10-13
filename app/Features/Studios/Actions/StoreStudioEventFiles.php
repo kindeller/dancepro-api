@@ -51,6 +51,8 @@ class StoreStudioEventFiles
                 StudioEventFile::create([
                     'scheduling_event_id' => $event->id, 'kind' => $kind,
                     'status' => $kind === 'programme' && ! $isPdf ? 'needs_conversion' : 'received',
+                    'upload_status' => 'complete', 'scan_status' => config('operations.malware_scan.enabled') ? 'clean' : 'skipped',
+                    'scanned_at' => config('operations.malware_scan.enabled') ? now() : null,
                     'is_current' => true, 'disk' => $this->storage->diskName(), 'storage_key' => $path,
                     'original_name' => mb_substr(basename($file->getClientOriginalName()), 0, 255),
                     'mime_type' => $file->getMimeType(), 'size_bytes' => $file->getSize(),

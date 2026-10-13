@@ -333,6 +333,7 @@
     @if(session('status'))<div class="notice">{{ session('status') }}</div>@endif
     @if($errors->any())<div class="notice">{{ $errors->first() }}</div>@endif
     <main>@yield('content')</main>
+    @include('layouts.partials.direct-uploads')
     @stack('scripts')
     <script nonce="{{ request()->attributes->get('csp_nonce') }}">
         const crewPagePositionKey = `dancepro-crew-position:${window.location.pathname}`;

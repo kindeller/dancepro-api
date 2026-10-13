@@ -3,30 +3,9 @@
     const status = document.querySelector('#media-upload-status');
     const overall = document.querySelector('#media-overall-progress');
     const overallPercent = document.querySelector('#media-overall-percent');
-    const mask = (1n << 64n) - 1n;
-    const polynomial = 0x9a6c9329ac4bc9b5n;
-    const table = Array.from({ length: 256 }, (_, index) => {
-        let value = BigInt(index);
-        for (let bit = 0; bit < 8; bit++) value = value & 1n ? (value >> 1n) ^ polynomial : value >> 1n;
-        return value;
-    });
+    const { mask, updateCrc, encodeCrc, putPart } = window.DanceProUploads;
     let progress = null;
     let busy = false;
-
-    function updateCrc(crc, bytes) {
-        for (const byte of bytes) crc = table[Number((crc ^ BigInt(byte)) & 255n)] ^ (crc >> 8n);
-        return crc;
-    }
-
-    function encodeCrc(crc) {
-        const bytes = new Uint8Array(8);
-        let value = crc ^ mask;
-        for (let i = 7; i >= 0; i--) {
-            bytes[i] = Number(value & 255n);
-            value >>= 8n;
-        }
-        return btoa(String.fromCharCode(...bytes));
-    }
 
     async function api(path, method = 'POST', body = {}) {
         const response = await fetch(`${config.base}/${path}`, {
@@ -88,29 +67,6 @@
                 `Checking file · ${Math.round(100 * Math.min(offset + chunkSize, file.size) / file.size)}%`;
         }
         return encodeCrc(crc);
-    }
-
-    function putPart(signed, blob, onProgress) {
-        return new Promise((resolve, reject) => {
-            const request = new XMLHttpRequest();
-            request.open('PUT', signed.url);
-            for (const [name, value] of Object.entries(signed.headers)) request.setRequestHeader(name, value);
-            request.upload.onprogress = event => { if (event.lengthComputable) onProgress(event.loaded); };
-            request.onerror = () => reject(new Error('Upload failed. Check the media destination and network connection.'));
-            request.onload = () => {
-                if (request.status < 200 || request.status >= 300) {
-                    reject(new Error(`The media destination rejected an upload part (${request.status}). Check permissions and network access.`));
-                    return;
-                }
-                const etag = request.getResponseHeader('ETag');
-                if (!etag) {
-                    reject(new Error('The media destination did not expose ETag. For S3, add ETag to the bucket CORS ExposeHeaders.'));
-                    return;
-                }
-                resolve(etag);
-            };
-            request.send(blob);
-        });
     }
 
     async function uploadFile(asset, path, file, form, kind) {

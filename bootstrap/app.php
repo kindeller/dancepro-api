@@ -12,6 +12,7 @@ use App\Features\Customers\Middleware\RequireCustomerOnboarding;
 use App\Shared\Middleware\AddSecurityHeaders;
 use App\Shared\Middleware\RequireExplicitTokenAbility;
 use App\Shared\Responses\ApiResponse;
+use App\Shared\Uploads\Middleware\ResolveDirectUploadReferences;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -38,6 +39,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->append(AddSecurityHeaders::class);
         $middleware->appendToGroup('web', AuthenticateSession::class);
+        $middleware->appendToGroup('web', ResolveDirectUploadReferences::class);
         $middleware->alias([
             'admin.required' => RequireAdminAccess::class,
             'api.crew.active' => RequireActiveCrewApiAccess::class,

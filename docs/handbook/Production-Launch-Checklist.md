@@ -55,6 +55,14 @@ complete in the private deployment record.
   production Firebase/APNs projects; invalid-token removal is smoke-tested.
 - [ ] ClamAV or a compatible clamd service is private to the application network,
   current, supervised and configured through `UPLOAD_MALWARE_SCAN_*`.
+- [ ] Configure the [fresh V3 buckets and direct uploads](V3-S3-Uploads.md), enable
+  `DIRECT_UPLOADS_ENABLED`, and rehearse S3 CORS/checksums, interrupted resume,
+  pending-file gates, EICAR rejection, scanner outages and scan-limit blocking.
+- [ ] Align `UPLOAD_MALWARE_SCAN_MAX_BYTES` and the daemon limits, enable
+  `AlertExceedsMax yes`, and provision bounded scanner/processing scratch.
+- [ ] Monitor `direct_uploads`, studio upload/scan states, Mac photo verification
+  errors and `uploads:retry-scans` scheduler recovery. Do not grant CloudFront
+  access to pending studio files or enable destructive lifecycle cleanup implicitly.
 - [ ] No local-development credentials or fictional demo data are present.
 - [ ] Customer paid-sales scope is explicit: the current customer gateway is
   disabled in production and requires a live implementation before paid checkout

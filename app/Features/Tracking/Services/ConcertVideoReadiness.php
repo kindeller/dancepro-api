@@ -21,9 +21,13 @@ class ConcertVideoReadiness
         $quality = app(ConcertQualityChecklist::class)->summary($tasks->get('quality_check'));
         $verified = $files->whereNotNull('verified_at')->count();
         $inclusions = $batch?->studio_inclusions ?? [];
-        $missing = $studioFiles->filter(fn ($studioFile) => $studioFile->status !== 'approved'
+        $missing = $studioFiles->filter(fn ($studioFile) => ! $studioFile->isAvailable() || $studioFile->status !== 'approved'
             || ! $files->contains(fn ($file) => $file->uuid === ($inclusions[$studioFile->uuid]['file_uuid'] ?? null) && $file->verified_at));
         $blockers = [];
+        $processing = $event->studioFiles()->where('kind', 'studio_video')->where('is_current', false)->whereNotIn('status', ['superseded', 'replacement_conflict', 'withdrawn'])->where('upload_status', 'complete')->count();
+        if ($processing) {
+            $blockers[] = $processing.' studio files still need security scanning or processing.';
+        }
         if (! $batch) {
             $blockers[] = 'No concert video queue has been registered by the laptop uploader.';
         } elseif ($files->isEmpty()) {
@@ -84,7 +88,7 @@ class ConcertVideoReadiness
                 if (! $target) {
                     continue;
                 }
-                abort_unless($file->status === 'approved' && in_array($target, $allowed, true), 422, 'Choose a verified export for each approved studio file.');
+                abort_unless($file->isAvailable() && $file->status === 'approved' && in_array($target, $allowed, true), 422, 'Choose a verified export for each approved studio file.');
                 $result[$file->uuid] = ['file_uuid' => $target, 'user_id' => $actor->id, 'confirmed_at' => now()->toIso8601String()];
             }
             $batch->update(['studio_inclusions' => $result]);

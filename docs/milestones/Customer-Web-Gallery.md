@@ -1845,3 +1845,87 @@ values and perform real upload/delivery, both-worker/scheduler/reboot and isolat
 RDS backup/restore checks. Verify existing files and all disk/key references if a
 database snapshot is imported. Begin a controlled deployment; public acceptance
 of those workflows remains conditional on these checks.
+
+
+## Session update - 3 October 2026: direct S3 uploads and studio AV
+
+Implemented a shared browser multipart transport using the existing
+`S3MediaStorage` protocol. Studio Hub/booking submissions retain the 2 GiB limit
+and use controlled private event/kind/upload prefixes. The existing studio file
+records now track uploads and queued streaming ClamAV scans; pending, infected,
+limit-blocked and failed records cannot be reviewed/downloaded as accepted files.
+Only successful processing replaces current versions or updates programme inputs.
+Admin withdrawal of a failed submission requires a note and retains its original.
+Scan dispatches recover through the scheduler, with bounded retries and duplicate
+job protection. Existing records remain explicitly `legacy`, not falsely clean.
+
+Internal admin/crew file forms use owner/path/method/field-bound S3 references
+through their existing Form Requests/actions; internal AV can be skipped for now.
+Customer message/studio-message attachments also use S3 with a small streamed
+scan before completion. The managed concert uploader shares the browser checksum
+helpers. Mac photo uploads now prefer signed S3 PUTs, keeping SHA256/JPEG checks,
+existing reservation/verification records and private galleries. Authorised S3
+studio/editing downloads redirect to short-lived signed URLs.
+
+Added a separate private backup disk, fresh V3 bucket/prefix guidance, scan
+capacity/limit notes and deployment acceptance steps in
+[V3 S3 uploads](../handbook/V3-S3-Uploads.md). No AWS resources or live V2 data were
+changed. Added [Application settings](../epics/Application-Settings.md) to future
+work for central settings and internal/all-files AV policies; no settings UI,
+table or policy toggle was implemented.
+
+Temporary pathname-based processing and ClamAV's own scratch remain explicit
+capacity requirements. Legacy/mobile multipart clients retain their contracts;
+S3 deployment acceptance and a macOS uploader build remain outstanding.
+
+Verification: both migrations applied in Sail; rollback guards reviewed. Focused
+verification passed 74 tests / 1,357 assertions before the final customer-message
+addition; seven JavaScript transport/form tests, frontend build, complete route
+listing and the source-only production environment inventory passed. Final full
+regression: `sail artisan test --compact` passed **1,149 tests / 12,324 assertions**
+(227.6 seconds), with no failures. All eight
+`sail node --test tests/JavaScript/DirectUploadForms.test.mjs tests/JavaScript/DirectUploadTransport.test.mjs`
+tests passed. Scoped `sail pint --test`, both migration-status checks,
+`sail artisan route:list --except-vendor` (710 routes), `sail npm run build`,
+`sail php scripts/check-production-runtime.php`, and
+`sail php scripts/audit-production-environment.php --check` (307 classified
+variables) passed. `git diff --check` passed.
+
+The Mac check `swift test --package-path apps/mac-uploader` could not run: Swift is
+absent here and the app uses macOS SwiftUI. The isolated Playwright Chromium
+launch probe could not run because its browser executable is not installed;
+no application/browser global setup or database reset was attempted. Real S3
+CORS/IAM/KMS, ClamAV signatures/large-file capacity and native/browser acceptance
+remain deployment checks.
+
+Next: configure the new private test origins/CORS/instance-role access, scanner
+and workers using the handbook; rehearse real multipart uploads, retries, scan
+limits/EICAR, programme processing, Mac transfers and backup restore. Build the
+Mac uploader on macOS and run browser acceptance against the configured test app.
+
+### Commit preparation - 13 October 2026
+
+Reviewed the 82 pending files as one direct-S3-upload/studio-scan change, including
+the existing Mac client compatibility changes and the planned settings epic.
+The owner explicitly requested committing the current work before changing
+branches. No runtime configuration, AWS resources or application behavior was
+changed during this preparation. `git diff --check` passed, and a changed-file
+check found no AWS access-key IDs or private-key blocks.
+
+Current verification could not run because Docker/Podman is stopped. Attempted:
+
+```bash
+./vendor/bin/sail artisan test --compact
+./vendor/bin/sail artisan route:list --except-vendor
+./vendor/bin/sail pint --test --dirty
+./vendor/bin/sail node --test tests/JavaScript/DirectUploadForms.test.mjs tests/JavaScript/DirectUploadTransport.test.mjs
+./vendor/bin/sail npm run build
+./vendor/bin/sail php scripts/audit-production-environment.php --check
+./vendor/bin/sail artisan migrate:status
+```
+
+Every command exited before execution with `Docker or Podman is not running.`
+The passing results above are the recorded 3 October checks, not a fresh run.
+Native Mac and real-provider acceptance remain outstanding as already recorded.
+Next: restore Sail, rerun these checks before release, and continue the existing
+deployment acceptance work. Commit preparation does not complete those checks.

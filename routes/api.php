@@ -30,6 +30,8 @@ use App\Features\Programmes\Controllers\CompetitionFoldersController;
 use App\Features\Programmes\Controllers\CompetitionVideoUploadController;
 use App\Features\Programmes\Controllers\ConcertTitlePackageController;
 use App\Features\Programmes\Controllers\ConcertVideoUploadController;
+use App\Features\Programmes\Controllers\DirectPhotoUploadController;
+use App\Features\Programmes\Controllers\LocalDirectPhotoUploadController;
 use App\Features\Programmes\Controllers\PhotoCompletionController;
 use App\Features\Programmes\Controllers\PhotoContentController;
 use App\Features\Programmes\Controllers\PhotoContributionsController;
@@ -55,7 +57,13 @@ use App\Features\Timesheets\Controllers\CrewMobileFinancialController;
 use App\Features\Timesheets\Controllers\InvoiceStylePreferenceController;
 use App\Features\Training\Controllers\CrewMobileTrainingController;
 use App\Features\Venues\Controllers\CrewMobileAddressController;
+use App\Shared\Uploads\Controllers\LocalDirectUploadController;
 use Illuminate\Support\Facades\Route;
+
+Route::put('local-direct-uploads/{uploadId}/{partNumber}', LocalDirectUploadController::class)
+    ->middleware(['signed', 'throttle:media-uploads'])->name('direct-uploads.local-part');
+Route::put('local-direct-photo', LocalDirectPhotoUploadController::class)
+    ->middleware(['signed', 'throttle:media-uploads'])->name('direct-uploads.local-photo');
 
 // Signed uploads are deliberately inert outside APP_ENV=local (see request authorization).
 Route::put('local-media/objects', [LocalMediaUploadController::class, 'object'])
@@ -239,6 +247,10 @@ Route::middleware('auth:sanctum')->group(function (): void {
         Route::get('events/{schedulingEvent}/programme/photographers', ProgrammePhotographersController::class)
             ->middleware(['token.ability:'.TokenAbility::ProgrammeRead->value, 'throttle:60,1']);
         Route::put('events/{schedulingEvent}/programme/photo-files/{photoFile}/content', PhotoContentController::class)
+            ->middleware(['token.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:120,1']);
+        Route::post('events/{schedulingEvent}/programme/photo-files/{photoFile}/upload-url', [DirectPhotoUploadController::class, 'start'])
+            ->middleware(['token.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:120,1']);
+        Route::post('events/{schedulingEvent}/programme/photo-files/{photoFile}/complete-direct', [DirectPhotoUploadController::class, 'complete'])
             ->middleware(['token.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:120,1']);
         Route::post('events/{schedulingEvent}/programme/photo-files', PhotoFilesController::class)
             ->middleware(['token.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:60,1']);

@@ -19,6 +19,10 @@ complete based only on a model, mockup, proposed endpoint or test filename.
 
 ## Delivery sequence
 
+Future cross-cutting feature: [Application settings](epics/Application-Settings.md),
+including configurable internal/all-files AV policies. Planned only; this session
+implements [direct S3 transport and studio scan tracking](handbook/V3-S3-Uploads.md).
+
 | Stage | Scope | Status / prerequisite |
 |---|---|---|
 | 1 | Inspect and map current systems | Initial source inspection recorded; legacy approval clarified by owner; recorder/desktop compatibility checks remain |

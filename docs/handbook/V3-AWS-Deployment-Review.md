@@ -30,21 +30,15 @@ current status here before treating them as outstanding implementation work.
 
 ### Remaining launch findings
 
-1. **High for studio uploads: server limits do not match the implemented upload
-   contract.** `UploadStudioEventFilesRequest` accepts up to 20 files of 2 GiB
-   each; the admin form advertises this limit. These are multipart form uploads
-   through PHP and `OperationsFileStorage`, including synchronous ClamAV scanning,
-   not the managed-video direct S3 upload path. The supplied PHP configuration
-   permits 200 MiB per file and 220 MiB per request; Nginx permits 220 MiB per
-   request. The EC2 guide configures ClamAV `StreamMaxLength`/`MaxFileSize` at
-   110 MiB. Files above 110 MiB can fail scanning and those above the HTTP/PHP
-   limits fail earlier. Photo reservations also accept 512 MiB while their raw
-   HTTP upload encounters the 220 MiB Nginx limit. Align the application/UI,
-   ingress/PHP, scanner and timeout limits for the selected workflows before
-   exposing them. Supporting large studio videos robustly would need a separate
-   direct-upload/quarantine/scan workflow; the existing managed-video uploader
-   does not automatically provide it. This does not prevent launching workflows
-   that do not use these large uploads.
+1. **Studio and photo transport update (3 October):** direct S3 multipart
+   studio submissions, asynchronous AV scan states and internal web form upload
+   references are now implemented. The Mac photo uploader also prefers signed
+   direct S3 transfers with its existing reservation/verification workflow. See
+   [the fresh bucket and upload handbook](V3-S3-Uploads.md). The 2 GiB studio
+   allowance remains independent of ClamAV's ceiling; limit-exceeded scans stay
+   blocked. PHP/Nginx size limits still apply to legacy/mobile multipart clients.
+   Actual S3 CORS/IAM, large-file timing, scanner limits and queue operation remain
+   deployment acceptance checks. No AWS resources were provisioned.
 
 2. **Deployment scope decision: production preflight still requires optional
    product integrations.** `ProductionEnvironmentValidator` unconditionally

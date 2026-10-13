@@ -7,9 +7,9 @@ use App\Features\Programmes\Models\Programme;
 use App\Features\Programmes\Services\ConcertTitlePackages;
 use App\Features\Scheduling\Models\SchedulingEvent;
 use App\Models\User;
+use App\Shared\Uploads\Services\PrivateFileDownloads;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Storage;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 class ConcertEditingDownloads
 {
@@ -24,7 +24,7 @@ class ConcertEditingDownloads
         ];
     }
 
-    public function download(SchedulingEvent $event, User $user, string $kind, ?string $file): StreamedResponse
+    public function download(SchedulingEvent $event, User $user, string $kind, ?string $file): Response
     {
         abort_if($event->cancelled_at !== null, 404);
         $asset = match ($kind) {
@@ -34,12 +34,8 @@ class ConcertEditingDownloads
             default => null,
         };
         abort_unless($asset, 404);
-        $disk = Storage::disk($asset['disk']);
-        abort_unless($disk->exists($asset['path']), 404);
 
-        return $disk->download($asset['path'], $asset['name'], [
-            'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return app(PrivateFileDownloads::class)->respond($asset['disk'], $asset['path'], $asset['name']);
     }
 
     private function programme(SchedulingEvent $event): ?array
@@ -48,7 +44,7 @@ class ConcertEditingDownloads
         if ($source = $programme?->source) {
             return ['disk' => $source->disk, 'path' => $source->path, 'name' => $source->name];
         }
-        $file = $event->studioFiles()->where('kind', 'programme')->where('is_current', true)->latest('id')->first();
+        $file = $event->studioFiles()->available()->where('kind', 'programme')->where('is_current', true)->latest('id')->first();
         if ($file) {
             return ['disk' => $file->disk, 'path' => $file->storage_key, 'name' => $file->original_name];
         }
@@ -67,7 +63,7 @@ class ConcertEditingDownloads
 
     private function videos(SchedulingEvent $event, User $user): Builder
     {
-        return $event->studioFiles()->getQuery()->where('kind', 'studio_video')->where('is_current', true)
+        return $event->studioFiles()->getQuery()->available()->where('kind', 'studio_video')->where('is_current', true)
             ->when(! $user->canAccessAdmin(), fn (Builder $query) => $query->where('status', 'approved'));
     }
 

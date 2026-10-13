@@ -16,7 +16,7 @@
 @push('scripts')
 <script nonce="{{ request()->attributes->get('csp_nonce') }}">
     document.querySelectorAll('[data-programme-picker]').forEach((button) => button.addEventListener('click', () => document.querySelector(`#${CSS.escape(button.dataset.programmePicker)} [data-programme-input]`)?.click()));
-    document.querySelectorAll('[data-programme-input]').forEach((input) => input.addEventListener('change', () => { if (input.files.length) input.form.submit(); }));
+    document.querySelectorAll('[data-programme-input]').forEach((input) => input.addEventListener('change', () => { if (input.files.length) input.form.requestSubmit(); }));
 </script>
 @endpush
 

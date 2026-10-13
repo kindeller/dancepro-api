@@ -15,7 +15,7 @@ class CustomerMobileCatalogue
         $data = $this->media->forUser($user);
         $studioIds = StudioAccountAccess::query()->where('user_id', $user->id)->where('status', 'active')->pluck('studio_id');
         $studioEvents = SchedulingEvent::query()->whereIn('studio_id', $studioIds)->where('event_type', 'concert')
-            ->with(['studio', 'concertBookingItem', 'studioFiles' => fn ($files) => $files->where('is_current', true), 'roleRequirements.crewRole', 'roleSeats'])
+            ->with(['studio', 'concertBookingItem', 'studioFiles' => fn ($files) => $files->where(fn ($query) => $query->where('is_current', true)->orWhereNotIn('status', ['superseded', 'replacement_conflict', 'withdrawn'])), 'roleRequirements.crewRole', 'roleSeats'])
             ->orderByDesc('event_date')->get();
 
         return [
@@ -59,6 +59,7 @@ class CustomerMobileCatalogue
                 'files' => $event->studioFiles->map(fn ($file): array => [
                     'uuid' => $file->uuid, 'kind' => $file->kind, 'name' => $file->original_name,
                     'size_bytes' => $file->size_bytes, 'status' => $file->status,
+                    'upload_status' => $file->upload_status, 'scan_status' => $file->scan_status, 'available' => $file->isAvailable(),
                 ])->values()->all(),
                 'roles' => $event->roleRequirements->filter(fn ($requirement): bool => str_contains($requirement->crewRole->code, 'concert-photographer') || str_contains($requirement->crewRole->code, 'videographer'))
                     ->map(fn ($requirement): array => [

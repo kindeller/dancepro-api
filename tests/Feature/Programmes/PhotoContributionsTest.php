@@ -33,6 +33,50 @@ class PhotoContributionsTest extends TestCase
 {
     use AuthenticatesApiTokens, RefreshDatabase;
 
+    public function test_direct_photo_upload_uses_signed_storage_then_verifies_a_separate_retained_original(): void
+    {
+        $this->app->detectEnvironment(fn () => 'local');
+        config(['uploads.direct_enabled' => true, 'durable-storage.disks.originals' => 's3', 'filesystems.disks.s3.driver' => 'local']);
+        Storage::fake('s3');
+        $f = $this->fixture();
+        $bytes = $this->jpegBytes();
+        $reserved = $this->reserveBytes($f, $bytes);
+        $file = ProgrammePhotoFile::where('uuid', $reserved['uuid'])->firstOrFail();
+        $base = "/api/staff/events/{$f['event']->uuid}/programme/photo-files/{$file->uuid}";
+        $signed = $this->postJson($base.'/upload-url')->assertOk()->assertJsonPath('data.enabled', true)->json('data.url');
+        $this->assertSame('reserved', $file->fresh()->status);
+        $this->assertSame('uploading', $file->fresh()->direct_upload_status);
+        $this->postJson($base.'/complete-direct')->assertUnprocessable();
+        $this->call('PUT', $signed, [], [], [], ['CONTENT_TYPE' => 'image/jpeg'], $bytes)->assertOk();
+        $this->postJson($base.'/complete-direct')->assertOk()->assertJsonPath('data.status', 'verified');
+        $file->refresh();
+        $this->assertSame('verified', $file->direct_upload_status);
+        $this->assertNotSame($file->direct_upload_key, $file->storage_key);
+        $this->assertSame($bytes, Storage::disk('s3')->get($file->storage_key));
+        Storage::disk('s3')->put($file->direct_upload_key, 'changed staging bytes');
+        $this->assertSame($bytes, Storage::disk('s3')->get($file->storage_key));
+        $this->assertSame('private', ProgrammePhotoGallery::firstOrFail()->visibility);
+        $this->postJson($base.'/upload-url')->assertOk()->assertJsonPath('data.receipt.status', 'verified')->assertJsonPath('data.receipt.uuid', $file->uuid);
+    }
+
+    public function test_direct_photo_upload_checks_assignment_event_and_checksum_before_verifying(): void
+    {
+        $this->app->detectEnvironment(fn () => 'local');
+        config(['uploads.direct_enabled' => true, 'durable-storage.disks.originals' => 's3', 'filesystems.disks.s3.driver' => 'local']);
+        Storage::fake('s3');
+        $f = $this->fixture();
+        $reserved = $this->reserveBytes($f, $this->jpegBytes());
+        $file = ProgrammePhotoFile::where('uuid', $reserved['uuid'])->firstOrFail();
+        $base = "/api/staff/events/{$f['event']->uuid}/programme/photo-files/{$file->uuid}";
+        $this->postJson($base.'/upload-url')->assertOk();
+        Storage::disk('s3')->put($file->fresh()->direct_upload_key, 'wrong bytes');
+        $this->postJson($base.'/complete-direct')->assertUnprocessable();
+        $this->assertSame('reserved', $file->fresh()->status);
+        $this->actingAsApiUser(User::factory()->customer()->create(), ['concert-media:upload']);
+        $this->postJson($base.'/upload-url')->assertForbidden();
+        $this->postJson($base.'/complete-direct')->assertForbidden();
+    }
+
     private function fixture(bool $competition = false): array
     {
         $user = User::factory()->staff()->create();

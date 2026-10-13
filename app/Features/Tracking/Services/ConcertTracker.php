@@ -383,9 +383,9 @@ class ConcertTracker
         }
         if ($definition['key'] === 'slideshow_received') {
             $source['sourceUrl'] = route('admin.scheduling-events.show', $event).'#studio-submissions';
-            $studioVideos = $event->studioFiles->where('is_current', true)->where('kind', 'studio_video');
+            $studioVideos = $event->studioFiles->where('kind', 'studio_video')->filter(fn ($file): bool => $file->is_current || ($file->upload_status === 'complete' && ! in_array($file->status, ['superseded', 'replacement_conflict', 'withdrawn'], true)));
             if ($studioVideos->isNotEmpty()) {
-                $approved = $studioVideos->where('status', 'approved')->count();
+                $approved = $studioVideos->filter(fn ($file): bool => $file->status === 'approved' && $file->isAvailable())->count();
                 $source = $this->status(
                     $approved === $studioVideos->count() ? 'complete' : 'in_progress',
                     $approved === $studioVideos->count() ? 'Approved' : 'Review files',

@@ -6,8 +6,8 @@ The application exposes a strict `/up` health endpoint, writes structured
 Laravel logs through the configured production channel, validates its critical
 dependencies during deployment, and creates verified database backups.
 
-The hosting provider and alerting service have not yet been selected. External
-monitors must therefore be connected during deployment; they cannot truthfully
+The target hosting is EC2/RDS; external monitors and an alerting destination still
+need to be connected during deployment. These monitors cannot truthfully
 be marked active in this repository.
 
 ## Required monitors
@@ -18,6 +18,8 @@ Configure these checks before public launch:
 | --- | --- | --- |
 | Public availability | HTTPS `GET /up`; require status 200 and exact body `{"status":"up"}` | Two consecutive failures, checked every 1-5 minutes |
 | Application errors | Production log events at `error` or higher | Any event; group repeats to prevent alert floods |
+| Studio scan backlog | `studio_event_files` scan statuses pending/scanning older than 20 minutes, failed/limited/infected records, general worker backlog | Any stuck scan or failed processing; verify `uploads:retry-scans` runs |
+| Direct file transfers | Expired `direct_uploads`, photo `direct_upload_status` errors/verifying, S3 multipart/PUT errors and incomplete-part stored bytes | Investigate growing errors/backlog; record a storage budget threshold during deployment |
 | Queue health | Failed jobs and oldest queued-job age | Any failed job or oldest job over 10 minutes |
 | Scheduler health | Laravel scheduler heartbeat | No successful heartbeat for 10 minutes |
 | Database backups | Successful verified off-server backup | No successful backup within 26 hours |

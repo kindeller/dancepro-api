@@ -234,9 +234,10 @@ class StudioCommunicationHistory
             $bookingItem = $event->concertBookingItem;
             $booking = $bookingItem?->booking;
             $concert = $bookingItem?->concert;
-            $files = $event->studioFiles->where('is_current', true);
-            $programme = $files->firstWhere('kind', 'programme');
-            $videos = $files->where('kind', 'studio_video');
+            $files = $event->studioFiles->filter(fn ($file): bool => $file->is_current || ! in_array($file->status, ['superseded', 'replacement_conflict', 'withdrawn'], true));
+            $availableFiles = $files->filter(fn ($file): bool => $file->is_current && $file->isAvailable());
+            $programme = $availableFiles->firstWhere('kind', 'programme');
+            $videos = $availableFiles->where('kind', 'studio_video');
             $concertDate = $event->event_date;
             $isConcert = $bookingItem?->item_type?->value === 'concert';
             $seatedRoles = $event->roleRequirements->filter(fn ($requirement): bool => str_contains($requirement->crewRole->code, 'concert-photographer')

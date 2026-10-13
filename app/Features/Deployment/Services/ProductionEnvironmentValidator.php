@@ -118,6 +118,8 @@ final class ProductionEnvironmentValidator
         $this->require(config('operations.malware_scan.enabled') === true, 'UPLOAD_MALWARE_SCAN_ENABLED must be true.', $errors);
         $this->require(filled(config('operations.malware_scan.host')), 'UPLOAD_MALWARE_SCAN_HOST must be configured.', $errors);
         $this->require((int) config('operations.malware_scan.port') > 0, 'UPLOAD_MALWARE_SCAN_PORT must be valid.', $errors);
+        $this->require((int) config('operations.malware_scan.max_bytes') > 0 && (int) config('operations.malware_scan.max_bytes') <= 2147483647,
+            'UPLOAD_MALWARE_SCAN_MAX_BYTES must be between 1 and 2147483647 and match the scanner limits.', $errors);
 
         $mailDriver = config('mail.default');
         $this->require(

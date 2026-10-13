@@ -1,0 +1,15 @@
+# Merge these options into the scanner host's clamd.conf. Do not expose TCP 3310 publicly.
+# This is a scanner profile, not a complete clamd configuration or installed service.
+TCPSocket 3310
+TCPAddr 127.0.0.1
+StreamMaxLength 2147483648
+MaxFileSize 2147483647
+# Container files include the source and expanded contents in the scan budget.
+MaxScanSize 4294967296
+AlertExceedsMax yes
+ReadTimeout 300
+CommandReadTimeout 300
+SendBufTimeout 300
+MaxThreads 2
+# INSTREAM uses temporary storage inside clamd. Provision its own bounded scratch
+# volume/host; raising limits requires a memory, disk and concurrency load test.

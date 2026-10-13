@@ -1,4 +1,4 @@
-<form method="post" action="{{ route('customer.messages.store') }}" enctype="multipart/form-data" class="message-form">@csrf
+<form data-customer-upload="true" method="post" action="{{ route('customer.messages.store') }}" enctype="multipart/form-data" class="message-form">@csrf
     <details class="message-advanced" @if($errors->hasAny(['type', 'event_uuid', 'order_id', 'order_media_entitlement_id', 'attachment'])) open @endif>
         <summary>Advanced options</summary>
         <div class="message-advanced-fields">

@@ -3,19 +3,19 @@
 namespace App\Features\Studios\Controllers;
 
 use App\Features\Customers\Services\StudioCommunicationHistory;
-use App\Features\Operations\Services\OperationsFileStorage;
 use App\Features\Scheduling\Models\SchedulingEvent;
+use App\Features\Studios\Actions\ReviewStudioEventFile;
 use App\Features\Studios\Actions\StoreStudioEventFiles;
 use App\Features\Studios\Models\Studio;
 use App\Features\Studios\Models\StudioEventFile;
 use App\Features\Studios\Requests\ReviewStudioEventFileRequest;
 use App\Features\Studios\Requests\UploadStudioEventFilesRequest;
-use App\Features\Tracking\Models\ConcertTrackerTask;
 use App\Http\Controllers\Controller;
+use App\Shared\Uploads\Services\PrivateFileDownloads;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 class StudioEventFileController extends Controller
 {
@@ -30,27 +30,18 @@ class StudioEventFileController extends Controller
             : back()->with('status', $message);
     }
 
-    public function download(Request $request, StudioEventFile $studioEventFile, OperationsFileStorage $storage, StudioCommunicationHistory $history): StreamedResponse
+    public function download(Request $request, StudioEventFile $studioEventFile, PrivateFileDownloads $downloads, StudioCommunicationHistory $history): Response
     {
         $file = $studioEventFile->load('event.studio');
         abort_unless($request->user()->canAccessAdmin() || $history->canView($request->user(), $file->event->studio), 403);
-        abort_unless($storage->disk()->exists($file->storage_key), 404);
+        abort_unless($file->isAvailable(), 409, 'The file is awaiting security scanning.');
 
-        return $storage->disk()->download($file->storage_key, $file->original_name, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+        return $downloads->respond($file->disk, $file->storage_key, $file->original_name, $file->mime_type);
     }
 
-    public function review(ReviewStudioEventFileRequest $request, StudioEventFile $studioEventFile): RedirectResponse
+    public function review(ReviewStudioEventFileRequest $request, StudioEventFile $studioEventFile, ReviewStudioEventFile $review): RedirectResponse
     {
-        $studioEventFile->update($request->validated() + ['reviewed_by_user_id' => $request->user()->id, 'reviewed_at' => now()]);
-        if ($studioEventFile->kind === 'studio_video') {
-            $pending = StudioEventFile::where('scheduling_event_id', $studioEventFile->scheduling_event_id)->where('kind', 'studio_video')->where('is_current', true)->where('status', '!=', 'approved')->exists();
-            if (! $pending) {
-                ConcertTrackerTask::updateOrCreate(
-                    ['scope_type' => 'event', 'scope_id' => $studioEventFile->scheduling_event_id, 'task_key' => 'slideshow_received'],
-                    ['status' => 'complete', 'completed_by_user_id' => $request->user()->id, 'completed_at' => now()],
-                );
-            }
-        }
+        $review->execute($studioEventFile, $request->user(), $request->validated());
 
         return back()->with('status', 'Studio file review updated.');
     }

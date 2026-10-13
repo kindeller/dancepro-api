@@ -242,9 +242,13 @@ MaxScanSize 220M
 AlertExceedsMax true
 ```
 
-Protected operational uploads are capped at 100 MiB. Stream and scan limits must
-cover that size and report exceeded limits instead of silently treating skipped
-content as clean. Keep the port private; the application streams bytes via
+The block above is a 100 MiB scanner profile. Studio direct uploads now accept
+2 GiB independently of PHP limits; use the [direct-upload guide](V3-S3-Uploads.md)
+and [larger scanner profile](../../deploy/production/clamd-upload.conf.example)
+if enabling them. Set `UPLOAD_MALWARE_SCAN_MAX_BYTES` to the actual daemon ceiling
+and enable `AlertExceedsMax yes`. Limit-exceeded files remain blocked; raising
+limits requires capacity/load testing, including scanner scratch. The exact
+2 GiB upload boundary cannot be fully scanned by this ClamAV path. Keep the port private; the application streams bytes via
 INSTREAM and does not need filesystem access as the `clamav` user. Initialise
 signatures and enable both services:
 

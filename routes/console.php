@@ -18,6 +18,7 @@ use App\Features\Operations\Actions\SecureExistingInternalDocuments;
 use App\Features\Payments\Services\CustomerMediaNotifications;
 use App\Features\Scheduling\Actions\RecordScheduledFinishes;
 use App\Features\StudioBilling\Services\ReconcileStudioInvoicePayments;
+use App\Features\Studios\Actions\RetryStudioFileScans;
 use App\Features\Tracking\Actions\CreateConcertTrackerAlerts;
 use App\Features\Tracking\Actions\RehearseConcertEmail;
 use App\Features\Tracking\Services\ConcertTrackerAutomation;
@@ -25,6 +26,11 @@ use App\Features\Venues\Actions\ImportVenueCatalog;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
+
+Artisan::command('uploads:retry-scans {--include-failed : Retry failed or limit-blocked files after fixing scanner configuration}', function (): void {
+    $this->info('Queued '.app(RetryStudioFileScans::class)->execute((bool) $this->option('include-failed')).' studio file scans.');
+})->purpose('Recover interrupted studio scan dispatches without deleting S3 files');
+Schedule::command('uploads:retry-scans')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());

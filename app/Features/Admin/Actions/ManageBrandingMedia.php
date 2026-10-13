@@ -7,6 +7,7 @@ use App\Features\Concerts\Models\Concert;
 use App\Features\Media\Support\MediaUploadDestination;
 use App\Features\Operations\Services\OperationsFileStorage;
 use App\Features\Studios\Models\Studio;
+use App\Shared\Uploads\Services\S3UploadedFile;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -59,7 +60,7 @@ class ManageBrandingMedia
     {
         $disk = $this->disk();
         $key = $this->key($owner, $kind);
-        $stream = fopen($file->getRealPath(), 'rb');
+        $stream = $file instanceof S3UploadedFile ? $file->readStream() : fopen($file->getRealPath(), 'rb');
         try {
             if (! Storage::disk($disk)->put($key, $stream, ['ContentType' => $file->getMimeType()])) {
                 throw new RuntimeException('The file could not be uploaded to concert storage.');

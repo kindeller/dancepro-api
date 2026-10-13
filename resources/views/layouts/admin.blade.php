@@ -920,6 +920,7 @@
             });
         })();
     </script>
+    @include('layouts.partials.direct-uploads')
     @stack('scripts')
     @include('admin.tracking._return-position')
 </body>

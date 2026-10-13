@@ -298,6 +298,10 @@ assignment in the production example.
 | `APP_BASE_PATH` | OPTIONAL | `vendor/laravel/framework/src/Illuminate/Foundation/Application.php:256` | No | Framework bootstrap override; leave unset so web/CLI and default bootstrap/cache paths remain consistent. Not a required launch setting. |
 | `APP_CONFIG_CACHE` | OPTIONAL | `vendor/laravel/framework/src/Illuminate/Foundation/Application.php:1319` | No | Framework bootstrap override; leave unset so web/CLI and default bootstrap/cache paths remain consistent. Not a required launch setting. |
 | `APP_DEBUG` | REQUIRED FOR LAUNCH | `config/app.php:42`<br>`vendor/laravel/framework/config/app.php:45` | Yes | Never expose debug details in production. |
+| `DIRECT_UPLOADS_ENABLED` | REQUIRED FOR SPECIFIC FEATURE | `config/uploads.php` | Yes | Enable direct S3 multipart web uploads and preferred Mac photo PUTs after private S3/CORS/workers/scanner setup. |
+| `UPLOAD_MALWARE_SCAN_MAX_BYTES` | REQUIRED FOR LAUNCH | `config/operations.php` | Yes | Application scan ceiling, at most 2147483647 bytes; align with clamd and enable AlertExceedsMax. Oversized uploads remain blocked. |
+| `AWS_BACKUPS_BUCKET` | REQUIRED FOR SPECIFIC FEATURE | `config/filesystems.php` | Yes | Separate private backup bucket when selecting s3_backups; recommended for fresh V3. |
+| `AWS_BACKUPS_ROOT` | OPTIONAL | `config/filesystems.php` | Yes | Intentional backup object prefix; initially empty. |
 | `APP_ENV` | REQUIRED FOR LAUNCH | `config/payments.php:4`<br>`config/app.php:29`<br>`config/filesystems.php:5`<br>`config/programme-media.php:6`<br>`config/studio-billing.php:4`<br>`vendor/laravel/framework/config/app.php:32` | Yes | Selects real remote disks and disables local safety/test behavior. |
 | `APP_EVENTS_CACHE` | OPTIONAL | `vendor/laravel/framework/src/Illuminate/Foundation/Application.php:1369` | No | Framework bootstrap override; leave unset so web/CLI and default bootstrap/cache paths remain consistent. Not a required launch setting. |
 | `APP_FAKER_LOCALE` | DEVELOPMENT ONLY | `config/app.php:85`<br>`vendor/laravel/framework/config/app.php:114` | Yes | Fictional-data/local email debugging only; production uses real outbound mail. |
@@ -592,7 +596,7 @@ assignment in the production example.
 
 | Variable | Classification | Source references | In `.env.example` | Production use |
 | --- | --- | --- | --- | --- |
-| `UPLOAD_MALWARE_SCAN_ENABLED` | REQUIRED FOR LAUNCH | `config/operations.php:6` | Yes | Operational uploads require scanning under current production validation. |
+| `UPLOAD_MALWARE_SCAN_ENABLED` | REQUIRED FOR LAUNCH | `config/operations.php:6` | Yes | Production requires the studio scanner; direct internal uploads skip AV pending the planned settings feature. |
 | `UPLOAD_MALWARE_SCAN_HOST` | REQUIRED FOR LAUNCH | `config/operations.php:7` | Yes | Private clamd TCP endpoint, not the Sail hostname clamav. |
 | `UPLOAD_MALWARE_SCAN_PORT` | REQUIRED FOR LAUNCH | `config/operations.php:8` | Yes | Private clamd INSTREAM listener. |
 | `UPLOAD_MALWARE_SCAN_TIMEOUT_SECONDS` | OPTIONAL | `config/operations.php:9` | Yes | Host baseline for 100 MiB operational upload streams; measure scanner throughput. |

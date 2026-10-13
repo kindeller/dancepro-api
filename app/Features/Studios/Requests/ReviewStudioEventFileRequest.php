@@ -13,6 +13,6 @@ class ReviewStudioEventFileRequest extends FormRequest
 
     public function rules(): array
     {
-        return ['status' => ['required', 'in:approved,needs_attention'], 'review_note' => ['nullable', 'string', 'max:2000']];
+        return ['status' => ['required', 'in:approved,needs_attention,withdrawn'], 'review_note' => ['required_if:status,withdrawn', 'nullable', 'string', 'max:2000']];
     }
 }

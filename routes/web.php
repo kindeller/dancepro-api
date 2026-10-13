@@ -136,7 +136,15 @@ use App\Features\Training\Controllers\CrewTrainingController;
 use App\Features\Venues\Controllers\AdminVenueController;
 use App\Features\Website\Controllers\AdminWebsiteController;
 use App\Features\Website\Controllers\PublicWebsiteController;
+use App\Shared\Uploads\Controllers\DirectUploadController;
 use Illuminate\Support\Facades\Route;
+
+Route::middleware(['auth', 'two-factor.required', 'customer.onboarded', 'throttle:media-uploads'])->prefix('direct-uploads')->name('direct-uploads.')->group(function (): void {
+    Route::post('/', [DirectUploadController::class, 'store'])->name('store');
+    Route::post('{directUpload}/parts', [DirectUploadController::class, 'parts'])->name('parts');
+    Route::post('{directUpload}/complete', [DirectUploadController::class, 'complete'])->name('complete');
+    Route::get('{directUpload}', [DirectUploadController::class, 'show'])->name('show');
+});
 
 Route::get('/', [PublicWebsiteController::class, 'home'])->name('website.home');
 Route::get('about', [PublicWebsiteController::class, 'about'])->name('website.about');

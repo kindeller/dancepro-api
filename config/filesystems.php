@@ -87,6 +87,19 @@ return [
             'browser_accessible' => true,
         ],
 
+        's3_backups' => [
+            'driver' => $localAwsDisks ? 'local' : 's3',
+            'root' => $localAwsDisks ? storage_path('app/local-aws/backups') : env('AWS_BACKUPS_ROOT', ''),
+            'serve' => false,
+            'region' => env('AWS_DEFAULT_REGION'),
+            'bucket' => env('AWS_BACKUPS_BUCKET'),
+            'endpoint' => env('AWS_ENDPOINT'),
+            'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+            'throw' => true,
+            'report' => true,
+            'persistent' => true,
+        ],
+
         's3_competitions' => [
             'driver' => $localAwsDisks ? 'local' : 's3',
             'root' => $localAwsDisks ? storage_path('app/local-aws/competitions') : env('AWS_COMPETITIONS_ROOT', ''),

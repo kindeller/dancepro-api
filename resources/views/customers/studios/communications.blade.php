@@ -105,14 +105,14 @@
                     @if($card['isConcert'])
                     @php($programmeTask = $card['checklist']->firstWhere('key','programme'))
                     <details id="studio-programme-{{ $event->uuid }}" class="hub-tool"><summary class="hub-tool-summary action-summary"><span class="check-icon {{ $programmeTask['complete'] ? 'complete' : ($programmeTask['overdue'] ? 'overdue' : 'outstanding') }}">{{ $programmeTask['complete'] ? '✓' : '!' }}</span><div class="action-copy"><h3>Upload programme</h3><p>{{ $programmeTask['instruction'] }}</p></div><div class="check-due {{ $programmeTask['overdue'] ? 'overdue' : '' }}">{{ $programmeTask['complete'] ? 'Complete' : ($programmeTask['dueDate'] ? ($programmeTask['overdue'] ? 'Overdue · ' : 'Due ').$programmeTask['dueDate']->format('j M Y') : 'Not required') }}</div></summary><div class="hub-tool-content"><p>Upload the final programme for this event. PDF is preferred; Word, image and other formats are accepted for DancePro to convert.</p>
-                        <form class="studio-file-upload" method="post" action="{{ route('customer.studio-events.files.store', [$studio, $event]) }}" enctype="multipart/form-data">@csrf<input type="hidden" name="kind" value="programme"><label>Choose programme<input type="file" name="files[]" required></label><button class="button secondary">{{ $card['programme'] ? 'Replace programme' : 'Upload programme' }}</button><progress value="0" max="100" hidden style="width:100%;margin-top:8px"></progress><span class="meta upload-status"></span></form>
+                        <form class="studio-file-upload" data-studio-event="{{ $event->uuid }}" method="post" action="{{ route('customer.studio-events.files.store', [$studio, $event]) }}" enctype="multipart/form-data">@csrf<input type="hidden" name="kind" value="programme"><label>Choose programme<input type="file" name="files[]" required></label><button class="button secondary">{{ $card['programme'] ? 'Replace programme' : 'Upload programme' }}</button><progress value="0" max="100" hidden style="width:100%;margin-top:8px"></progress><span class="meta upload-status"></span></form>
                     </div></details>
                     @endif
 
                     @if($card['checklist']->contains('key', 'video'))
                     @php($videoTask = $card['checklist']->firstWhere('key','video'))
                     <details id="studio-videos-{{ $event->uuid }}" class="hub-tool"><summary class="hub-tool-summary action-summary"><span class="check-icon {{ $videoTask['complete'] ? 'complete' : ($videoTask['overdue'] ? 'overdue' : 'outstanding') }}">{{ $videoTask['complete'] ? '✓' : '!' }}</span><div class="action-copy"><h3>Upload videos & slideshows</h3><p>{{ $videoTask['instruction'] }}</p></div><div class="check-due {{ $videoTask['overdue'] ? 'overdue' : '' }}">{{ $videoTask['complete'] ? 'Complete' : ($videoTask['dueDate'] ? ($videoTask['overdue'] ? 'Overdue · ' : 'Due ').$videoTask['dueDate']->format('j M Y') : 'Not required') }}</div></summary><div class="hub-tool-content"><p>Choose up to 20 supplied videos, slideshows or presentation files at a time. You can return and add more later.</p>
-                        <form class="studio-file-upload" method="post" action="{{ route('customer.studio-events.files.store', [$studio, $event]) }}" enctype="multipart/form-data">@csrf<input type="hidden" name="kind" value="studio_video"><label>Choose studio files<input type="file" name="files[]" accept="video/*,.ppt,.pptx,.key,.pdf" multiple required></label><button class="button secondary">Upload studio files</button><progress value="0" max="100" hidden style="width:100%;margin-top:8px"></progress><span class="meta upload-status"></span></form>
+                        <form class="studio-file-upload" data-studio-event="{{ $event->uuid }}" method="post" action="{{ route('customer.studio-events.files.store', [$studio, $event]) }}" enctype="multipart/form-data">@csrf<input type="hidden" name="kind" value="studio_video"><label>Choose studio files<input type="file" name="files[]" accept="video/*,.ppt,.pptx,.key,.pdf" multiple required></label><button class="button secondary">Upload studio files</button><progress value="0" max="100" hidden style="width:100%;margin-top:8px"></progress><span class="meta upload-status"></span></form>
                     </div></details>
                     @endif
 
@@ -126,7 +126,27 @@
                     @endif
 
                     @if($card['files']->isNotEmpty())
-                    <details id="studio-files-{{ $event->uuid }}" class="hub-tool full"><summary class="hub-tool-summary"><h3>Submitted files</h3><span class="hub-badge success">{{ $card['files']->count() }} {{ Str::plural('file', $card['files']->count()) }}</span></summary><div class="hub-tool-content"><div class="file-list">@foreach($card['files'] as $file)<div class="file-row"><div><a href="{{ route('studio-event-files.download', $file) }}">{{ $file->kind === 'programme' ? '📄' : '🎬' }} {{ $file->original_name }}</a><div class="meta">{{ number_format($file->size_bytes / 1048576, 1) }} MB · uploaded {{ $file->uploaded_at->format('j M Y, g:i a') }}</div>@if($file->review_note)<div class="meta">DancePro note: {{ $file->review_note }}</div>@endif</div><span class="hub-badge {{ $file->status === 'approved' ? 'success' : (str_contains($file->status, 'attention') ? 'danger' : 'warning') }}">{{ str($file->status)->replace('_',' ')->title() }}</span></div>@endforeach</div></div></details>
+                    <details id="studio-files-{{ $event->uuid }}" class="hub-tool full">
+                        <summary class="hub-tool-summary"><h3>Submitted files</h3><span class="hub-badge success">{{ $card['files']->count() }} {{ Str::plural('file', $card['files']->count()) }}</span></summary>
+                        <div class="hub-tool-content"><div class="file-list">
+                            @foreach($card['files'] as $file)
+                                <div class="file-row"><div>
+                                    @if($file->isAvailable())
+                                        <a href="{{ route('studio-event-files.download', $file) }}">{{ $file->kind === 'programme' ? '📄' : '🎬' }} {{ $file->original_name }}</a>
+                                    @else
+                                        <span>{{ $file->original_name }}</span>
+                                    @endif
+                                    <div class="meta">{{ number_format($file->size_bytes / 1048576, 1) }} MB · {{ $file->uploaded_at ? 'uploaded '.$file->uploaded_at->format('j M Y, g:i a') : 'awaiting upload' }}</div>
+                                    @if($file->scan_error)
+                                        <div class="meta">{{ $file->scan_error }}</div>
+                                    @endif
+                                    @if($file->review_note)
+                                        <div class="meta">DancePro note: {{ $file->review_note }}</div>
+                                    @endif
+                                </div><span class="hub-badge {{ $file->status === 'approved' ? 'success' : (str_contains($file->status, 'attention') ? 'danger' : 'warning') }}">{{ str($file->status)->replace('_',' ')->title() }}</span></div>
+                            @endforeach
+                        </div></div>
+                    </details>
                     @endif
                 </div>
 
@@ -188,6 +208,7 @@ document.querySelectorAll('.message-reply').forEach(button => button.addEventLis
     setTimeout(() => form.querySelector('[name="body"]').focus(), 350);
 }));
 document.querySelectorAll('.studio-file-upload').forEach(form => form.addEventListener('submit', event => {
+    if (JSON.parse(document.getElementById('direct-upload-config').textContent).enabled) return;
     event.preventDefault();
     const button = form.querySelector('button');
     const progress = form.querySelector('progress');

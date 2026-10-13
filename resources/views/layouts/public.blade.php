@@ -130,6 +130,7 @@
 <main>@yield('content')</main>
 <footer><div class="container">DancePro · {{ $footerLabel ?? 'Photography & Video' }} <a href="{{ route('website.help') }}" style="color:inherit;margin-left:16px">Help &amp; contact</a> <a href="{{ route('website.detail', 'terms') }}" style="color:inherit;margin-left:16px">Media terms</a> <a href="{{ route('website.detail', 'privacy') }}" style="color:inherit;margin-left:16px">Privacy</a></div></footer>
 @include('customers._tab-scroll')
-@stack('scripts')
+@include('layouts.partials.direct-uploads')
+    @stack('scripts')
 </body>
 </html>

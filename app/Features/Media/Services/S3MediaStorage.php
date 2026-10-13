@@ -18,7 +18,7 @@ class S3MediaStorage
     public function presignPut(string $disk, string $key, string $contentType, string $checksum, \DateTimeInterface $expiresAt): array
     {
         if ($this->local->enabled($disk)) {
-            return ['url' => URL::temporarySignedRoute('local-media.object.put', $expiresAt, [
+            return ['url' => URL::temporarySignedRoute(str_starts_with($key, 'photo-upload-staging/') ? 'direct-uploads.local-photo' : 'local-media.object.put', $expiresAt, [
                 'key' => $key, 'checksum' => $checksum,
             ]), 'headers' => ['Content-Type' => $contentType]];
         }
@@ -64,20 +64,25 @@ class S3MediaStorage
         int $partNumber,
         string $checksum,
         \DateTimeInterface $expiresAt,
+        ?int $sizeBytes = null,
     ): array {
         if ($this->local->enabled($disk)) {
-            return ['url' => URL::temporarySignedRoute('local-media.part.put', $expiresAt, [
+            return ['url' => URL::temporarySignedRoute(str_starts_with($key, 'studio-event-files/') || str_starts_with($key, 'direct-uploads/') ? 'direct-uploads.local-part' : 'local-media.part.put', $expiresAt, [
                 'uploadId' => $uploadId, 'partNumber' => $partNumber, 'key' => $key, 'checksum' => $checksum,
             ]), 'headers' => []];
         }
         [$adapter, $bucket, $resolvedKey] = $this->s3Context($disk, $key);
-        $command = $adapter->getClient()->getCommand('UploadPart', [
+        $arguments = [
             'Bucket' => $bucket,
             'Key' => $resolvedKey,
             'UploadId' => $uploadId,
             'PartNumber' => $partNumber,
             'ChecksumCRC64NVME' => $checksum,
-        ]);
+        ];
+        if ($sizeBytes !== null) {
+            $arguments['ContentLength'] = $sizeBytes;
+        }
+        $command = $adapter->getClient()->getCommand('UploadPart', $arguments);
         $request = $adapter->getClient()->createPresignedRequest($command, $expiresAt);
 
         return ['url' => (string) $request->getUri(), 'headers' => $this->clientHeaders($request->getHeaders())];
@@ -95,7 +100,7 @@ class S3MediaStorage
         int $sizeBytes,
     ): void {
         if ($this->local->enabled($disk)) {
-            $this->local->complete($key, $uploadId, $parts, $checksum, $sizeBytes);
+            $this->local->complete($key, $uploadId, $parts, $checksum, $sizeBytes, $disk);
 
             return;
         }
@@ -113,7 +118,7 @@ class S3MediaStorage
     public function abortMultipart(string $disk, string $key, string $uploadId): void
     {
         if ($this->local->enabled($disk)) {
-            $this->local->abort($uploadId);
+            $this->local->abort($uploadId, $disk);
 
             return;
         }
@@ -131,7 +136,7 @@ class S3MediaStorage
     public function head(string $disk, string $key): ?array
     {
         if ($this->local->enabled($disk)) {
-            return $this->local->head($key);
+            return $this->local->head($key, $disk);
         }
         $filesystem = Storage::disk($disk);
         if (! $filesystem instanceof AwsS3V3Adapter) {
@@ -178,6 +183,32 @@ class S3MediaStorage
         }
 
         return $contents;
+    }
+
+    public function copy(string $sourceDisk, string $sourceKey, string $destinationDisk, string $destinationKey, ?string $contentType = null): void
+    {
+        $source = Storage::disk($sourceDisk);
+        $destination = Storage::disk($destinationDisk);
+        if ($source instanceof AwsS3V3Adapter && $destination instanceof AwsS3V3Adapter) {
+            $destination->getClient()->copyObject([
+                'Bucket' => $destination->getConfig()['bucket'], 'Key' => $destination->path($destinationKey),
+                'CopySource' => rawurlencode($source->getConfig()['bucket'].'/'.$source->path($sourceKey)),
+                'MetadataDirective' => 'REPLACE', 'ContentType' => $contentType ?: 'application/octet-stream',
+            ]);
+
+            return;
+        }
+        $stream = $source->readStream($sourceKey);
+        if (! is_resource($stream)) {
+            throw new RuntimeException('Unable to read the uploaded file.');
+        }
+        try {
+            if (! $destination->put($destinationKey, $stream, ['ContentType' => $contentType ?: 'application/octet-stream'])) {
+                throw new RuntimeException('Unable to retain the uploaded file.');
+            }
+        } finally {
+            fclose($stream);
+        }
     }
 
     /**
@@ -237,7 +268,8 @@ class S3MediaStorage
      */
     private function clientHeaders(array $headers): array
     {
-        unset($headers['Host'], $headers['host']);
+        // The browser sets Content-Length from the Blob; JavaScript cannot set this header.
+        unset($headers['Host'], $headers['host'], $headers['Content-Length'], $headers['content-length']);
 
         return collect($headers)->mapWithKeys(function (mixed $value, string $name): array {
             return [$name => is_array($value) ? implode(', ', $value) : (string) $value];
