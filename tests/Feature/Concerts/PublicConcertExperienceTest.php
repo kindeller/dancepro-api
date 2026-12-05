@@ -9,6 +9,7 @@ use App\Features\Media\Support\MediaCollectionStatus;
 use App\Features\Media\Support\MediaType;
 use App\Features\Studios\Models\Studio;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use PHPUnit\Framework\Assert;
@@ -91,6 +92,33 @@ class PublicConcertExperienceTest extends TestCase
             ->assertDontSee('crossorigin=', false);
     }
 
+    public function test_player_displays_saved_expiry_and_expired_concerts_are_hidden_and_blocked(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-05'));
+        $concert = Concert::factory()->published()->create(['available_until' => '2027-12-31 23:59:00']);
+        $collection = MediaCollection::factory()->for($concert)->create([
+            'status' => MediaCollectionStatus::Published,
+            'media_type' => MediaType::Video,
+        ]);
+        $asset = MediaAsset::factory()->for($collection, 'collection')->create([
+            'media_type' => MediaType::Video, 'is_visible' => true,
+        ]);
+        $this->get(route('concerts.show', $concert))->assertOk()->assertSeeInOrder([
+            'Watch the performance', 'Please download your video before 31 December 2027.',
+            'Access to archived videos after this date will incur an archive access fee.',
+        ]);
+        $concert->update(['available_until' => null]);
+        $this->get(route('concerts.show', $concert))->assertOk()->assertDontSee('archive access fee');
+        $concert->update(['available_until' => '2027-12-31 23:59:00']);
+        $this->travelTo(Carbon::parse('2028-01-01'));
+        $this->withSession(["concert_access.{$concert->uuid}" => true])
+            ->get(route('concerts.show', $concert))->assertNotFound();
+        $this->get(route('concerts.media.playback', [$concert, $asset]))->assertNotFound();
+        $this->getJson('/api/concerts/'.$concert->uuid)->assertNotFound();
+        $this->get('/')->assertOk()->assertDontSee($concert->studio->name);
+        $this->travelBack();
+    }
+
     public function test_signed_download_bypasses_password_without_exposing_an_internal_id(): void
     {
         Storage::fake('s3_concerts');
@@ -164,7 +192,7 @@ class PublicConcertExperienceTest extends TestCase
         }
 
         foreach ($downloads as [$url, $expectedName]) {
-           $response = $this->get($url)->assertRedirect();
+            $response = $this->get($url)->assertRedirect();
             parse_str(parse_url($response->headers->get('Location'), PHP_URL_QUERY), $query);
             $this->assertStringContainsString($expectedName, $query['ResponseContentDisposition']);
         }

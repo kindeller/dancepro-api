@@ -33,6 +33,15 @@ experience ready for use.
 - Staff studio list, creation and editing.
 - Staff concert list, creation and editing.
 - Staff approval, publication, availability and password controls.
+- New concerts default to an availability end of 31 December in the year after
+  creation at 23:59 in the application timezone (UTC). Staff can override this
+  date; existing concerts are unchanged. Leaving the date blank on creation
+  applies the default, while clearing it on edit removes the expiry.
+- The concert player displays the saved expiry date with a download reminder
+  and archive access fee notice. Concerts without an expiry omit this notice.
+  Expired concerts are excluded from public discovery and direct concert/media
+  access returns 404, including for previously unlocked sessions. This notice
+  does not implement archive billing or automatic archive access.
 
 ## Production-Readiness Priorities
 

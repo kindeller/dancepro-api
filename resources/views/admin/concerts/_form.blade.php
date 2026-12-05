@@ -19,7 +19,7 @@
             <p class="muted" style="margin:8px 0 0">A concert must also be published, enabled, approved when required, and inside its availability window to appear publicly.</p>
         </div>
         <label>Available from<input type="datetime-local" name="available_from" value="{{ old('available_from', $concert?->available_from?->format('Y-m-d\TH:i')) }}"></label>
-        <label>Available until<input type="datetime-local" name="available_until" value="{{ old('available_until', $concert?->available_until?->format('Y-m-d\TH:i')) }}"></label>
+        <label>Available until<input type="datetime-local" name="available_until" value="{{ old('available_until', ($concert ? $concert->available_until : \App\Features\Concerts\Support\ConcertAvailability::defaultExpiry())?->format('Y-m-d\TH:i')) }}"></label>
         <label>Concert access code<input type="text" name="access_password" value="{{ old('access_password', $concert?->access_password_encrypted) }}" maxlength="255" autocomplete="off" placeholder="{{ $concert?->requiresPassword() ? 'Set a new code to make it visible' : 'Leave blank for open access' }}"></label>
         @if($concert?->requiresPassword() && ! $concert->access_password_encrypted)<p class="muted">This concert has an older hashed code that cannot be displayed. Enter a new code and save to make it visible here.</p>@endif
         @if($concert?->requiresPassword())<input type="hidden" name="clear_access_password" value="0"><label style="display:flex;grid-template-columns:auto 1fr;align-items:center"><input type="checkbox" name="clear_access_password" value="1" style="width:auto;min-height:auto"> Remove current concert password</label>@endif
