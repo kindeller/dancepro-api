@@ -3,6 +3,7 @@
 namespace App\Features\Concerts\Actions;
 
 use App\Features\Concerts\Models\Concert;
+use App\Features\Concerts\Support\ConcertAvailability;
 use App\Features\Concerts\Support\ConcertStatus;
 use App\Models\User;
 use Illuminate\Support\Arr;
@@ -36,6 +37,7 @@ class SaveConcert
             : null;
 
         if ($creating) {
+            $attributes['available_until'] = ($attributes['available_until'] ?? null) ?: ConcertAvailability::defaultExpiry();
             $attributes['created_by_user_id'] = $staff->id;
             $attributes['storage_disk'] = 's3_concerts';
             $attributes['storage_prefix'] = "{$uuid}/";

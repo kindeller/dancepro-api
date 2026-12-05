@@ -8,6 +8,7 @@ use App\Features\Customers\Support\UserType;
 use App\Features\Studios\Models\Studio;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class AdminStudioConcertManagementTest extends TestCase
@@ -93,6 +94,31 @@ class AdminStudioConcertManagementTest extends TestCase
         $this->assertTrue($concert->approvedBy->is($staff));
         $this->assertTrue($concert->passwordMatches('concert-password'));
         $this->assertSame('concert-password', $concert->access_password_encrypted);
+    }
+
+    public function test_new_concert_expiry_defaults_to_the_end_of_the_following_year(): void
+    {
+        $staff = User::factory()->staff()->create();
+        $studio = Studio::factory()->create();
+        $payload = ['studio_id' => $studio->id, 'name' => 'Expiry Test', 'status' => 'draft'];
+
+        foreach (['2026-12-05' => '2027-12-31', '2027-07-15' => '2028-12-31'] as $created => $expiry) {
+            $this->travelTo(Carbon::parse($created));
+            $this->actingAs($staff)->get(route('admin.concerts.create'))
+                ->assertOk()->assertSee('value="'.$expiry.'T23:59"', false);
+            $this->post(route('admin.concerts.store'), $payload + ['available_until' => ''])
+                ->assertRedirect()->assertSessionHasNoErrors();
+            $concert = Concert::query()->latest('id')->firstOrFail();
+            $this->assertSame($expiry.' 23:59:00', $concert->available_until->format('Y-m-d H:i:s'));
+        }
+
+        $this->put(route('admin.concerts.update', $concert), $payload)
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('2028-12-31', $concert->refresh()->available_until->toDateString());
+        $this->put(route('admin.concerts.update', $concert), $payload + ['available_until' => null])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertNull($concert->refresh()->available_until);
+        $this->travelBack();
     }
 
     public function test_customer_cannot_manage_studios_or_concerts(): void
