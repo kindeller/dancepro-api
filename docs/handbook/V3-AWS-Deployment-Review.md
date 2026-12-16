@@ -1,6 +1,18 @@
 # V3 AWS deployment review
 
-## Current assessment - 3 October 2026
+## Deployment preparation update - 31 October 2026
+
+The [branch deployment preparation](Branch-Deployment.md) supersedes the older
+`master` updater and mandatory logical-backup assumptions in the historical
+assessment below. The deployment source is `management-hub-mobile-api`, with
+separate disabled-by-default GitHub/SSM delivery and RDS-managed recovery.
+The owner clarified that the supplied newer updater takes priority; its separate
+deploy/runtime identities and scoped permission repair are now ported. See
+[deployment permissions](Deployment-Permissions.md).
+Integration requirements, data cutover and real server/provider acceptance remain
+outstanding. No live deployment or AWS resource verification was performed.
+
+## Assessment - 3 October 2026
 
 Re-reviewed the working snapshot on `management-hub-mobile-api`, HEAD
 `31267c3e64a27f59970aeb43752351b894270031`, including the existing uncommitted

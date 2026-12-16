@@ -1,5 +1,7 @@
 # Install with visudo -cf validation. Keep commands, paths and units in sync
 # with scripts/dancepro-deploy.sh. No wildcard or arbitrary service privileges.
-dancepro ALL=(root) NOPASSWD: /usr/bin/systemctl stop dancepro-queue.service dancepro-programmes.service
-dancepro ALL=(root) NOPASSWD: /usr/bin/systemctl start dancepro-queue.service dancepro-programmes.service
-dancepro ALL=(root) NOPASSWD: /usr/bin/systemctl reload php8.5-fpm.service
+dancepro-deploy ALL=(dancepro) NOPASSWD: /usr/bin/php /var/www/dancepro-api/artisan *
+dancepro-deploy ALL=(dancepro) NOPASSWD: /usr/bin/php /var/www/dancepro-api/scripts/check-deployment.php /var/www/dancepro-api
+dancepro-deploy ALL=(root) NOPASSWD: /usr/bin/systemctl stop dancepro-queue.service dancepro-programmes.service
+dancepro-deploy ALL=(root) NOPASSWD: /usr/bin/systemctl start dancepro-queue.service dancepro-programmes.service
+dancepro-deploy ALL=(root) NOPASSWD: /usr/bin/systemctl reload php-fpm.service

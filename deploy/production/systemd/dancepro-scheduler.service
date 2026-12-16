@@ -1,0 +1,13 @@
+[Unit]
+Description=DancePro Laravel scheduler
+After=network-online.target
+ConditionPathExists=!/var/www/dancepro-api/storage/framework/down
+
+[Service]
+Type=oneshot
+User=dancepro
+Group=dancepro
+WorkingDirectory=/var/www/dancepro-api
+UMask=0027
+ExecStart=/usr/bin/flock --shared --nonblock --conflict-exit-code 75 /var/lock/dancepro-deploy.lock /usr/bin/flock --nonblock --conflict-exit-code 75 storage/framework/scheduler.lock /usr/bin/php artisan schedule:run
+SuccessExitStatus=75

@@ -2,12 +2,18 @@
 
 Status: accepted for the single-host runtime preparation, 1 October 2026.
 
+The backup step was superseded on 31 October by
+[ADR-0060](ADR-0060-Branch-Deployment-and-RDS-Recovery.md): RDS manages recovery;
+deployment no longer runs a database dump. Worker/scheduler coordination remains. The updater now follows the supplied
+newer script's separate deploy/runtime identities and scoped permissions; see
+[deployment permissions](../handbook/Deployment-Permissions.md).
+
 DancePro has a default queue (including 900-second customer ZIP jobs), a dedicated
 database-backed programmes queue (180-second jobs), and minute scheduled tasks.
 The updater changes code and dependencies in place and can run schema migrations.
 An asynchronous restart signal alone allows old jobs to run during those changes.
 
-Use two systemd services as `dancepro`, and a cron scheduler sharing a filesystem
+Use two systemd services as `dancepro`, and a systemd timer ([ADR-0061](ADR-0061-Amazon-Linux-Runtime.md)) sharing a filesystem
 deployment lock. Live deployment holds that lock exclusively, enters file-based
 maintenance and drains/stops both services before backup, activation or schema
 changes. Only validated code/schema/assets with a healthy HTTPS endpoint may

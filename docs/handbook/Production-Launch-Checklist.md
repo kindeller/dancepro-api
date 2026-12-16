@@ -25,8 +25,8 @@ complete in the private deployment record.
 - [ ] The Laravel scheduler runs every minute and is supervised.
 - [ ] Queue workers use the configured production queue and are supervised.
 - [ ] PHP-FPM and the web server restart automatically after a host reboot.
-- [ ] Install the [EC2 runtime](EC2-Production-Runtime.md) systemd units and guarded
-  minute cron; verify both queues, clean shutdown, reboot and failed-deploy guards.
+- [ ] Install the [EC2 runtime](Amazon-Linux-2023.md) systemd units and guarded
+  minute timer; verify both queues, clean shutdown, reboot and failed-deploy guards.
 - [ ] `DB_QUEUE_RETRY_AFTER=960` exceeds the archive job timeout; programmes
   reservations exceed 180 seconds. Run runtime and Composer platform checks.
 - [ ] `storage` and `bootstrap/cache` are writable only by the required runtime
@@ -78,7 +78,9 @@ complete in the private deployment record.
 - [ ] Competition, current concert and legacy concert storage pass read checks.
 - [ ] Public uploads and private operational files use durable backed-up storage.
 - [ ] Object-storage versioning and backup/replication are active.
-- [ ] A verified off-server database backup is created at least daily.
+- [ ] RDS automated backups/PITR have positive retention, a monitored latest
+  restorable time and a successful isolated restore rehearsal. Optional logical
+  backups are checked separately when selected.
 - [ ] Production database storage, snapshots and every backup destination are
   encrypted at rest; any database connection crossing a host or network
   boundary uses authenticated TLS.
@@ -114,7 +116,9 @@ php artisan schedule:list
   remote.
 - [ ] The complete automated test and browser test suites pass for the release.
 - [ ] All four production commands above complete successfully.
-- [ ] The deployment creates and verifies its pre-migration database backup.
+- [ ] The migration's recovery point and RDS restore availability are reviewed.
+  Deployment does not create a dump or snapshot; code rollback does not reverse
+  schema changes. See [branch deployment](Branch-Deployment.md).
 - [ ] The HTTPS `/up` endpoint returns status 200 and exactly `{"status":"up"}`.
 - [ ] Admin and non-admin crew access boundaries pass a production smoke test.
 - [ ] Booking, studio/competition contacts, email delivery, uploads and internal

@@ -41,8 +41,6 @@ if (function_exists('proc_open')) {
         ['pdftotext', '-v'],
         ['pdftoppm', '-v'],
         ['tesseract', '--list-langs'],
-        ['mysqldump', '--version'],
-        ['mysql', '--version'],
     ];
     foreach ($tools as $command) {
         $pipes = [];
@@ -68,4 +66,4 @@ if ($errors !== []) {
     exit(1);
 }
 
-fwrite(STDOUT, 'Production PHP/extensions/GD/Python/Poppler/Tesseract/MySQL runtime check passed.'.PHP_EOL);
+fwrite(STDOUT, 'Production PHP/extensions/GD/Python/Poppler/Tesseract runtime check passed.'.PHP_EOL);

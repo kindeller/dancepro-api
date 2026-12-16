@@ -2,6 +2,7 @@
 
 return [
     'database' => [
+        'provider' => env('DATABASE_BACKUP_PROVIDER', 'application'),
         'enabled' => (bool) env('DATABASE_BACKUP_ENABLED', false),
         'disk' => env('DATABASE_BACKUP_DISK', 'local'),
         'prefix' => env('DATABASE_BACKUP_PREFIX', 'backups/database'),

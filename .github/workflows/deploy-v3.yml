@@ -1,0 +1,237 @@
+name: Deploy V3 branch
+
+# Push runs are branch-specific. AWS delivery stays disabled until host setup is verified.
+on:
+  push:
+    branches: [management-hub-mobile-api]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dancepro-v3-deployment
+  cancel-in-progress: false
+
+jobs:
+  validate-request:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the V3 deployment branch
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          [[ "$GITHUB_REF" == "refs/heads/management-hub-mobile-api" ]] || {
+              echo 'V3 deployments must run from management-hub-mobile-api.' >&2
+              exit 1
+          }
+
+  test:
+    needs: validate-request
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Laravel uses mysql:3306 inside Sail; avoid the runner's host MySQL port.
+      FORWARD_DB_PORT: '13306'
+      FORWARD_REDIS_PORT: '16379'
+      FORWARD_MAILPIT_PORT: '11025'
+      FORWARD_MAILPIT_DASHBOARD_PORT: '18025'
+    steps:
+      - name: Check out the approved commit
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install and test frontend
+        run: |
+          npm ci --include=dev
+          node --test tests/JavaScript/*.test.mjs tests/Deployment/*.test.mjs
+
+      - name: Validate deployment scripts
+        run: |
+          for file in scripts/dancepro-*.sh; do bash -n "$file"; done
+          python3 tests/Deployment/test_deploy.py
+
+      - name: Create local test environment
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          cp .env.example .env
+
+          replace_env_value() {
+              local env_key="$1"
+              local env_value="$2"
+              local match_count
+
+              match_count="$(grep -Ec "^#?[[:space:]]*${env_key}=" .env)"
+              [[ "$match_count" == "1" ]] || {
+                  echo "Expected exactly one ${env_key} entry in .env.example; found ${match_count}." >&2
+                  exit 1
+              }
+
+              sed -Ei "s|^#?[[:space:]]*${env_key}=.*$|${env_key}=${env_value}|" .env
+          }
+
+          replace_env_value DB_CONNECTION mysql
+          replace_env_value DB_HOST mysql
+          replace_env_value DB_PORT 3306
+          # Keep Sail's always-running programme worker away from PHPUnit's testing DB.
+          replace_env_value DB_DATABASE dancepro_v3_ci
+          replace_env_value DB_USERNAME sail
+          replace_env_value DB_PASSWORD password
+
+      # Bootstrap vendor/Sail in PHP 8.5; all application checks then use Sail.
+      - name: Install locked dependencies including Sail
+        id: composer
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          docker build --build-arg WWWGROUP="$(id -g)" \
+            -t dancepro-v3-sail-8.5/app docker/programmes
+          docker run --rm --user "$(id -u):$(id -g)" --entrypoint composer \
+            -e COMPOSER_HOME=/tmp/composer -v "$PWD:/var/www/html" -w /var/www/html \
+            dancepro-v3-sail-8.5/app \
+            install --no-interaction --prefer-dist --no-progress
+          test -x ./vendor/bin/sail
+
+      - name: Start Sail and wait for healthy services
+        id: sail
+        run: ./vendor/bin/sail up -d --wait --wait-timeout 180
+
+      - name: Verify deployment permissions with separate Unix identities
+        run: ./vendor/bin/sail exec -T -u root laravel.test bash tests/Deployment/permissions.sh
+
+      - name: Verify dependencies against the Sail PHP runtime
+        run: ./vendor/bin/sail composer check-platform-reqs
+
+      - name: Prepare Laravel
+        run: ./vendor/bin/sail artisan key:generate
+
+      - name: Build and validate production frontend
+        run: |
+          npm run build
+          node scripts/validate-vite-build.mjs public/build
+
+      - name: Check deployment PHP formatting and environment inventory
+        run: |
+          ./vendor/bin/sail pint --test app/Features/Deployment config/backups.php routes/console.php \
+            scripts/check-deployment.php scripts/check-production-runtime.php tests/Feature/Deployment
+          ./vendor/bin/sail php scripts/audit-production-environment.php --check
+
+      - name: Run Laravel tests
+        run: ./vendor/bin/sail artisan test
+
+      - name: Stop Sail
+        if: ${{ always() && steps.composer.outcome == 'success' && steps.sail.outcome != 'skipped' }}
+        run: ./vendor/bin/sail down -v
+
+  deploy:
+    needs: test
+    if: ${{ vars.V3_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/management-hub-mobile-api' }}
+    environment: v3
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.V3_AWS_REGION }}
+      INSTANCE_ID: ${{ vars.V3_INSTANCE_ID }}
+      SSM_DOCUMENT: ${{ vars.V3_SSM_DOCUMENT }}
+      DEPLOY_ROLE_ARN: ${{ vars.V3_AWS_DEPLOY_ROLE_ARN }}
+    steps:
+      - name: Require separate V3 target configuration
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          [[ -n "$AWS_REGION" && "$INSTANCE_ID" =~ ^i-[0-9a-f]+$ && -n "$SSM_DOCUMENT" && -n "$DEPLOY_ROLE_ARN" ]] || {
+              echo 'Configure the V3 region, instance, SSM document and deployment role first.' >&2
+              exit 1
+          }
+
+      - name: Configure AWS credentials through GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@v6.3.0
+        with:
+          aws-region: ${{ env.AWS_REGION }}
+          role-to-assume: ${{ env.DEPLOY_ROLE_ARN }}
+          role-session-name: dancepro-v3-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Send commit-pinned deployment command and wait for completion
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          command_id="$(aws ssm send-command \
+              --region "$AWS_REGION" \
+              --document-name "$SSM_DOCUMENT" \
+              --instance-ids "$INSTANCE_ID" \
+              --parameters "TargetCommit=$GITHUB_SHA" \
+              --comment "DancePro GitHub run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT" \
+              --timeout-seconds 1800 \
+              --query 'Command.CommandId' \
+              --output text)"
+
+          [[ "$command_id" != "None" && -n "$command_id" ]] || {
+              echo 'Systems Manager did not return a command ID.' >&2
+              exit 1
+          }
+
+          echo "SSM command ID: $command_id"
+          status="Pending"
+
+          for attempt in $(seq 1 210); do
+              if status="$(aws ssm get-command-invocation \
+                  --region "$AWS_REGION" \
+                  --command-id "$command_id" \
+                  --instance-id "$INSTANCE_ID" \
+                  --plugin-name deployDancePro \
+                  --query Status \
+                  --output text 2>/dev/null)"; then
+                  echo "SSM status: $status"
+                  case "$status" in
+                      Success)
+                          break
+                          ;;
+                      Pending|InProgress|Delayed)
+                          ;;
+                      *)
+                          break
+                          ;;
+                  esac
+              else
+                  echo 'SSM invocation is not available yet.'
+              fi
+              sleep 10
+          done
+
+          echo '--- SSM standard output ---'
+          aws ssm get-command-invocation \
+              --region "$AWS_REGION" \
+              --command-id "$command_id" \
+              --instance-id "$INSTANCE_ID" \
+              --plugin-name deployDancePro \
+              --query StandardOutputContent \
+              --output text || true
+
+          echo '--- SSM standard error ---'
+          aws ssm get-command-invocation \
+              --region "$AWS_REGION" \
+              --command-id "$command_id" \
+              --instance-id "$INSTANCE_ID" \
+              --plugin-name deployDancePro \
+              --query StandardErrorContent \
+              --output text || true
+
+          [[ "$status" == "Success" ]] || {
+              echo "V3 deployment did not succeed; final status: $status" >&2
+              exit 1
+          }
+
+          echo "V3 deployed commit $GITHUB_SHA successfully."

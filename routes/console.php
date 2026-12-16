@@ -137,7 +137,7 @@ Schedule::call(fn () => app(ConcertTrackerAutomation::class)->scheduleAutomatic(
 Schedule::command('database:backup --prune')
     ->dailyAt((string) config('backups.database.schedule_time'))
     ->timezone((string) config('app.timezone'))
-    ->when(fn (): bool => (bool) config('backups.database.enabled'))
+    ->when(fn (): bool => config('backups.database.provider') === 'application' && (bool) config('backups.database.enabled'))
     ->withoutOverlapping(180)
     ->onOneServer();
 

@@ -4,7 +4,8 @@
 
 The application exposes a strict `/up` health endpoint, writes structured
 Laravel logs through the configured production channel, validates its critical
-dependencies during deployment, and creates verified database backups.
+dependencies during deployment. RDS automated backups/PITR own database recovery
+for the selected deployment; application logical backups remain optional.
 
 The target hosting is EC2/RDS; external monitors and an alerting destination still
 need to be connected during deployment. These monitors cannot truthfully
@@ -22,7 +23,7 @@ Configure these checks before public launch:
 | Direct file transfers | Expired `direct_uploads`, photo `direct_upload_status` errors/verifying, S3 multipart/PUT errors and incomplete-part stored bytes | Investigate growing errors/backlog; record a storage budget threshold during deployment |
 | Queue health | Failed jobs and oldest queued-job age | Any failed job or oldest job over 10 minutes |
 | Scheduler health | Laravel scheduler heartbeat | No successful heartbeat for 10 minutes |
-| Database backups | Successful verified off-server backup | No successful backup within 26 hours |
+| Database recovery | RDS automated backups, configured retention and latest restorable time; optional logical-backup success when selected | Alert when automated recovery is disabled, its latest restorable time exceeds the agreed recovery-point objective, or an optional daily logical backup has not succeeded within 26 hours |
 | Storage capacity | Database, logs, temporary storage and upload storage | Warn at 75%; urgent at 90% |
 | TLS certificate | Public certificate expiry | Warn at 30 days; urgent at 7 days |
 
@@ -56,17 +57,19 @@ personal contact details or signing keys into tickets or alerts.
 
 Before DNS cutover:
 
-1. Run `sail artisan production:validate` and
-   `sail artisan production:check-dependencies` in the deployment environment.
+1. As the runtime user on EC2, run `php artisan production:validate` and
+   `php artisan production:check-dependencies` in the checkout.
 2. Confirm production logs reach the selected provider without sensitive
    request fields.
 3. Trigger and receive a test application-error alert.
 4. Temporarily point the uptime monitor at a known failing endpoint and confirm
    an alert, then restore `/up` and confirm recovery.
-5. Confirm the scheduler and queue workers are supervised and their monitors
+5. Check `journalctl -u dancepro-scheduler.service` and the timer. Confirm both queue workers and their monitors
    are healthy.
-6. Confirm the newest off-server database backup passes
-   `database:backup-verify`.
+6. Confirm RDS backup retention and latest restorable time, then rehearse an
+   isolated restore. If application logical backups are selected, also run
+   `database:backup-verify` against a downloaded copy. Record the recovery-point
+   objective and alert threshold for the actual RDS instance.
 7. Record the provider, dashboard location, alert recipient and test date in the
    private deployment record.
 

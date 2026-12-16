@@ -1,4 +1,4 @@
 SHELL=/bin/bash
 PATH=/usr/local/bin:/usr/bin:/bin
 # Shared deployment lock is held until schedule:run and its child commands finish.
-* * * * * dancepro cd /var/www/dancepro-api && /usr/bin/flock --shared --nonblock storage/framework/deployment.lock /usr/bin/flock --nonblock storage/framework/scheduler.lock /usr/bin/php8.5 artisan schedule:run >> storage/logs/scheduler.log 2>&1
+* * * * * dancepro cd /var/www/dancepro-api && /usr/bin/flock --shared --nonblock /var/lock/dancepro-deploy.lock /usr/bin/flock --nonblock storage/framework/scheduler.lock /usr/bin/php8.5 artisan schedule:run >> storage/logs/scheduler.log 2>&1

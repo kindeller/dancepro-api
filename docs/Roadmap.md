@@ -244,3 +244,17 @@ The existing page editor, published text and automatic event rules are retained.
 ### Customer families (29 September 2026)
 
 Implemented the web My Family profile, dancer-to-account upgrades, explicit verified invitations, per-member media/purchase permissions and automatic eligible-purchase sharing. Individual carts, orders and payment details remain private. Native family management screens, multiple-family membership and manager transfer are future follow-ups. See [Customer family accounts](decisions/Customer-Family-Accounts.md).
+
+Deployment preparation (31 October 2026): branch-only GitHub/SSM delivery,
+pre-maintenance Vite staging and RDS-managed recovery are prepared locally.
+The separate host and live provider acceptance remain pending. See
+[deployment milestone](milestones/Branch-Deployment-Preparation.md).
+
+Deployment clarification (31 October 2026): the supplied newer live updater now
+takes precedence over the older repository process. Separate deploy/runtime
+identities, scoped permission repair and direct-origin checks are ported; see
+[deployment permissions](handbook/Deployment-Permissions.md).
+
+Deployment update (16 December 2026). The [Amazon Linux 2023 runbook](handbook/Amazon-Linux-2023.md)
+supersedes Ubuntu setup for the V3 instance. Host commissioning and recovery
+remain open in the [deployment milestone](milestones/Branch-Deployment-Preparation.md).

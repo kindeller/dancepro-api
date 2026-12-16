@@ -64,6 +64,48 @@ class ProductionEnvironmentValidationTest extends TestCase
         }
     }
 
+    public function test_rds_backups_do_not_require_a_logical_backup_disk_or_schedule(): void
+    {
+        $this->setSecureProductionConfiguration();
+        config([
+            'backups.database.provider' => 'rds',
+            'backups.database.enabled' => false,
+            'backups.database.disk' => null,
+            'backups.database.retention_days' => 0,
+            'backups.database.schedule_time' => '',
+        ]);
+
+        $this->artisan('production:validate')->assertSuccessful();
+    }
+
+    public function test_backup_provider_must_be_explicit_and_compatible(): void
+    {
+        $this->setSecureProductionConfiguration();
+        config(['backups.database.provider' => 'none']);
+        $this->artisan('production:validate')
+            ->expectsOutputToContain('DATABASE_BACKUP_PROVIDER must be application or rds.')
+            ->assertFailed();
+
+        config(['backups.database.provider' => 'rds']);
+        $this->artisan('production:validate')
+            ->expectsOutputToContain('DATABASE_BACKUP_ENABLED must be false when RDS manages backups.')
+            ->assertFailed();
+
+        config(['backups.database.enabled' => false, 'database.connections.mysql.driver' => 'pgsql']);
+        $this->artisan('production:validate')
+            ->expectsOutputToContain('RDS-managed backups require the MySQL connection')
+            ->assertFailed();
+    }
+
+    public function test_application_backups_cannot_be_silently_disabled(): void
+    {
+        $this->setSecureProductionConfiguration();
+        config(['backups.database.enabled' => false]);
+        $this->artisan('production:validate')
+            ->expectsOutputToContain('DATABASE_BACKUP_ENABLED must be true.')
+            ->assertFailed();
+    }
+
     public function test_short_reservations_and_nonpersistent_queues_are_rejected(): void
     {
         $this->setSecureProductionConfiguration();
@@ -146,6 +188,7 @@ class ProductionEnvironmentValidationTest extends TestCase
             config(['durable-storage.disks.'.$responsibility => 's3']);
         }
         config([
+            'backups.database.provider' => 'application',
             'backups.database.disk' => 's3',
             'app.debug' => false,
             'app.key' => 'base64:test-key',

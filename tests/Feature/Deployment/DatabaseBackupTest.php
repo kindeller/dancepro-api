@@ -101,6 +101,16 @@ class DatabaseBackupTest extends TestCase
         $this->assertTrue($event->onOneServer);
     }
 
+    public function test_rds_provider_suppresses_the_application_backup_schedule(): void
+    {
+        config(['backups.database.provider' => 'rds', 'backups.database.enabled' => true]);
+        $event = collect(app(Schedule::class)->events())
+            ->first(fn ($event): bool => str_contains($event->command ?? '', 'database:backup --prune'));
+
+        $this->assertNotNull($event);
+        $this->assertFalse($event->filtersPass($this->app));
+    }
+
     public function test_remote_backup_persists_archive_and_manifest_and_removes_scratch_files(): void
     {
         Storage::fake('s3');

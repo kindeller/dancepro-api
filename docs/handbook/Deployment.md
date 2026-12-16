@@ -2,8 +2,8 @@
 
 For clean EC2 installation and the exact runtime, systemd workers, scheduler,
 permissions, update and recovery commands, use
-[EC2 production runtime](EC2-Production-Runtime.md). The baseline is Ubuntu 24.04,
-PHP 8.5 FPM and Nginx, application user `dancepro`, database queues on RDS MySQL
+[EC2 production runtime](Amazon-Linux-2023.md). The baseline is Amazon Linux 2023,
+PHP 8.5 FPM and Nginx, runtime user `dancepro`, separate deployment user `dancepro-deploy`, database queues on RDS MySQL
 8.4 and S3 for durable files. **composer.lock requires PHP >=8.4.1** despite the
 root's older `^8.3` constraint. Sail remains the local development environment.
 
@@ -14,17 +14,27 @@ Use [`.env.production.example`](../../.env.production.example) and the
 settings, source references and values to obtain externally. `.env.example`
 remains the local development starting point.
 
-After approved merge into `master`, run the tracked
-[deployment script](../../scripts/dancepro-deploy.sh) as `dancepro` from a clean
-production checkout: first `dancepro-deploy --dry-run`, then `dancepro-deploy`.
-The script expects the existing origin URL and a bootstrapped application. It
-locks out the scheduler, enters maintenance, drains both queues, backs up the
-old working release, activates the reviewed commit, installs/builds, prompts for
-migrations, checks health and starts new workers. Failure leaves maintenance and
-workers stopped. It creates a local rollback tag, not a database rollback.
+Deployment is restricted to **`management-hub-mobile-api`**, targeting a separate
+V3 server. `master` remains the integration branch but is not a deployment source.
+Use the [branch deployment setup guide](Branch-Deployment.md) for the GitHub
+Actions workflow, SSM document, activation settings and first adoption steps.
 
-Initial setup, database restoration and object-storage cutover are separate
-reviewed operations. No CI/CD or AWS infrastructure is configured by these files.
+From a bootstrapped clean production checkout, run as `dancepro-deploy`:
+
+```bash
+bash scripts/dancepro-deploy.sh --dry-run FULL_BRANCH_COMMIT_SHA
+bash scripts/dancepro-deploy.sh FULL_BRANCH_COMMIT_SHA
+```
+
+Use the exact lowercase 40-character commit SHA. The script verifies branch
+membership and fast-forward ancestry, builds the target assets before downtime,
+locks out the scheduler, enters maintenance, drains both queues, activates the
+pinned commit, installs dependencies, migrates and checks application/HTTP health
+before restarting workers. Automated invocation adds `--non-interactive`.
+Failure after maintenance leaves the app closed and workers stopped. Local
+rollback tags cover code, not the database. RDS owns automated database recovery;
+there is no deployment dump or backup upload. Initial installation and data/object
+cutover remain separate operations. No infrastructure has been provisioned.
 
 ---
 
@@ -32,7 +42,7 @@ reviewed operations. No CI/CD or AWS infrastructure is configured by these files
 
 Whenever the production `.env` file changes, use the coordinated exclusive-lock,
 maintenance, worker stop, cache rebuild, FPM reload, health and worker start
-sequence in [EC2 production runtime](EC2-Production-Runtime.md). Cached config
+sequence in [EC2 production runtime](Amazon-Linux-2023.md). Cached config
 and persistent workers must both receive the new configuration.
 
 Do not rely on `env()` values during runtime.
@@ -136,12 +146,12 @@ php artisan production:validate
 
 The command exits unsuccessfully when a critical production setting is unsafe
 or missing. The deployment script runs it after installing the new code and
-clearing stale caches, before migrations or reopening the site.
+clearing stale caches as the runtime user, before migrations or reopening the site.
 
 Validation also refuses to proceed while `public/hot` exists. That file tells
 Laravel to load assets from a Vite development server and must be removed before
-every production build. The standard deployment script already performs this
-cleanup; manual deployments must do the same.
+every production build. The updater refuses this stale marker before deployment; remove the reviewed
+marker before invoking it. Manual first installation must also remove it.
 
 The production `.env` must provide all of the following:
 
@@ -151,8 +161,9 @@ The production `.env` must provide all of the following:
   backend such as the database or Redis.
 - Enabled and enforced two-factor authentication for staff accounts.
 - A production database, persistent cache and asynchronous queue connection.
-- Automated database backups enabled with a positive retention period and a
-  working `mysqldump`-compatible executable.
+- `DATABASE_BACKUP_PROVIDER=rds` and `DATABASE_BACKUP_ENABLED=false` for this
+  deployment. RDS automated backups/PITR and restore rehearsal are external
+  requirements; Laravel cannot verify them from this declaration.
 - `DEPLOY_HEALTHCHECK_URL` set to the production HTTPS `/up` URL on the same
   host as `APP_URL`.
 - A real outbound mail transport and sender address.
@@ -160,7 +171,7 @@ The production `.env` must provide all of the following:
 - Valid configured disks for private operational files and directory logos.
 
 Production validation requires S3 for durable file responsibilities, operational
-files, public uploads, media and backups. Local directories are runtime/scratch
+files, public uploads and media. Application-managed logical backups, if selected, also require private S3 storage. Local directories are runtime/scratch
 only; changing configuration does not migrate existing recorded local objects.
 See [Durable storage](Durable-Storage.md).
 
@@ -172,41 +183,22 @@ keys.
 
 ## Database backups and restoration
 
-Every live deployment runs `php artisan database:backup --prune` after entering
-maintenance mode and draining both workers, **before changing code** or running
-migrations. The scheduler is excluded throughout by the deployment lock. The command uses
-the configured MySQL/MariaDB connection, passes its password to the dump process
-through the child-process environment rather than command-line arguments, and
-creates a private gzip archive plus SHA-256 manifest. With
-`DATABASE_BACKUP_DISK` selecting S3, the command uploads both beneath
-`DATABASE_BACKUP_PREFIX` and removes the local processing workspace. Local
-development keeps the previous `storage/app/private/backups/database` output.
-A failed dump, compression, integrity check or upload stops deployment. See
-[Durable storage](Durable-Storage.md) for configuration and cutover requirements.
+RDS automated backups and point-in-time recovery are the selected recovery
+mechanism. Configure a positive backup retention period on the **new RDS
+instance**, monitor the latest restorable time and rehearse an isolated restore.
+`DATABASE_BACKUP_PROVIDER=rds` does not configure or prove any AWS setting.
+Deployments neither create snapshots nor run logical dumps. A Git rollback does
+not reverse migrations; review schema compatibility and select a recovery point
+before a destructive migration. Recovery can lose writes made after that point.
 
-Set `DATABASE_BACKUP_ENABLED=true` in production. The server must provide the
-configured `DATABASE_BACKUP_DUMP_BINARY` (normally `mysqldump`), and the backup
-disk must be private S3 storage in production. Remote retention requires an
-operator-reviewed S3 policy; `--prune` does not delete S3 objects. Local retention
-only removes expired files matching the command's managed `dancepro-*.sql.gz`
-name; the local default is 30 days. The application also schedules
-`database:backup --prune` daily at `DATABASE_BACKUP_SCHEDULE_TIME` (02:00 by
-default, in `APP_TIMEZONE`). It uses overlap and single-server locks, so the
-production scheduler must run once per minute and the shared cache must support
-atomic locks.
-
-An operator can recheck a downloaded temporary copy of an archive without
-exposing its contents:
-
-```bash
-php artisan database:backup-verify storage/app/private/backups/database/dancepro-YYYY-MM-DD_HH-MM-SS-ID.sql.gz
-```
-
-At least quarterly, restore the newest archive into an isolated non-production
-MySQL instance, run migrations in status-only mode, and record the result and
-duration. Never test restoration over the live database. A Git rollback does
-not reverse migrations, so the verified pre-deployment archive is the database
-recovery point.
+The existing `database:backup` and `database:backup-verify` commands remain for a
+future separately configured logical backup process. To use those, select
+`DATABASE_BACKUP_PROVIDER=application`, enable `DATABASE_BACKUP_ENABLED`, install
+the TLS-aware dump wrapper and configure private S3 storage, schedule and
+retention. The application scheduler runs logical backups only for that provider.
+The deployment script never invokes them. No manual RDS snapshot trigger has been
+added in this session. Keep encryption/signing-key custody and S3 object recovery
+separate from database recovery.
 
 Following deployment, also inspect:
 
@@ -216,17 +208,20 @@ php artisan about
 
 Immediately before reopening the application, deployment runs
 `production:check-dependencies`. This performs a database query, cache
-write/read/delete cycle, private-storage write/read/delete probe, mail transport
+write/read/delete cycle, read-only S3 storage probes (local test disks use write/read/delete), mail transport
 construction, and queue backend query. It also verifies list/read access to the
 competition, current concert and legacy concert media disks, then parses the
 configured concert CloudFront private key. Download CloudFront signing is
 checked when configured. Storage media is not changed, and no email or job is
 sent. A failed check leaves the application in maintenance mode.
 
-After reopening, `curl` is restricted to HTTPS, does not follow redirects, and
-must receive status 200 with the exact JSON body `{"status":"up"}` from `/up`.
-A login page, redirect, wrong virtual host, or generic successful page cannot
-pass this check.
+Before and after reopening, `curl` checks the local origin without following
+redirects. The default origin is HTTPS on port 443; HTTP on port 80 can be
+configured for a suitable trusted local proxy/listener. `/up` must return 200,
+JSON content type and `status=up`. Maintenance is verified as HTTP 503.
+Loopback origin checks use the configured Host/SNI to test this instance directly,
+require the expected content types and route content, and compare the served
+concert-player bytes. A redirect or generic HTTP 200 page cannot pass those checks.
 
 Before DNS cutover, complete every activation and test step in
 [Production Monitoring](Production-Monitoring.md). Monitoring remains an
@@ -324,29 +319,12 @@ Following deployment, verify:
 
 ---
 
-# Restore and Future Database Hosting
+# Recovery and automation
 
-An object in S3 is only a usable recovery point after a successful restore
-rehearsal. Periodically download a backup into an isolated, nonproduction
-environment, run `gzip -t`, restore it into a fresh database, and check expected
-tables, row counts and application behaviour. Never rehearse against production.
-
-Before a production restore, identify the backup key and UTC timestamp, the Git
-commit deployed when it was made, all migrations applied since then, and any
-customer data written afterward. Restoring an older dump replaces that later
-database activity. Reverting Git alone does not revert migrations or S3 objects.
-
-For the RDS target, use the compatible MySQL client/TLS dump wrapper in the
-runtime guide and rehearse restores. RDS automated backups and point-in-time
-recovery are separate from the application's verified pre-deployment logical dump.
-
----
-
-# Deployment automation
-
-The tracked operator-run deployment script is the current workflow. No CI/CD,
-GitHub Actions or AWS deployment automation is configured here. Infrastructure
-and automation require a separate request and review.
+Follow [EC2 recovery](Amazon-Linux-2023.md#recovery) and the
+[branch deployment setup guide](Branch-Deployment.md). RDS recovery, S3 version
+recovery, code/dependency rollback and signing-key custody are separate concerns.
+A successful local test does not establish production recovery or provider access.
 
 ---
 

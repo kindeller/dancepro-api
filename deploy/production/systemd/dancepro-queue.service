@@ -7,9 +7,9 @@ ConditionPathExists=!/var/www/dancepro-api/storage/framework/down
 [Service]
 Type=simple
 User=dancepro
-Group=www-data
+Group=dancepro
 WorkingDirectory=/var/www/dancepro-api
-ExecStart=/usr/bin/php8.5 artisan queue:work --queue=default --sleep=3 --tries=3 --timeout=900 --memory=512 --max-time=3600
+ExecStart=/usr/bin/php artisan queue:work --queue=default --sleep=3 --tries=3 --timeout=900 --memory=512 --max-time=3600
 Restart=always
 RestartSec=5
 KillSignal=SIGTERM

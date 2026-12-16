@@ -1,8 +1,11 @@
 # EC2 production runtime
 
-Repository preparation, reviewed 1 October 2026. These are installation and
-operation instructions for a **new Ubuntu 24.04 LTS x86_64 host**, with systemd,
-Nginx, PHP 8.5 FPM, application user `dancepro`, and checkout
+> **Historical Ubuntu reference.** Use the [Amazon Linux 2023 runbook](Amazon-Linux-2023.md) for V3.
+> The shared templates now target Amazon Linux. Do not apply these earlier installation commands to the V3 instance.
+
+Repository preparation, updated 31 October 2026; live host verification pending.
+These are installation and operation instructions for a **new Ubuntu 24.04 LTS x86_64 host**, with systemd,
+Nginx, PHP 8.5 FPM, runtime user `dancepro`, deployment user `dancepro-deploy`, and checkout
 `/var/www/dancepro-api`. RDS MySQL 8.4 is the database target matching the local
 MySQL 8.4 service. AWS resources, network rules, TLS certificates, object-storage
 cutover and provider connections are separate deployment work. None were
@@ -104,11 +107,14 @@ npm --version
 
 Use the bundled npm >=10; no global yarn, pnpm, bun or Playwright/browser install
 is needed. Build uses `npm ci --include=dev`, `npm run build`, then
-`npm prune --omit=dev`. The deploy script verifies the concert-player manifest.
+full build validation in private staging. The updater publishes only complete
+assets; Node dependencies remain in staging for operator cleanup.
 If builds later move off-host, deploy the matching `public/build` artifact and
 change/test the deploy script before removing Node/npm from the host.
 
-For MySQL 8.4, download the current Ubuntu-compatible `mysql-apt-config` package
+The MySQL CLI/dump client is **optional with RDS-managed backups**; PDO MySQL
+and the RDS CA remain required. For optional logical backup/restore tooling on
+MySQL 8.4, download the current Ubuntu-compatible `mysql-apt-config` package
 from [Oracle's repository page](https://dev.mysql.com/downloads/repo/apt/), verify
 its published checksum, and install the exact downloaded filename. Select the
 **8.4 LTS** series in its configuration dialogue, then install only the client:
@@ -147,38 +153,54 @@ remains a separate requirement. This wrapper does not configure RDS.
 
 ## Application user, permissions and scratch storage
 
-An administrator creates the account and checkout. Keep deploy, FPM, workers and
-scheduler under the same `dancepro` user; Nginx reads public assets as `www-data`.
+The supplied newer live deployment script is the operational baseline. Its
+separate deployment/runtime identities and scoped permission repair supersede
+this guide's earlier same-user setup. See
+[deployment permissions](Deployment-Permissions.md) for scope, ownership checks,
+exact sudo privileges, private-file protections and configurable host values.
+
+For a **new empty Ubuntu host**, an administrator creates the two accounts and
+runtime group. Keep Nginx's `www-data` identity outside the `dancepro` group.
+Run each provision step only for a fresh path/account; inspect existing ownership
+before changing an installed server.
 
 ```bash
 sudo adduser --disabled-password --gecos '' dancepro
-sudo usermod --gid www-data dancepro
-sudo install -d -o dancepro -g www-data -m 0750 /var/www/dancepro-api
-# Populate the reviewed clean master checkout here using the approved Git process.
+sudo adduser --disabled-password --gecos '' dancepro-deploy
+sudo usermod -aG dancepro dancepro-deploy
+sudo install -d -o dancepro-deploy -g dancepro -m 2751 /var/www/dancepro-api
+sudo install -d -o dancepro-deploy -g dancepro-deploy -m 0700 \
+    /var/www/dancepro-staging /var/log/dancepro-deploy
+# Populate the reviewed management-hub-mobile-api checkout as dancepro-deploy,
+# with umask 027. Start a new deployment login so group membership takes effect.
 cd /var/www/dancepro-api
-sudo chown -R dancepro:www-data .
-sudo chmod 0750 .
-sudo install -d -o dancepro -g www-data -m 0750 bootstrap/cache \
-    storage/framework/cache/data storage/framework/views storage/framework/sessions \
-    storage/framework/media-processing storage/framework/pdf-processing \
-    storage/framework/uploads storage/framework/tmp \
-    storage/app/private/programme-extraction storage/fonts storage/logs/deployments
-sudo find storage bootstrap/cache -type d -exec chmod 0750 {} \;
-sudo find storage bootstrap/cache -type f -exec chmod 0640 {} \;
-# Once the approved production environment has been provisioned:
-sudo chmod 0600 .env
+sudo install -d -o dancepro -g dancepro -m 0751 storage storage/app
+sudo install -d -o dancepro -g dancepro -m 2770 bootstrap/cache \
+    storage/framework storage/framework/cache storage/framework/cache/data \
+    storage/framework/views storage/framework/sessions storage/framework/media-processing \
+    storage/framework/pdf-processing storage/framework/uploads storage/framework/tmp \
+    storage/logs storage/fonts
+sudo install -d -o dancepro -g dancepro -m 0700 storage/app/private \
+    storage/app/private/keys storage/app/private/programme-extraction
+sudo install -d -o dancepro -g dancepro -m 0755 storage/app/public
+sudo touch /var/lock/dancepro-deploy.lock
+sudo chown dancepro-deploy:dancepro /var/lock/dancepro-deploy.lock
+sudo chmod 0660 /var/lock/dancepro-deploy.lock
+# Provision .env separately as dancepro:dancepro, mode 0600.
 ```
 
-Do not change executable permissions of scripts or make the entire repository
-world writable. User ownership permits the deployment account to update code;
-only the runtime directories below need writes during request/job processing.
+Source is deployment-owned and runtime-readable; runtime must not write it.
+`public` assets are readable by Nginx, while storage/private, `.env`, keys and
+Git metadata retain separately provisioned access. No recursive normalization of
+storage, keys, credentials or `.git` is part of deployment. The application root
+is `2751`: runtime group can traverse/read; Nginx can traverse to public content.
 
 | Local writable directory | Purpose / durability |
 | --- | --- |
 | `bootstrap/cache` | Regenerated config/routes/events/package manifests. |
 | `storage/framework/cache/data`, `views` | Framework fallback cache and compiled Blade templates. Shared application cache is the database. |
-| `storage/framework/down`, `maintenance.php`, `deployment.lock`, `scheduler.lock` | Maintenance state and deploy/scheduler coordination. Never unlink the lock files while a process is using them. |
-| `storage/logs`, `storage/logs/deployments` | Laravel, PHP, scheduler and deployment logs; ship externally for retained history. |
+| `storage/framework/down`, `maintenance.php`, `scheduler.lock`; `/var/lock/dancepro-deploy.lock` | Maintenance state and deploy/scheduler coordination. Never unlink the lock files while a process is using them. |
+| `storage/logs`; `/var/log/dancepro-deploy` (deployment user only) | Laravel, PHP, scheduler and deployment logs; ship externally for retained history. |
 | `storage/framework/sessions` | Required only for file sessions. Production validation requires a shared session store; baseline `SESSION_DRIVER=database`. |
 | `storage/framework/media-processing` | UUID GD/ZIP/remote-backup workspaces. Finished derivatives, ZIPs and backups publish to configured S3 disks. |
 | `storage/app/private/programme-extraction` | Temporary downloaded programme PDF; removed in `finally`. Retained original lives on the configured operations disk. |
@@ -189,7 +211,7 @@ only the runtime directories below need writes during request/job processing.
 Normal processing removes its temporary copies. A hard kill/reboot can leave
 scratch files; inspect abandoned workspaces with workers stopped before any
 local cleanup. Size and monitor free space/inodes for the largest simultaneous
-ZIP plus raw SQL and compressed backup. Memory must cover FPM concurrency,
+ZIP and staged release builds. Optional logical backups additionally need raw SQL/gzip space. Memory must cover FPM concurrency,
 GD-decoded images, ClamAV's signature database and programme Python's 768 MiB
 address-space cap, in addition to its PHP worker. Tune FPM's initial four children
 against measured peak RSS; worker `--memory` is a recycle threshold, not an OS
@@ -198,7 +220,7 @@ limit on child processes.
 **Durable user/application data must live outside this filesystem.** Use RDS
 for records, queues, sessions and shared locks; configured S3 disks for originals,
 derivatives, artwork, publicity, attachments, retained PDFs, logos and archives,
-and S3 for backup gzip/manifests. Database rows recording old local disks/files
+and optional S3 logical-backup gzip/manifests; RDS owns the selected database recovery. Database rows recording old local disks/files
 need a verified cutover before instance replacement; changing environment values
 does not migrate them. Follow [Durable storage](Durable-Storage.md). Provision
 runtime configuration and signing files through the separate recovery process;
@@ -307,7 +329,7 @@ sudo install -m 0644 deploy/production/dancepro-scheduler.cron /etc/cron.d/dance
 
 The journal drop-in persists service logs across reboot with a 256 MiB/14-day
 limit. Export logs elsewhere for retained history. Both services start at boot, restart after failure and hourly recycling, run as
-`dancepro:www-data`, and log to the journal. `KillMode=mixed` sends SIGTERM to
+`dancepro:dancepro`, and log to the journal. `KillMode=mixed` sends SIGTERM to
 PHP first, allowing the current job/subprocess to finish. When PHP exits,
 systemd kills any remaining orphan processes; it also kills the full group if
 the 960/210-second stop deadline expires. Deployment refuses activation when
@@ -317,11 +339,13 @@ marker exists, including after reboot of an interrupted deployment. Use
 
 Cron runs `schedule:run` **every minute**, holding a shared deployment lock and a
 separate nonblocking scheduler lock until children finish. A deploy takes the
-exclusive lock, waits for an in-flight scheduler, then excludes new runs. Do not
+exclusive lock noninteractively and refuses an in-flight scheduler/deployment;
+retry after it finishes. It then excludes new runs. Do not
 install another unguarded cron or `schedule:work` process. `routes/console.php`
 schedules minute reminders/release notices, five-minute tracker automation,
 15-minute reconciliation, archive/idempotency pruning, daily digests and the
-02:00 configured backup. `CACHE_STORE=database` supplies the existing
+02:00 logical backup only when the application backup provider is enabled.
+`CACHE_STORE=database` supplies the existing
 `withoutOverlapping`/`onOneServer` atomic locks. None opt into maintenance-mode
 execution. A failed deployment keeps these tasks suppressed. Use
 `php8.5 artisan schedule:list` to see actual due times in `APP_TIMEZONE`.
@@ -366,13 +390,8 @@ UPLOAD_MALWARE_SCAN_TIMEOUT_SECONDS=60
 DURABLE_STORAGE_DISK=s3
 OPERATIONS_FILESYSTEM_DISK=s3
 PUBLIC_UPLOAD_DISK=s3_public_uploads
-DATABASE_BACKUP_ENABLED=true
-DATABASE_BACKUP_DISK=s3
-DATABASE_BACKUP_PREFIX=backups/database
-DATABASE_BACKUP_DUMP_BINARY=/usr/local/bin/dancepro-mysqldump-rds
-DATABASE_BACKUP_TIMEOUT_SECONDS=900
-DATABASE_BACKUP_RETENTION_DAYS=30
-DATABASE_BACKUP_SCHEDULE_TIME=02:00
+DATABASE_BACKUP_PROVIDER=rds
+DATABASE_BACKUP_ENABLED=false
 TWO_FACTOR_ENABLED=true
 TWO_FACTOR_ENFORCED=true
 SANCTUM_EXPIRATION=10080
@@ -396,38 +415,60 @@ Changing `.env` requires the same coordinated cache/FPM/worker lifecycle as code
 
 ## First deployment and subsequent updates
 
-The updater expects an already bootstrapped clean `master` checkout; it does not
-install an empty machine. As `dancepro`, initialise a new installation while
+The updater expects an already bootstrapped clean `management-hub-mobile-api`
+checkout; it does not install an empty machine. As `dancepro-deploy`, initialise a new installation while
 workers remain stopped and Nginx is not serving public traffic:
 
 ```bash
 cd /var/www/dancepro-api
+set -Eeuo pipefail
 umask 027
-exec 9>storage/framework/deployment.lock
+exec 9>/var/lock/dancepro-deploy.lock
 flock --exclusive 9
 php8.5 scripts/check-production-runtime.php
 composer check-platform-reqs --lock --no-dev
-composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
-php8.5 artisan down
+composer install --no-dev --no-scripts --prefer-dist --optimize-autoloader --no-interaction
+# Load ONLY the reviewed permission function for this first-install boundary.
+# This does not execute the updater or require an already migrated database.
+APP_DIR="$PWD" APP_GROUP=dancepro PHP_BIN=/usr/bin/php8.5
+RUN_DIR="$(mktemp -d /tmp/dancepro-install-permissions.XXXXXX)"
+source <(python3 - <<'PYCODE'
+from pathlib import Path
+source = Path('scripts/dancepro-deploy.sh').read_text()
+print(source[source.index('permissions() {'):source.index('\nhttp_once() {')])
+PYCODE
+)
+permissions code
+permissions generated
+rm -f "$RUN_DIR/tracked"
+rmdir "$RUN_DIR"
+sudo -n -u dancepro -- /usr/bin/php8.5 /var/www/dancepro-api/artisan package:discover
+sudo -n -u dancepro -- /usr/bin/php8.5 /var/www/dancepro-api/artisan down
 rm -f public/hot
 npm ci --include=dev --no-audit --no-fund
 npm run build
+node scripts/validate-vite-build.mjs public/build
+find public/build -type d -exec chmod 0755 {} +
+find public/build -type f -exec chmod 0644 {} +
+chgrp -R dancepro public/build
 npm prune --omit=dev --no-audit --no-fund
-php8.5 artisan config:clear
-php8.5 artisan production:validate
+sudo -n -u dancepro -- /usr/bin/php8.5 /var/www/dancepro-api/artisan config:clear
+sudo -n -u dancepro -- /usr/bin/php8.5 /var/www/dancepro-api/artisan production:validate
 # On an empty database, review and run schema creation. On an existing database,
 # first take and verify its recovery backup using the approved working release.
-php8.5 artisan migrate --force
-php8.5 artisan optimize:clear
-php8.5 artisan config:cache
-php8.5 artisan event:cache
-php8.5 artisan route:cache
-php8.5 artisan view:cache
-php8.5 artisan storage:link
-php8.5 artisan production:check-dependencies
+sudo -n -u dancepro -- /usr/bin/php8.5 /var/www/dancepro-api/artisan migrate --force
+sudo -n -u dancepro -- /usr/bin/php8.5 /var/www/dancepro-api/artisan optimize:clear
+sudo -n -u dancepro -- /usr/bin/php8.5 /var/www/dancepro-api/artisan config:cache
+sudo -n -u dancepro -- /usr/bin/php8.5 /var/www/dancepro-api/artisan event:cache
+sudo -n -u dancepro -- /usr/bin/php8.5 /var/www/dancepro-api/artisan route:cache
+sudo -n -u dancepro -- /usr/bin/php8.5 /var/www/dancepro-api/artisan view:cache
+ln -s /var/www/dancepro-api/storage/app/public public/storage
+sudo -n -u dancepro -- /usr/bin/php8.5 /var/www/dancepro-api/artisan production:check-dependencies
 sudo -n /usr/bin/systemctl reload php8.5-fpm.service
-php8.5 artisan up
-curl --fail --silent --show-error --header 'Accept: application/json' https://YOUR_REAL_HOST/up
+sudo -n -u dancepro -- /usr/bin/php8.5 /var/www/dancepro-api/artisan up
+curl --fail --silent --show-error --noproxy '*' \
+    --resolve YOUR_REAL_HOST:443:127.0.0.1 --header 'Accept: application/json' \
+    https://YOUR_REAL_HOST/up
 # Require HTTP 200 and exactly {"status":"up"} before starting processing.
 sudo -n /usr/bin/systemctl start dancepro-queue.service dancepro-programmes.service
 systemctl is-active --quiet dancepro-queue.service dancepro-programmes.service
@@ -438,8 +479,8 @@ The first-install sequence clears only config before migration because database
 cache tables do not yet exist; full `optimize:clear` follows schema creation.
 On any failure, keep/re-enter maintenance mode and leave workers stopped. An
 empty database cannot pass the normal updater's `migrate:status` preflight; do
-not bypass that protection for an established production database. Run a
-verified off-host backup after initial schema creation before opening traffic.
+not bypass that protection for an established production database. Verify RDS
+automated recovery and rehearse an isolated restore before opening traffic.
 
 Install an invocation symlink once, pointing at the **tracked** script:
 
@@ -447,24 +488,12 @@ Install an invocation symlink once, pointing at the **tracked** script:
 sudo ln -s /var/www/dancepro-api/scripts/dancepro-deploy.sh /usr/local/bin/dancepro-deploy
 ```
 
-For updates, run as `dancepro`: `dancepro-deploy --dry-run`, review commits and
-migration diff, then `dancepro-deploy`. The live script:
-
-1. Holds the exclusive deployment lock; verifies app user, clean branch/remote,
-   runtime/platform, production config, database, enabled units and sudo rights.
-2. Fetches and previews a pinned fast-forward target; asks the operator to deploy
-   and tags the old commit locally. Dry run fetches/logs only, with no service,
-   maintenance, cache, database or checkout mutation.
-3. Enters maintenance, drains/stops **both** workers and verifies clean shutdown.
-4. Creates/verifies the database backup using **old working code**, before any
-   checkout/dependency/schema change.
-5. Activates the reviewed commit, checks its runtime/lock, installs dependencies,
-   builds/prunes assets, clears caches, validates new config and runs only
-   operator-approved migrations, refusing to reopen if pending migrations remain. It retains the existing reviewed operational
-   document migration step; inspect its inventory before migration/cutover.
-6. Rebuilds caches, verifies the storage link, reloads FPM, checks dependencies,
-   reopens HTTP and requires the configured HTTPS `/up` response.
-7. Starts fresh workers, verifies both active, then releases the scheduler lock.
+For updates, use the exact branch SHA with `dancepro-deploy --dry-run SHA`,
+then `dancepro-deploy SHA`. Automated SSM calls use `--non-interactive SHA`,
+which is accepted for compatibility. As in the supplied updater, the explicit
+commit argument authorises migration execution without terminal prompts in both forms. See
+[branch deployment](Branch-Deployment.md) for the complete sequence and setup.
+No database backup, S3 pruning or operational-document cutover is run by deployment.
 
 Maintenance suppresses new Laravel work; already-running jobs finish **before**
 activation. `queue:restart` alone is insufficient for an in-place update: old
@@ -482,26 +511,28 @@ systemd restarts exited workers. **Do not use that as the deployment procedure.*
 For manual code/config changes, follow the full exclusive-lock/maintenance/stop
 sequence above. Failed deployments remain in maintenance with workers stopped,
 including failures after `up`/partial worker startup. The EXIT trap requests both
-again and reports if either operation itself fails.
+again, with a bootstrap-independent maintenance fallback if Artisan fails, and
+reports if either operation itself fails.
 
 ## Recovery
 
 Read the deployment log and decide whether to fix forward or restore compatible
 code. Do not automatically roll back migrations or overwrite production records.
-A rollback tag covers code only. While running as `dancepro`, hold an exclusive
+A rollback tag covers code only. While running as `dancepro-deploy`, hold an exclusive
 lock in the recovery shell:
 
 ```bash
 cd /var/www/dancepro-api
-exec 9>storage/framework/deployment.lock
+exec 9>/var/lock/dancepro-deploy.lock
 flock --exclusive 9
-php8.5 artisan down
+sudo -n -u dancepro -- /usr/bin/php8.5 /var/www/dancepro-api/artisan down
 sudo -n /usr/bin/systemctl stop dancepro-queue.service dancepro-programmes.service
 ```
 
 Inspect both service states/results and schema compatibility before activating
 any recovery release. Use the approved Git process to activate the chosen commit,
-reconcile Composer **and frontend build**, review any required schema work,
+reconcile Composer **and frontend build** (previous assets are retained in the
+logged private staging directory), review any required schema work,
 clear/rebuild caches, validate, reload FPM and run dependency checks. Then `up`,
 require HTTPS health, start/check both workers, and close descriptor 9
 (`exec 9>&-`) to restore scheduling. Never delete the lock file to unlock it.
@@ -513,11 +544,11 @@ closed and processing stopped until runtime/maintenance can be recovered.
 ```bash
 php8.5 scripts/check-production-runtime.php
 composer check-platform-reqs --no-dev
-php8.5 artisan production:validate
-php8.5 artisan production:check-dependencies
-php8.5 artisan migrate:status
-php8.5 artisan schedule:list
-php8.5 artisan queue:failed
+sudo -n -u dancepro -- /usr/bin/php8.5 /var/www/dancepro-api/artisan production:validate
+sudo -n -u dancepro -- /usr/bin/php8.5 /var/www/dancepro-api/artisan production:check-dependencies
+sudo -n -u dancepro -- /usr/bin/php8.5 /var/www/dancepro-api/artisan migrate:status
+sudo -n -u dancepro -- /usr/bin/php8.5 /var/www/dancepro-api/artisan schedule:list
+sudo -n -u dancepro -- /usr/bin/php8.5 /var/www/dancepro-api/artisan queue:failed
 systemctl is-active php8.5-fpm nginx cron clamav-daemon clamav-freshclam \
     dancepro-queue dancepro-programmes
 journalctl -u dancepro-queue -u dancepro-programmes --since '15 minutes ago'
@@ -527,7 +558,7 @@ Use an administrator for journal access if the application account has no journa
 reading rights. Workers print to their service journals; job exceptions also
 use Laravel's `storage/logs/laravel-YYYY-MM-DD.log` with daily rotation. Scheduler
 output is `storage/logs/scheduler.log`, PHP pool errors `storage/logs/php-fpm.log`,
-deployments `storage/logs/deployments/deploy-*.log`, web logs
+deployments `/var/log/dancepro-deploy/deploy-*.log`, web logs
 `/var/log/nginx/dancepro-{access,error}.log`. ClamAV writes its package logs under
 `/var/log/clamav`; PHP master/service and cron errors appear in the journal.
 The included logrotate policy rotates scheduler/PHP logs; Laravel handles daily
@@ -544,6 +575,10 @@ email/push, backup/restore and reboot before launch. Local doubles do not prove
 systemd signal handling or EC2/RDS integration.
 
 ## Repository verification record
+
+For the 31 October branch/RDS preparation, use the current
+[deployment milestone](../milestones/Branch-Deployment-Preparation.md). The
+following is the earlier 1 October runtime verification record.
 
 The local Sail full suite passed **1,135 tests / 12,164 assertions**. Deployment
 lifecycle doubles passed success, dry run, an in-flight scheduler lock and nine

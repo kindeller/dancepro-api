@@ -19,7 +19,8 @@ never interpolate secret values into shell commands or commit them.
 Use [EC2 production runtime](EC2-Production-Runtime.md) for host installation,
 permissions, protected runtime files and the coordinated deployment sequence.
 Provision the real `.env` only on the target through the approved custody process,
-owned by `dancepro` with mode `0600`. Review and replace **every**
+owned by runtime user `dancepro` with mode `0600`; deployment user
+`dancepro-deploy` reads configuration through runtime-user Artisan, not dotenv. Review and replace **every**
 `example.invalid`, `replace-*`, required blank, and feature blank before its use.
 Never copy this example over the working local environment or an established
 production environment. Preserve the matching existing `APP_KEY` when restoring
@@ -39,12 +40,12 @@ Keep CloudFront PEM files outside Git with the runtime permissions in the EC2 gu
 - **DEVELOPMENT ONLY**: local Sail, fixtures, browser review or build-tool settings;
   these are commented and are not EC2 application runtime requirements.
 
-The PHP token audit found **303 distinct literal `env()` names**, including local
+The PHP token audit found **308 distinct literal `env()` names**, including local
 configuration and locked Laravel framework defaults. It found no dynamic `env()`
 lookups. Application code uses `config()` rather than direct runtime `env()` calls.
 Manual inspection additionally covered shell scripts, Compose, the Dockerfile,
 JavaScript/Vite, test tooling, SDK credential behavior and commented examples.
-The table classifies **359 distinct names**: 334 have active or commented template
+The table classifies **364 distinct names**: 339 have active or commented template
 assignments; 25 remain documentation-only because they are static AWS credential
 names or inactive/overridden configuration. All existing `.env.example` names
 are accounted for. **136** PHP-source names are missing from that example; the
@@ -163,8 +164,8 @@ create `jobs`, `failed_jobs`, `sessions`, `cache` and `cache_locks` before servi
 traffic. The persistent worker commands in the supplied units are:
 
 ```bash
-php8.5 artisan queue:work --queue=default --sleep=3 --tries=3 --timeout=900 --memory=512 --max-time=3600
-php8.5 artisan queue:work programmes --queue=programmes --sleep=2 --tries=1 --timeout=180 --memory=256 --max-time=3600
+/usr/bin/php artisan queue:work --queue=default --sleep=3 --tries=3 --timeout=900 --memory=512 --max-time=3600
+/usr/bin/php artisan queue:work programmes --queue=programmes --sleep=2 --tries=1 --timeout=180 --memory=256 --max-time=3600
 ```
 
 Use the supplied systemd units and guarded minute scheduler, not duplicate manual
@@ -273,8 +274,8 @@ that all mail needs SMTP credentials, or that local public storage is durable.
   custody. Install the backup wrapper and host processing packages from the EC2
   guide. None of these resources were provisioned or modified in this task.
 
-On the prepared target, run `php8.5 artisan production:validate`, then
-`php8.5 artisan production:check-dependencies` in the coordinated deployment
+On the prepared target, run `/usr/bin/php artisan production:validate`, then
+`/usr/bin/php artisan production:check-dependencies` in the coordinated deployment
 sequence after tables/runtime files are ready. The latter reads real providers
 and tests cache/database/scanner availability, so it is not run against AWS as
 part of this source-only audit. Placeholder domains can pass syntax checks;
@@ -300,7 +301,7 @@ assignment in the production example.
 | `APP_DEBUG` | REQUIRED FOR LAUNCH | `config/app.php:42`<br>`vendor/laravel/framework/config/app.php:45` | Yes | Never expose debug details in production. |
 | `DIRECT_UPLOADS_ENABLED` | REQUIRED FOR SPECIFIC FEATURE | `config/uploads.php` | Yes | Enable direct S3 multipart web uploads and preferred Mac photo PUTs after private S3/CORS/workers/scanner setup. |
 | `UPLOAD_MALWARE_SCAN_MAX_BYTES` | REQUIRED FOR LAUNCH | `config/operations.php` | Yes | Application scan ceiling, at most 2147483647 bytes; align with clamd and enable AlertExceedsMax. Oversized uploads remain blocked. |
-| `AWS_BACKUPS_BUCKET` | REQUIRED FOR SPECIFIC FEATURE | `config/filesystems.php` | Yes | Separate private backup bucket when selecting s3_backups; recommended for fresh V3. |
+| `AWS_BACKUPS_BUCKET` | REQUIRED FOR SPECIFIC FEATURE | `config/filesystems.php` | Yes | Optional private logical-backup bucket when selecting s3_backups; unused with RDS-managed backups. |
 | `AWS_BACKUPS_ROOT` | OPTIONAL | `config/filesystems.php` | Yes | Intentional backup object prefix; initially empty. |
 | `APP_ENV` | REQUIRED FOR LAUNCH | `config/payments.php:4`<br>`config/app.php:29`<br>`config/filesystems.php:5`<br>`config/programme-media.php:6`<br>`config/studio-billing.php:4`<br>`vendor/laravel/framework/config/app.php:32` | Yes | Selects real remote disks and disables local safety/test behavior. |
 | `APP_EVENTS_CACHE` | OPTIONAL | `vendor/laravel/framework/src/Illuminate/Foundation/Application.php:1369` | No | Framework bootstrap override; leave unset so web/CLI and default bootstrap/cache paths remain consistent. Not a required launch setting. |
@@ -659,14 +660,15 @@ assignment in the production example.
 
 | Variable | Classification | Source references | In `.env.example` | Production use |
 | --- | --- | --- | --- | --- |
-| `DATABASE_BACKUP_DIRECTORY` | OPTIONAL | `config/backups.php:8` | Yes | Local-development/local-disk output only; S3 backups use UUID media scratch and prefix instead. |
-| `DATABASE_BACKUP_DISK` | REQUIRED FOR LAUNCH | `config/backups.php:6` | Yes | Verified backup gzip and manifests must survive instance replacement. |
-| `DATABASE_BACKUP_DUMP_BINARY` | REQUIRED FOR LAUNCH | `config/backups.php:10` | Yes | Install reviewed TLS/GTID-aware wrapper from deploy/production; not provided by dotenv alone. |
-| `DATABASE_BACKUP_ENABLED` | REQUIRED FOR LAUNCH | `config/backups.php:5` | Yes | Current validator requires application logical backups in addition to RDS automated recovery. |
-| `DATABASE_BACKUP_PREFIX` | REQUIRED FOR LAUNCH | `config/backups.php:7` | Yes | Object prefix in the private backup disk; confirm approved retention/custody. |
-| `DATABASE_BACKUP_RETENTION_DAYS` | REQUIRED FOR LAUNCH | `config/backups.php:9` | Yes | Positive value required. This setting does NOT delete/prune remote S3 objects. |
-| `DATABASE_BACKUP_SCHEDULE_TIME` | REQUIRED FOR LAUNCH | `config/backups.php:12` | Yes | Daily HH:MM in APP_TIMEZONE; minute cron and atomic locks required. |
-| `DATABASE_BACKUP_TIMEOUT_SECONDS` | OPTIONAL | `config/backups.php:11` | Yes | Dump subprocess deadline, seconds. |
+| `DATABASE_BACKUP_PROVIDER` | REQUIRED FOR LAUNCH | `config/backups.php:5` | Yes | `rds` for externally managed automated recovery; `application` retains logical backups. This declaration does not verify AWS recovery settings. |
+| `DATABASE_BACKUP_DIRECTORY` | OPTIONAL | `config/backups.php:9` | Yes | Local-development/local-disk output only; S3 backups use UUID media scratch and prefix instead. |
+| `DATABASE_BACKUP_DISK` | REQUIRED FOR SPECIFIC FEATURE | `config/backups.php:7` | Yes | Application logical backups only: private S3 archive and manifest storage. |
+| `DATABASE_BACKUP_DUMP_BINARY` | REQUIRED FOR SPECIFIC FEATURE | `config/backups.php:11` | Yes | Logical backups only: install reviewed TLS/GTID-aware wrapper from deploy/production. |
+| `DATABASE_BACKUP_ENABLED` | REQUIRED FOR LAUNCH | `config/backups.php:6` | Yes | False for the RDS provider; true only for application-managed logical backups. |
+| `DATABASE_BACKUP_PREFIX` | REQUIRED FOR SPECIFIC FEATURE | `config/backups.php:8` | Yes | Object prefix in the private backup disk; confirm approved retention/custody. |
+| `DATABASE_BACKUP_RETENTION_DAYS` | REQUIRED FOR SPECIFIC FEATURE | `config/backups.php:10` | Yes | Positive value required. This setting does NOT delete/prune remote S3 objects. |
+| `DATABASE_BACKUP_SCHEDULE_TIME` | REQUIRED FOR SPECIFIC FEATURE | `config/backups.php:13` | Yes | Daily HH:MM in APP_TIMEZONE; minute scheduler and atomic locks required. |
+| `DATABASE_BACKUP_TIMEOUT_SECONDS` | OPTIONAL | `config/backups.php:12` | Yes | Dump subprocess deadline, seconds. |
 
 ### Other external integrations
 

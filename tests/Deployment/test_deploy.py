@@ -1,16 +1,20 @@
-"""Exercise the real deploy script with isolated command/service doubles."""
+"""Exercise the real updater with isolated Git, PHP and origin/service doubles.
+
+Real Unix permission/identity checks live in permissions.sh and run inside Sail.
+"""
 import fcntl
+import grp
 import json
 import os
 from pathlib import Path
 import subprocess
 import tempfile
-import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 MOCK = r'''#!/usr/bin/python3
-import json, os, pathlib, sys
+import io, json, os, pathlib, sys, tarfile
+from urllib.parse import urlsplit
 name = pathlib.Path(sys.argv[0]).name
 args = sys.argv[1:]
 root = pathlib.Path(os.environ['FAKE_APP'])
@@ -22,58 +26,89 @@ state = json.loads(state_path.read_text())
 workers = ['dancepro-queue.service', 'dancepro-programmes.service']
 def save(): state_path.write_text(json.dumps(state))
 def emit(value): print(value)
-if name == 'id': emit('dancepro')
-elif name == 'node': emit('v24.0.0')
+if name == 'id':
+    if args == ['-un']: emit('fixture-deployer')
+    elif args == ['-u']: emit(os.getuid())
+    elif args == ['-nG']: emit(os.environ['DANCEPRO_APP_GROUP'])
+elif name == 'node':
+    if args == ['--version']: emit('v24.0.0')
+    elif scenario == 'invalid-build': sys.exit(1)
+    elif args[-1:] == ['--player']: emit('assets/player.js')
 elif name == 'npm':
     if args == ['--version']: emit('11.0.0')
-    if args == ['run', 'build']:
+    elif args[:2] == ['run', 'build']:
+        assert not state.get('activated')
+        assert not (root / 'storage/framework/down').exists()
         if scenario == 'build': sys.exit(1)
-        (root / 'public/build').mkdir(parents=True, exist_ok=True)
-        (root / 'public/build/manifest.json').write_text('{"resources/js/concert-player.js": {}}')
+        build = pathlib.Path.cwd() / 'public/build'
+        (build / 'assets').mkdir(parents=True, exist_ok=True)
+        (build / 'assets/player.js').write_text('player asset')
+        (build / 'manifest.json').write_text('{}')
 elif name == 'git':
-    if args[:2] == ['branch', '--show-current']: emit('master')
-    elif args[:2] == ['remote', 'get-url']: emit('https://github.com/kindeller/dancepro-api.git')
-    elif args[:1] == ['rev-parse']:
-        emit('true' if '--is-inside-work-tree' in args else ('new' if args[-1] != 'HEAD' else 'old'))
-    elif args[:1] == ['log']: emit('test commit')
-    elif args[:2] == ['diff', '--name-status']: emit('A\tdatabase/migrations/new.php')
+    if args[:2] == ['branch', '--show-current']: emit('master' if scenario == 'wrong-branch' else 'management-hub-mobile-api')
+    elif args[:2] == ['remote', 'get-url']: emit(os.environ.get('MOCK_REMOTE', 'https://github.com/kindeller/dancepro-api.git'))
+    elif args[:1] == ['rev-parse']: emit('b' * 40 if state.get('activated') or scenario == 'first' else 'a' * 40)
+    elif args[:1] == ['archive']:
+        with tarfile.open(fileobj=sys.stdout.buffer, mode='w|') as archive:
+            for filename in ['scripts/validate-vite-build.mjs', 'scripts/check-production-runtime.php']:
+                content = b'placeholder'
+                entry = tarfile.TarInfo(filename)
+                entry.size = len(content)
+                archive.addfile(entry, io.BytesIO(content))
+    elif args[:1] == ['merge-base']:
+        if (scenario == 'off-branch' and args[-1] == 'origin/management-hub-mobile-api') or scenario == 'diverged': sys.exit(1)
+    elif args[:1] == ['status'] and scenario == 'status-error': sys.exit(128)
     elif args[:1] == ['merge']:
         assert (root / 'storage/framework/down').exists()
         assert not any(state.get(worker) for worker in workers)
         state['activated'] = True
         save()
+        if scenario == 'update-script': (root / 'scripts/dancepro-deploy.sh').write_text('exit 99\n')
 elif name == 'php':
-    if args[:2] == ['artisan', 'env']: emit('INFO The application environment is [production].')
-    elif args[:2] == ['artisan', 'production:healthcheck-url']: emit('https://dancepro.example/up')
-    elif args[:2] == ['artisan', 'down']:
-        (root / 'storage/framework/down').touch()
-    elif args[:2] == ['artisan', 'up']:
-        (root / 'storage/framework/down').unlink(missing_ok=True)
-    elif args[:2] == ['artisan', 'migrate']:
-        assert state.get('activated')
-        assert not any(state.get(worker) for worker in workers)
-        if scenario == 'migration': sys.exit(1)
-    elif args[:2] == ['artisan', 'database:backup']:
-        assert not state.get('activated'), 'backup must use the previous code'
-        assert not any(state.get(worker) for worker in workers)
-        if scenario == 'backup': sys.exit(1)
-    elif args[:2] == ['artisan', 'migrate:status']:
-        if '--pending=1' in args and scenario == 'pending': sys.exit(1)
-    elif args[:2] == ['artisan', 'production:check-dependencies']:
-        if scenario == 'dependencies': sys.exit(1)
-    elif args[:1] == ['-r']: emit('8.5.0')
-    elif args[:2] == ['artisan', '--version']: emit('Laravel Framework 13.19.0')
+    if args and args[0] == str(root / 'artisan'):
+        assert os.environ.get('MOCK_RUNTIME') == '1', 'Artisan must run as runtime user'
+        command = args[1]
+        if command == 'production:healthcheck-url': emit('https://dancepro.example/up')
+        elif command == 'down':
+            if scenario == 'broken-bootstrap' and state.get('activated'): sys.exit(1)
+            (root / 'storage/framework/down').touch()
+        elif command == 'up': (root / 'storage/framework/down').unlink(missing_ok=True)
+        elif command == 'migrate':
+            assert state.get('activated')
+            assert not any(state.get(worker) for worker in workers)
+            if scenario == 'migration': sys.exit(1)
+        elif command == 'migrate:status' and '--pending=1' in args and scenario == 'pending': sys.exit(1)
+        elif command == 'production:check-dependencies' and scenario == 'dependencies': sys.exit(1)
+        elif command == 'database:backup': raise AssertionError('RDS owns recovery')
+    elif args and args[0] == str(root / 'scripts/check-deployment.php'):
+        assert os.environ.get('MOCK_RUNTIME') == '1', 'CLI route checks must run as runtime user'
+        if scenario == 'cli-check': sys.exit(1)
+    elif args[:1] == ['-r']:
+        if 'parse_url' in args[1]: emit('dancepro.example')
+        else:
+            data = json.loads(pathlib.Path(args[-1]).read_text())
+            valid = data.get('status') == 'up' if args[-2] == '/up' else data.get('success') is True and isinstance(data.get('data'), list)
+            sys.exit(0 if valid else 1)
 elif name == 'composer':
-    if args[:1] == ['install'] and scenario == 'composer': sys.exit(1)
+    if args[:1] == ['install']:
+        assert '--no-scripts' in args
+        if scenario == 'first':
+            pathlib.Path('vendor').mkdir()
+            pathlib.Path('vendor/autoload.php').touch()
+    if args[:1] == ['install'] and scenario in ['composer', 'broken-bootstrap']: sys.exit(1)
 elif name == 'sudo':
     if '-l' in args: sys.exit(0)
-    os.execv(str(pathlib.Path(sys.argv[0]).parent / 'systemctl'), ['systemctl', *args[2:]])
+    if args[:2] == ['-n', '-u']:
+        assert args[2] == 'fixture-runtime'
+        os.environ['MOCK_RUNTIME'] = '1'
+        command = args[4:]
+    else: command = args[1:]
+    os.execv(command[0], command)
 elif name == 'systemctl':
     if args[:1] == ['show']:
-        prop = args[2]
-        if prop == '--property=LoadState': emit('loaded')
-        elif prop == '--property=ActiveState': emit('active' if state.get(args[1]) else 'inactive')
-        elif prop == '--property=Result': emit('timeout' if scenario == 'stop-timeout' else 'success')
+        if '--property=LoadState' in args: emit('loaded')
+        elif '--property=ActiveState' in args: emit('active' if state.get(args[1]) else 'inactive')
+        elif '--property=Result' in args: emit('timeout' if scenario == 'stop-timeout' else 'success')
     elif args[:1] == ['stop']:
         for worker in workers: state[worker] = False
         save()
@@ -83,10 +118,52 @@ elif name == 'systemctl':
         if scenario == 'worker-start': sys.exit(1)
         for worker in workers: state[worker] = True
         save()
-    elif args[:1] == ['is-active']: sys.exit(0 if state.get(args[-1]) else 1)
+    elif args[:1] == ['is-active'] and args[-1] in workers: sys.exit(0 if state.get(args[-1]) else 1)
 elif name == 'curl':
-    emit('unavailable\n503' if scenario == 'health' else '{"status":"up"}\n200')
+    assert '--resolve' in args and '--noproxy' in args
+    assert args[args.index('--resolve') + 1] == 'dancepro.example:443:127.0.0.1'
+    path = urlsplit(args[-1]).path
+    closed = (root / 'storage/framework/down').exists()
+    status, mime = 200, 'text/html'
+    body = {'/': '<html>DancePro</html>', '/login': '<input name="email"><input name="password">', '/up': '{"status":"up"}', '/api/studios': '{"success":true,"data":[]}'}.get(path, '')
+    if path in ['/up', '/api/studios']: mime = 'application/json'
+    if closed and path == '/': status, body = 503, 'DancePro deployment maintenance.'
+    if path.startswith('/build/'):
+        mime = 'application/javascript'
+        body = 'wrong release' if scenario == 'asset' else 'player asset'
+    if path == '/up' and state.get('activated') and scenario == 'health': status = 503
+    if path == '/login' and not closed and state.get('activated') and scenario == 'http-login': body = 'generic HTTP 200'
+    if path == '/api/studios' and not closed and scenario == 'http-json': body = '{"success":false,"data":[]}'
+    pathlib.Path(args[args.index('--output') + 1]).write_text(body)
+    emit(f'{status}\n{mime}')
 '''
+
+
+class HostConfigurationTest(unittest.TestCase):
+    def test_amazon_linux_templates_agree(self):
+        deploy = ROOT / 'deploy/production'
+        pool = (deploy / 'dancepro-fpm.conf').read_text()
+        socket = next(line.split(' = ')[1] for line in pool.splitlines() if line.startswith('listen = '))
+        self.assertIn('fastcgi_pass unix:' + socket + ';', (deploy / 'nginx.conf').read_text())
+        self.assertIn('listen.owner = nginx', pool)
+        sudoers = (deploy / 'dancepro.sudoers').read_text()
+        self.assertIn('systemctl reload php-fpm.service', sudoers)
+        self.assertIn('/usr/bin/php /var/www/dancepro-api/artisan', sudoers)
+        for unit in (deploy / 'systemd').glob('*.service'):
+            self.assertIn('User=dancepro\n', unit.read_text())
+            self.assertIn('/usr/bin/php artisan ', unit.read_text())
+        scheduler = (deploy / 'systemd/dancepro-scheduler.service').read_text()
+        self.assertIn('--shared --nonblock', scheduler)
+        self.assertIn('/var/lock/dancepro-deploy.lock', scheduler)
+        self.assertIn('storage/framework/scheduler.lock', scheduler)
+
+    def test_bootstrap_rejects_invalid_inputs_before_installation(self):
+        for args in [[], ['prepare', 'extra'], ['configure'], ['configure', 'example.invalid'],
+                     ['configure', 'https://example.com'], ['configure', 'host.example;foo']]:
+            result = subprocess.run(['bash', str(ROOT / 'scripts/dancepro-bootstrap.sh'), *args],
+                                    capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn('administrator', result.stderr)
 
 
 class DeploymentLifecycleTest(unittest.TestCase):
@@ -94,54 +171,108 @@ class DeploymentLifecycleTest(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(prefix='dancepro-deploy-test-')
         self.addCleanup(self.temp.cleanup)
         self.app = Path(self.temp.name)
-        for directory in ['bin', 'scripts', 'storage/framework', 'public', 'resources/views/errors']:
+        for directory in ['bin', 'scripts', 'staging', 'storage/framework/views', 'storage/app/public', 'bootstrap/cache', 'public', 'vendor/laravel/framework/src/Illuminate/Pagination/resources/views']:
             (self.app / directory).mkdir(parents=True, exist_ok=True)
-        for filename in ['artisan', '.env']:
+        self.app.chmod(0o2751)
+        (self.app / 'staging').chmod(0o700)
+        (self.app / 'public/storage').symlink_to(self.app / 'storage/app/public')
+        for filename in ['artisan', '.env', 'vendor/autoload.php']:
             (self.app / filename).touch()
         for name in ['id', 'git', 'php', 'node', 'npm', 'composer', 'sudo', 'systemctl', 'curl', 'sleep']:
             path = self.app / 'bin' / name
             path.write_text(MOCK)
             path.chmod(0o755)
         script = (ROOT / 'scripts/dancepro-deploy.sh').read_text()
-        script = script.replace('APP_DIR="/var/www/dancepro-api"', f'APP_DIR="{self.app}"')
-        script = script.replace('PHP_BIN="/usr/bin/php8.5"', f'PHP_BIN="{self.app}/bin/php"')
+        script = script.replace('/usr/bin/systemctl', str(self.app / 'bin/systemctl'))
+        script = script.replace('export PATH="/usr/local/sbin:', f'export PATH="{self.app}/bin:/usr/local/sbin:')
         self.script = self.app / 'scripts/dancepro-deploy.sh'
         self.script.write_text(script)
         self.workers = ['dancepro-queue.service', 'dancepro-programmes.service']
         (self.app / 'state.json').write_text(json.dumps(dict.fromkeys(self.workers, True)))
-        self.env = {**os.environ, 'FAKE_APP': str(self.app), 'PATH': f'{self.app}/bin:{os.environ["PATH"]}'}
+        self.env = {**os.environ, 'FAKE_APP': str(self.app), 'DANCEPRO_APP_DIR': str(self.app),
+                    'DANCEPRO_DEPLOY_USER': 'fixture-deployer', 'DANCEPRO_RUNTIME_USER': 'fixture-runtime',
+                    'DANCEPRO_APP_GROUP': grp.getgrgid(os.getgid()).gr_name,
+                    'DANCEPRO_PHP_BIN': str(self.app / 'bin/php'), 'DANCEPRO_STAGING_PARENT': str(self.app / 'staging'),
+                    'DANCEPRO_DEPLOY_LOCK_FILE': str(self.app / 'lock'), 'DANCEPRO_DEPLOY_LOG_DIR': str(self.app / 'logs')}
 
     def run_deploy(self, scenario='', arguments=()):
-        result = subprocess.run(['bash', str(self.script), *arguments], input='y\ny\n',
-                                text=True, capture_output=True, env={**self.env, 'SCENARIO': scenario}, timeout=20)
+        result = subprocess.run(['bash', str(self.script), *arguments, 'b' * 40], input='', text=True,
+                                capture_output=True, env={**self.env, 'SCENARIO': scenario}, timeout=20)
         self.calls = [json.loads(line) for line in (self.app / 'calls').read_text().splitlines()]
         return result
 
-    def test_success_drains_before_activation_and_starts_after_health(self):
+    def test_ssh_origin_and_explicit_override(self):
+        self.env['MOCK_REMOTE'] = 'git@github.com:kindeller/dancepro-api.git'
+        result = self.run_deploy(arguments=['--dry-run'])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.env['DANCEPRO_EXPECTED_REMOTE_URL'] = 'https://github.com/kindeller/dancepro-api.git'
+        self.assertNotEqual(self.run_deploy(arguments=['--dry-run']).returncode, 0)
+
+    def test_unexpected_remote_rejected_before_fetch(self):
+        self.env['MOCK_REMOTE'] = 'git@github.com:someone/dancepro-api.git'
+        self.assertNotEqual(self.run_deploy().returncode, 0)
+        self.assertFalse(any(c[:2] == ['git', 'fetch'] for c in self.calls))
+
+    def test_first_build_requires_fresh_checkout_and_exact_sha(self):
+        args = ['--prepare-first']
+        self.assertNotEqual(self.run_deploy('first', args).returncode, 0)
+        (self.app / '.env').unlink()
+        (self.app / 'vendor').rename(self.app / 'fixture-vendor')
+        (self.app / 'public/storage').unlink()
+        self.assertNotEqual(self.run_deploy(arguments=args).returncode, 0)
+        result = self.run_deploy('first', args)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue((self.app / 'vendor/autoload.php').exists())
+        self.assertTrue((self.app / 'public/build/manifest.json').exists())
+        self.assertEqual((self.app / 'public/storage').resolve(), self.app / 'storage/app/public')
+        self.assertFalse(any(c[0] in ['sudo', 'systemctl', 'curl'] for c in self.calls))
+
+    def test_success_drains_before_activation_and_starts_after_origin_checks(self):
         result = self.run_deploy()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        build = next(i for i, c in enumerate(self.calls) if c[:3] == ['npm', 'run', 'build'])
         stop = next(i for i, c in enumerate(self.calls) if c[:2] == ['systemctl', 'stop'])
-        backup = next(i for i, c in enumerate(self.calls) if c[:3] == ['php', 'artisan', 'database:backup'])
-        activation = next(i for i, c in enumerate(self.calls) if c[:2] == ['git', 'merge'])
-        health = next(i for i, c in enumerate(self.calls) if c[0] == 'curl')
+        activate = next(i for i, c in enumerate(self.calls) if c[:2] == ['git', 'merge'])
         start = next(i for i, c in enumerate(self.calls) if c[:2] == ['systemctl', 'start'])
-        self.assertLess(stop, backup)
-        self.assertLess(backup, activation)
-        self.assertLess(health, start)
+        self.assertLess(build, stop)
+        self.assertLess(stop, activate)
+        self.assertLess(max(i for i, c in enumerate(self.calls) if c[0] == 'curl'), start)
+        self.assertIn(['git', 'merge', '--ff-only', 'b' * 40], self.calls)
+        self.assertFalse(any('database:backup' in c for c in self.calls))
         self.assertFalse((self.app / 'storage/framework/down').exists())
 
-    def test_failures_keep_maintenance_active_and_workers_stopped(self):
-        for scenario in ['backup', 'composer', 'build', 'migration', 'dependencies', 'health', 'worker-start', 'stop-timeout', 'pending']:
+    def test_failures_verify_maintenance_and_stop_workers(self):
+        for scenario in ['composer', 'broken-bootstrap', 'asset', 'migration', 'dependencies', 'health', 'worker-start', 'stop-timeout', 'pending', 'http-login', 'http-json', 'cli-check']:
             with self.subTest(scenario=scenario):
+                for path in ['storage/framework/down', 'storage/framework/maintenance.php', 'calls']:
+                    (self.app / path).unlink(missing_ok=True)
                 (self.app / 'state.json').write_text(json.dumps(dict.fromkeys(self.workers, True)))
-                (self.app / 'calls').unlink(missing_ok=True)
                 result = self.run_deploy(scenario)
                 self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn('maintenance HTTP 503 verified', result.stdout + result.stderr)
                 self.assertTrue((self.app / 'storage/framework/down').exists())
                 state = json.loads((self.app / 'state.json').read_text())
                 self.assertFalse(any(state[worker] for worker in self.workers))
-                if scenario == 'stop-timeout':
-                    self.assertNotIn(['git', 'merge', '--ff-only', 'new'], self.calls)
+                if scenario == 'broken-bootstrap':
+                    self.assertIn('http_response_code(503)', (self.app / 'storage/framework/maintenance.php').read_text())
+
+    def test_noninteractive_deployment_runs_without_input(self):
+        result = self.run_deploy(arguments=['--non-interactive'])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_git_update_cannot_replace_the_running_script(self):
+        result = self.run_deploy('update-script')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.script.read_text(), 'exit 99\n')
+
+    def test_rejected_targets_and_builds_leave_old_release_online(self):
+        for scenario in ['status-error', 'wrong-branch', 'off-branch', 'diverged', 'build', 'invalid-build']:
+            with self.subTest(scenario=scenario):
+                (self.app / 'calls').unlink(missing_ok=True)
+                result = self.run_deploy(scenario)
+                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertFalse((self.app / 'storage/framework/down').exists())
+                self.assertTrue(all(json.loads((self.app / 'state.json').read_text()).values()))
 
     def test_dry_run_leaves_workers_and_application_untouched(self):
         result = self.run_deploy(arguments=['--dry-run'])
@@ -149,24 +280,15 @@ class DeploymentLifecycleTest(unittest.TestCase):
         self.assertFalse((self.app / 'storage/framework/down').exists())
         for call in self.calls:
             self.assertNotIn(call[:2], [['systemctl', 'stop'], ['systemctl', 'start'], ['git', 'merge']])
-        self.assertTrue(all(json.loads((self.app / 'state.json').read_text()).values()))
+            self.assertFalse(call[0] == 'php' and '/dev/stdin' in call)
 
-    def test_live_deploy_waits_for_running_scheduler_lock(self):
-        with (self.app / 'storage/framework/deployment.lock').open('w') as lock:
+    def test_running_scheduler_lock_is_refused_without_mutation(self):
+        with (self.app / 'lock').open('w') as lock:
             fcntl.flock(lock, fcntl.LOCK_SH)
-            process = subprocess.Popen(['bash', str(self.script)], stdin=subprocess.PIPE,
-                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=self.env)
-            try:
-                time.sleep(0.2)
-                self.assertIsNone(process.poll())
-                self.assertFalse((self.app / 'storage/framework/down').exists())
-                fcntl.flock(lock, fcntl.LOCK_UN)
-                process.communicate(input=b'y\ny\n', timeout=20)
-                self.assertEqual(process.returncode, 0)
-            finally:
-                if process.poll() is None:
-                    process.kill()
-                    process.wait()
+            result = self.run_deploy()
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('holds the lock', result.stdout + result.stderr)
+            self.assertFalse((self.app / 'storage/framework/down').exists())
 
 
 if __name__ == '__main__':

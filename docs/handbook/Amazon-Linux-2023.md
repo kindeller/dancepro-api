@@ -1,0 +1,164 @@
+# DancePro V3 on Amazon Linux 2023
+
+Use this procedure for the dedicated x86_64 host. The earlier Ubuntu installation
+commands do not apply. Keep public ingress and GitHub delivery closed throughout
+commissioning. Run each block separately and stop on any failure. The host has
+913 MiB RAM, no swap and an 8 GiB root disk. Allow for two PHP workers, FPM,
+the Vite build and retained staging directories. Check available memory and disk
+before each build and load-test OCR and ZIP jobs before launch. Resize or move
+builds off-host if necessary. These scripts do not resize storage, create swap,
+change SELinux, configure AWS or issue certificates.
+
+## Administrator preparation
+
+Use an administrator-controlled copy of the approved release's
+`scripts/dancepro-bootstrap.sh`, `scripts/dancepro-layout.sh` and
+`deploy/production/` with their relative paths intact. Verify the revision and
+ownership before sudo. Never run a script from the service user's writable
+checkout as root. From the administrator copy run
+
+```bash
+sudo bash scripts/dancepro-bootstrap.sh prepare
+```
+
+This checks AL2023, installs the base RPMs, prepares the two accounts, checks
+existing directories and arranges the shared lock at boot. It leaves services
+stopped. Confirm the PHP CLI is 8.5, Node is 24 and verify the OCR dependency
+before proceeding. The reported base repositories lacked Tesseract. Supply a
+reviewed build with English trained data and a security update plan. Do not
+disable the readiness check. ClamAV also needs separate provisioning under the
+[production environment requirements](Production-Environment.md).
+
+## First checkout
+
+Only proceed once the approved commit is published. Use a dedicated read-only
+GitHub deploy key for this repository under the deployment account, with the
+host key independently verified in its known_hosts. Keep private material
+outside the checkout. The updater enforces noninteractive SSH and strict host
+checking. A custom DANCEPRO_EXPECTED_REMOTE_URL replaces both default URLs.
+In a fresh dancepro-deploy shell, substitute the approved full hash.
+
+```bash
+set -e
+umask 027
+cd /var/www/dancepro-api
+export GIT_SSH_COMMAND='ssh -o BatchMode=yes -o StrictHostKeyChecking=yes'
+git clone --single-branch --branch management-hub-mobile-api git@github.com:kindeller/dancepro-api.git .
+chmod 0700 .git
+test "$(git rev-parse HEAD)" = APPROVED_FULL_SHA
+```
+
+Stop if the branch advanced. Use the administrator copy again for the initial
+layout. Run before creating .env or installing dependencies. The layout script
+only sets named directories in a fresh checkout. It does not change file modes
+or walk existing data. Use a fresh deployment account session after group changes.
+
+```bash
+sudo bash scripts/dancepro-layout.sh
+```
+
+As dancepro-deploy in the checkout, run these in order. Preparation requires
+the exact checked-out SHA and a clean tree. It performs no migrations or startup.
+
+```bash
+bash scripts/dancepro-doctor.sh
+bash scripts/dancepro-deploy.sh --prepare-first APPROVED_FULL_SHA
+```
+
+On failure inspect the private staging path and deployment log. A partial
+publication requires operator review. Never erase an existing checkout to retry.
+
+## Host configuration
+
+Provision local HTTPS at /etc/ssl/dancepro/fullchain.pem and privkey.pem with
+root-only private key access. Inspect packaged Nginx includes for competing
+vhosts and PHP handlers. Check for any existing schedule:run jobs, including
+user crontabs. Install exactly one timer. From the administrator copy, run
+
+```bash
+sudo bash scripts/dancepro-bootstrap.sh configure YOUR_V3_HOSTNAME
+```
+
+Replace the hostname with the actual lowercase DNS name. This installs reviewed
+templates on a dedicated stopped host, saves the stock www pool as
+www.conf.pre-dancepro, validates FPM, Nginx, sudoers and units, then reloads
+systemd. On failure keep services stopped and review installed files and the
+pool backup. Recheck the stock pool after RPM updates. Verify SELinux policy,
+socket access, TLS renewal and log rotation before opening traffic.
+
+Provision .env separately as dancepro:dancepro 0600 using the
+[production inventory](Production-Environment.md). Supply signing material
+outside Git. Verify V3 RDS MySQL identity, TLS CA, permissions, PITR and restore
+before migrations. An EC2 association does not prove connectivity. Keep V1/V2
+databases, buckets and backups isolated.
+
+Use the actual new private bucket name and confirmed region. Map the application,
+competitions, concerts and public uploads disks to non-overlapping prefixes.
+Verify direct uploads, signed URLs, origin paths and isolation before traffic.
+Resolve legacy reads separately with read-only access where approved. Never
+reuse a writable legacy prefix. Apply the owner's tags consistently.
+
+| Key | Value |
+| --- | --- |
+| Project | DanceProAdmin |
+| Version | 3 |
+| Environment | Production |
+| Client | DancePro |
+| Purpose | ApplicationStorage on S3, ApplicationServer on EC2, ApplicationDatabase on RDS |
+
+## Commissioning
+
+Keep services stopped. As dancepro-deploy in the checkout, after approval of
+the migration plan for the verified V3 database only, run
+
+```bash
+set -e
+exec 9>>/var/lock/dancepro-deploy.lock
+flock --exclusive --nonblock 9
+artisan() { sudo -n -u dancepro -- /usr/bin/php /var/www/dancepro-api/artisan "$@"; }
+artisan package:discover
+artisan production:validate
+artisan migrate --force
+artisan migrate:status --pending=1
+for cache in config event route view; do artisan "$cache:cache"; done
+artisan production:check-dependencies
+sudo -n -u dancepro -- /usr/bin/php /var/www/dancepro-api/scripts/check-deployment.php /var/www/dancepro-api
+exec 9>&-
+```
+
+Start FPM and Nginx as administrator while external ingress remains closed.
+Use the actual hostname and require HTTP 200 with JSON status up. Verify the
+homepage, login, studio API and player asset before starting background work.
+
+```bash
+sudo systemctl enable --now php-fpm nginx
+curl --fail --noproxy '*' --resolve YOUR_V3_HOSTNAME:443:127.0.0.1 \
+    -H 'Accept: application/json' https://YOUR_V3_HOSTNAME/up
+```
+
+After successful checks, as administrator run
+
+```bash
+sudo systemctl enable --now dancepro-queue dancepro-programmes dancepro-scheduler.timer
+sudo -Hu dancepro-deploy bash /var/www/dancepro-api/scripts/dancepro-doctor.sh --live
+sudo journalctl -u dancepro-scheduler.service --since '5 minutes ago'
+```
+
+Confirm the scheduler fires once per minute, reboot recovery and one real job
+on each queue. Test an updater dry run and a manual release and recovery using
+[branch deployment](Branch-Deployment.md). Keep V3_DEPLOY_ENABLED off until
+those checks and the [launch checklist](Production-Launch-Checklist.md) pass.
+
+## Recovery
+
+Keep traffic closed after a failed first install. For a failed live update,
+verify maintenance returns 503, stop the timer and both workers, and ensure no
+scheduler invocation or deployment is running. Inspect the private deploy log,
+recorded previous commit, retained assets and migration status. Take the
+exclusive deploy lock during manual repair. The local tag references code only.
+Do not assume a schema change can be reversed. If database recovery is required,
+rehearse RDS point-in-time recovery to an isolated instance and verify data
+before any approved cutover. Reconcile external media and job side effects.
+Restore compatible code, dependencies, assets and caches together. Repeat
+configuration, dependency, HTTP and worker checks before reopening. For a
+healthy install prefer a reviewed forward fix through the normal updater.

@@ -1,572 +1,375 @@
 #!/usr/bin/env bash
-
-# DancePro production deployment script
-#
-# Normal deployment:
-#   dancepro-deploy
-#
-# Dry run:
-#   dancepro-deploy --dry-run
-#
-# This script:
-#   - validates the repository, branch, origin remote and production environment
-#   - validates its own tracked state and the complete Git working tree
-#   - verifies database connectivity before deployment
-#   - fetches and previews origin/master
-#   - supports a non-destructive --dry-run mode
-#   - creates a timestamped rollback tag
-#   - logs the complete deployment
-#   - enters Laravel maintenance mode using a pre-rendered maintenance page
-#   - excludes the scheduler and drains workers before any code/schema changes
-#   - backs up using the old code, then activates the reviewed fast-forward commit
-#   - reconciles locked production PHP dependencies on every deployment
-#   - installs locked frontend dependencies, creates a verified Vite build and
-#     removes build-only Node.js packages
-#   - reviews and optionally runs pending migrations
-#   - moves tracked operational documents out of public storage
-#   - rebuilds Laravel caches
-#   - verifies the public storage symlink
-#   - reloads PHP 8.5 FPM and starts fresh workers only after HTTP health passes
-#   - returns the application to service
-#   - performs an HTTP health check
-#   - prints rollback commands, timing and a deployment summary
-#
+# One manual/SSM entry point. Execute a private snapshot before changing Git.
 set -Eeuo pipefail
-umask 027
+set +x
 
-APP_DIR="/var/www/dancepro-api"
-BRANCH="master"
-REMOTE="origin"
-EXPECTED_REMOTE_URL="https://github.com/kindeller/dancepro-api.git"
-SCRIPT_RELATIVE_PATH="scripts/dancepro-deploy.sh"
-PHP_BIN="/usr/bin/php8.5"
-PHP_FPM_SERVICE="php8.5-fpm.service"
-WORKER_SERVICES=(dancepro-queue.service dancepro-programmes.service)
-HEALTHCHECK_URL=""
-DEPLOY_LOG_DIR="$APP_DIR/storage/logs/deployments"
+if [[ "${1:-}" == --help || "${1:-}" == -h ]]; then
+    printf 'Usage: bash scripts/dancepro-deploy.sh [--dry-run|--prepare-first] <tested-full-branch-sha>\n'
+    exit 0
+fi
+if [[ "${DANCEPRO_SNAPSHOT_FILE:-}" != "${BASH_SOURCE[0]}" || "${DANCEPRO_SNAPSHOT_FILE:-}" != /tmp/dancepro-deploy.* ]]; then
+    snapshot="$(mktemp /tmp/dancepro-deploy.XXXXXX)"
+    cp -- "${BASH_SOURCE[0]}" "$snapshot"
+    export DANCEPRO_SNAPSHOT_FILE="$snapshot"
+    exec /bin/bash "$snapshot" "$@"
+fi
 
+readonly APP_DIR="${DANCEPRO_APP_DIR:-/var/www/dancepro-api}"
+readonly STAGING_PARENT="${DANCEPRO_STAGING_PARENT:-/var/www/dancepro-staging}"
+readonly DEPLOY_USER="${DANCEPRO_DEPLOY_USER:-dancepro-deploy}"
+readonly RUNTIME_USER="${DANCEPRO_RUNTIME_USER:-dancepro}"
+readonly APP_GROUP="${DANCEPRO_APP_GROUP:-dancepro}"
+readonly PHP_BIN="${DANCEPRO_PHP_BIN:-/usr/bin/php}"
+readonly PHP_FPM_SERVICE="${DANCEPRO_PHP_FPM_SERVICE:-php-fpm.service}"
+ORIGIN_HOST="${DANCEPRO_ORIGIN_HOST:-}"
+readonly ORIGIN_SCHEME="${DANCEPRO_ORIGIN_SCHEME:-https}"
+readonly ORIGIN_PORT="${DANCEPRO_ORIGIN_PORT:-443}"
+readonly EXPECTED_REMOTE_URL="${DANCEPRO_EXPECTED_REMOTE_URL:-https://github.com/kindeller/dancepro-api.git}"
+readonly LOCK_FILE="${DANCEPRO_DEPLOY_LOCK_FILE:-/var/lock/dancepro-deploy.lock}"
+readonly LOG_DIR="${DANCEPRO_DEPLOY_LOG_DIR:-/var/log/dancepro-deploy}"
+readonly BRANCH=management-hub-mobile-api
+readonly WORKER_SERVICES=(dancepro-queue.service dancepro-programmes.service)
 DRY_RUN=false
-DEPLOY_STARTED=false
-DEPLOY_SUCCEEDED=false
-ROLLBACK_TAG=""
-CURRENT_COMMIT=""
-REMOTE_COMMIT=""
-MIGRATION_CHANGES=""
-COMPOSER_CHANGED=false
+FIRST=false
+TARGET_COMMIT="" CURRENT_COMMIT="" ROLLBACK_TAG=""
+MAINTENANCE_REQUESTED=false
+RELEASE_STAGE="" ASSET_BACKUP=""
+umask 077
+RUN_DIR="$(mktemp -d /tmp/dancepro-checks.XXXXXX)"
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+export GIT_SSH_COMMAND='ssh -o BatchMode=yes -o StrictHostKeyChecking=yes'
+export GIT_TERMINAL_PROMPT=0 COMPOSER_NO_INTERACTION=1
 
-START_EPOCH="$(date +%s)"
-DEPLOY_TIMESTAMP_UTC="$(date -u +'%Y-%m-%d_%H-%M-%S')"
-DEPLOY_LOG_FILE="$DEPLOY_LOG_DIR/deploy-$DEPLOY_TIMESTAMP_UTC.log"
+fail() { printf 'ERROR: %s\n' "$1" >&2; exit 1; }
+log() { printf '\n=== %s ===\n' "$1"; }
+artisan() { (umask 007; sudo -n -u "$RUNTIME_USER" -- "$PHP_BIN" "$APP_DIR/artisan" "$@"); }
 
-usage() {
-    cat <<EOF
-Usage:
-  $(basename "$0")
-  $(basename "$0") --dry-run
-  $(basename "$0") --help
-
-Options:
-  --dry-run   Fetch and show exactly what would be deployed without changing
-              the working tree, application state, database, caches or services.
-  --help      Show this help text.
-
-EOF
+# The runtime user creates Laravel files. Only deployment-owned generated leftovers need
+# repair; never chmod arbitrary storage, credentials, uploads, or .git metadata.
+permissions() {
+    git ls-files -z > "$RUN_DIR/tracked"
+    "$PHP_BIN" /dev/stdin "$APP_DIR" "$APP_GROUP" "$(id -u)" "$1" "$RUN_DIR/tracked" <<'PHP'
+<?php
+[$script, $root, $group, $owner, $scope, $manifest] = $argv;
+chdir($root);
+$device = stat('.')['dev'];
+$nodes = [];
+$add = function (string $path) use (&$nodes, $device, $owner, $scope): void {
+    $parent = $path;
+    while ($parent !== '.') {
+        if (is_link($parent)) { throw new RuntimeException("Refusing symlink: $parent"); }
+        $parent = dirname($parent);
+    }
+    $stat = lstat($path);
+    if ($stat === false || $stat['dev'] !== $device || (!is_dir($path) && (!is_file($path) || $stat['nlink'] !== 1))) {
+        throw new RuntimeException("Unsafe file or filesystem boundary: $path");
+    }
+    if ($stat['uid'] !== (int) $owner) {
+        if ($scope === 'generated') { return; }
+        throw new RuntimeException("Operator must review ownership: $path");
+    }
+    $public = $path === 'public' || str_starts_with($path, 'public/');
+    $nodes[$path] = $scope === 'generated'
+        ? (is_dir($path) ? 02770 : 0660)
+        : (is_dir($path) ? ($public ? 02755 : 02750) : ($public ? 0644 : 0640) | (($stat['mode'] & 0111) ? ($public ? 0111 : 0110) : 0));
+};
+if ($scope === 'code') {
+    foreach (explode("\0", file_get_contents($manifest)) as $path) {
+        if ($path === '' || preg_match('~^(storage/|bootstrap/cache/|\.env(?:\.|$)|\.git/)~', $path)) { continue; }
+        $add($path);
+        for ($parent = dirname($path); $parent !== '.'; $parent = dirname($parent)) { $add($parent); }
+    }
+    $trees = ['vendor'];
+} else {
+    $trees = ['bootstrap/cache', 'storage/framework/views'];
+    foreach (['storage/framework/down', 'storage/framework/maintenance.php'] as $path) {
+        if (file_exists($path) || is_link($path)) { $add($path); }
+    }
+}
+foreach ($trees as $tree) {
+    $add($tree);
+    $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($tree, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::SELF_FIRST);
+    foreach ($iterator as $entry) { $add($entry->getPathname()); }
+}
+// Validate the full scope before changing modes. No symlinks are followed.
+foreach ($nodes as $path => $mode) {
+    if (!chgrp($path, $group) || !chmod($path, $mode)) { throw new RuntimeException("Cannot prepare permissions: $path"); }
+}
+PHP
 }
 
-for arg in "$@"; do
-    case "$arg" in
-        --dry-run)
-            DRY_RUN=true
-            ;;
-        --help|-h)
-            usage
-            exit 0
-            ;;
-        *)
-            printf 'Unknown option: %s\n\n' "$arg" >&2
-            usage >&2
-            exit 1
-            ;;
-    esac
-done
-
-mkdir -p "$DEPLOY_LOG_DIR"
-exec > >(tee -a "$DEPLOY_LOG_FILE") 2>&1
-
-log() {
-    printf '\n\033[1;34m=== %s ===\033[0m\n' "$1"
-}
-
-warn() {
-    printf '\n\033[1;33mWARNING:\033[0m %s\n' "$1"
-}
-
-fail() {
-    printf '\n\033[1;31mERROR:\033[0m %s\n' "$1" >&2
-    exit 1
-}
-
-confirm() {
-    local prompt="${1:-Continue?}"
-    local answer
-    read -r -p "$prompt [y/N]: " answer
-    [[ "$answer" =~ ^[Yy]$ ]]
-}
-
-format_duration() {
-    local total_seconds="$1"
-    local minutes=$((total_seconds / 60))
-    local seconds=$((total_seconds % 60))
-
-    if (( minutes > 0 )); then
-        printf '%dm %ds' "$minutes" "$seconds"
-    else
-        printf '%ds' "$seconds"
+publish_assets() {
+    log 'Publish validated frontend assets'
+    node "$RELEASE_STAGE/scripts/validate-vite-build.mjs" "$RELEASE_STAGE/public/build"
+    find "$RELEASE_STAGE/public/build" -type d -exec chmod 0755 {} +
+    find "$RELEASE_STAGE/public/build" -type f -exec chmod 0644 {} +
+    chgrp -R "$APP_GROUP" "$RELEASE_STAGE/public/build"
+    # Both paths are on the application filesystem. Only complete directories move.
+    if [[ -d public/build ]]; then
+        ASSET_BACKUP="$RELEASE_STAGE/previous-build"
+        mv -T public/build "$ASSET_BACKUP"
+        printf 'Previous assets: %s\n' "$ASSET_BACKUP"
     fi
+    mv -T "$RELEASE_STAGE/public/build" public/build
 }
 
-print_rollback_instructions() {
-    [[ -n "$ROLLBACK_TAG" ]] || return 0
-
-    cat <<EOF
-
-Recovery:
-  Keep maintenance mode active and both worker services stopped.
-  Follow docs/handbook/EC2-Production-Runtime.md (Recovery) while holding
-  storage/framework/deployment.lock exclusively. Recovery requires compatible
-  code, dependencies, assets and schema, then caches, FPM reload, dependency
-  checks and HTTPS /up health before workers start.
-  Previous code reference: $ROLLBACK_TAG
-  A code rollback does not reverse migrations. Review schema compatibility
-  and the verified database backup before choosing a recovery release.
-EOF
+http_once() {
+    local path="$1" expected="${2:-ready}" status type result accept=text/html
+    [[ "$path" != /up && "$path" != /api/studios ]] || accept=application/json
+    result="$(curl --silent --show-error --noproxy '*' \
+        --resolve "$ORIGIN_HOST:$ORIGIN_PORT:127.0.0.1" --header "Accept: $accept" \
+        --connect-timeout 3 --max-time 10 --output "$RUN_DIR/body" \
+        --write-out '%{http_code}\n%{content_type}' "$ORIGIN_SCHEME://$ORIGIN_HOST:$ORIGIN_PORT$path")" || return 1
+    status="${result%%$'\n'*}"; type="${result#*$'\n'}"
+    if [[ "$expected" == closed ]]; then
+        [[ "$status" == 503 ]] && grep -Eq 'temporarily unavailable|DancePro deployment maintenance' "$RUN_DIR/body"
+        return
+    fi
+    [[ "$status" == 200 ]] || return 1
+    case "$path" in
+        /|/login)
+            [[ "$type" == text/html* ]] || return 1
+            if [[ "$path" == / ]]; then grep -Fq 'DancePro' "$RUN_DIR/body" && grep -Fq '<html' "$RUN_DIR/body"
+            else grep -Fq 'name="email"' "$RUN_DIR/body" && grep -Fq 'name="password"' "$RUN_DIR/body"; fi ;;
+        /up|/api/studios)
+            [[ "$type" == application/json* ]] || return 1
+            "$PHP_BIN" -r '
+                $data = json_decode(file_get_contents($argv[2]), true);
+                $ok = is_array($data) && ($argv[1] === "/up" ? ($data["status"] ?? null) === "up"
+                    : ($data["success"] ?? null) === true && isset($data["data"]) && is_array($data["data"]) && array_is_list($data["data"]));
+                exit($ok ? 0 : 1);
+            ' "$path" "$RUN_DIR/body" ;;
+        /build/*)
+            [[ "$type" == *javascript* ]] && cmp -s "public$path" "$RUN_DIR/body" ;;
+        *) return 1 ;;
+    esac
 }
+
+http_check() {
+    local attempt
+    for attempt in 1 2 3; do
+        if http_once "$@"; then return 0; fi
+        ((attempt == 3)) || sleep 1
+    done
+    return 1
+}
+
+# If Laravel cannot boot after a failure, close the public entry point without
+# loading dependencies. Only the two exact maintenance paths are replaced.
+close_on_failure() (
+    artisan down --render=errors.503 && http_check / closed && return 0
+    [[ "$(readlink -f storage/framework)" == "$APP_DIR/storage/framework" ]] || return 1
+    for path in storage/framework/down storage/framework/maintenance.php; do
+        [[ ! -L "$path" && (! -e "$path" || (-f "$path" && "$(stat -c %h "$path")" == 1)) ]] || return 1
+    done
+    # Keep emergency files on the application filesystem so rename is atomic.
+    local fallback_dir
+    fallback_dir="$(mktemp -d storage/framework/.deployment-maintenance.XXXXXX)" || return 1
+    trap 'rm -f -- "$fallback_dir/down" "$fallback_dir/maintenance.php"; rmdir "$fallback_dir"' EXIT
+    printf '{"status":503,"template":"DancePro deployment maintenance."}\n' > "$fallback_dir/down"
+    printf '<?php http_response_code(503); header("Content-Type: text/plain"); echo "DancePro deployment maintenance."; exit;\n' > "$fallback_dir/maintenance.php"
+    chgrp "$APP_GROUP" "$fallback_dir/down" "$fallback_dir/maintenance.php" || return 1
+    chmod 0640 "$fallback_dir/down" "$fallback_dir/maintenance.php" || return 1
+    mv -T "$fallback_dir/down" storage/framework/down || return 1
+    mv -T "$fallback_dir/maintenance.php" storage/framework/maintenance.php || return 1
+    http_check / closed
+)
 
 on_exit() {
-    local exit_code=$?
-    local end_epoch
-    local duration
-
-    end_epoch="$(date +%s)"
-    duration="$(format_duration $((end_epoch - START_EPOCH)))"
-
-    if [[ "$DEPLOY_STARTED" == true && "$DEPLOY_SUCCEEDED" != true ]]; then
-        printf '\n\033[1;31mDeployment did not complete.\033[0m\n'
-        # Also fail closed if health or worker startup failed after artisan up.
-        "$PHP_BIN" artisan down >/dev/null 2>&1 || warn "Could not re-enter maintenance mode; intervene immediately."
-        sudo -n /usr/bin/systemctl stop "${WORKER_SERVICES[@]}" || warn "Could not stop workers; intervene immediately."
-        printf 'Maintenance mode requested and workers stopped; inspect any warnings above.\n'
-        printf 'Elapsed time: %s\n' "$duration"
-        printf 'Deployment log: %s\n' "$DEPLOY_LOG_FILE"
-        print_rollback_instructions
+    local status=$?
+    trap - EXIT
+    if ((status != 0)); then
+        if [[ "$MAINTENANCE_REQUESTED" == true ]]; then
+            if close_on_failure; then printf 'Deployment failed; maintenance HTTP 503 verified.\n' >&2
+            else printf 'CRITICAL: maintenance could not be verified. Block traffic at Nginx and inspect locally.\n' >&2; fi
+            sudo -n /usr/bin/systemctl stop "${WORKER_SERVICES[@]}" || printf 'CRITICAL: could not stop queue workers.\n' >&2
+        fi
+        printf 'Review the deployment log and migration state. Rollback reference: %s. No database rollback/restore was attempted.\n' "${ROLLBACK_TAG:-not-created}" >&2
     fi
-
-    exit "$exit_code"
+    if [[ -n "$RELEASE_STAGE" ]]; then
+        printf 'Release staging retained for inspection/recovery: %s\nPrevious assets: %s\n' "$RELEASE_STAGE" "${ASSET_BACKUP:-none}"
+    fi
+    rm -f -- "$RUN_DIR/"{tracked,body,down,maintenance.php}
+    rmdir "$RUN_DIR" 2>/dev/null || true
+    rm -f -- "$DANCEPRO_SNAPSHOT_FILE"
+    exit "$status"
 }
 trap on_exit EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-log "DancePro deployment starting"
-printf 'Mode:          %s\n' "$([[ "$DRY_RUN" == true ]] && echo "DRY RUN" || echo "LIVE DEPLOYMENT")"
-printf 'Started:       %s UTC\n' "$(date -u +'%Y-%m-%d %H:%M:%S')"
-printf 'Application:   %s\n' "$APP_DIR"
-printf 'Branch:        %s/%s\n' "$REMOTE" "$BRANCH"
-printf 'Health check:  %s\n' "${HEALTHCHECK_URL:-configured APP_URL/up}"
-printf 'Log file:      %s\n' "$DEPLOY_LOG_FILE"
-
-log "Preflight validation"
-
-[[ -d "$APP_DIR" ]] || fail "Application directory does not exist: $APP_DIR"
+# Supplying the exact SHA authorises pending migrations, as in the supplied updater.
+# Keep --non-interactive compatible with the existing SSM invocation.
+while [[ "${1:-}" == --* ]]; do
+    case "$1" in
+        --prepare-first) FIRST=true ;;
+        --dry-run) DRY_RUN=true ;;
+        --non-interactive) ;;
+        *) fail "Unknown option: $1" ;;
+    esac
+    shift
+done
+[[ $# == 1 && "$1" =~ ^[0-9a-f]{40}$ ]] || fail 'Supply one lowercase, 40-character approved commit SHA.'
+[[ "$FIRST" != true || "$DRY_RUN" != true ]] || fail 'Use a single deployment mode.'
+TARGET_COMMIT="$1"
+[[ "$(id -un)" == "$DEPLOY_USER" && "$DEPLOY_USER" != "$RUNTIME_USER" ]] || fail 'Run as the deployment user, not root or PHP-FPM.'
 cd "$APP_DIR"
-[[ "$(id -un)" == dancepro ]] || fail "Run deployments as the dancepro application user."
-
-# Cron holds a shared lock for the entire scheduler run. An exclusive lock
-# waits for existing runs and excludes new runs and concurrent deployments.
-if [[ "$DRY_RUN" != true ]]; then
-    exec 9>storage/framework/deployment.lock
-    flock --exclusive 9
-fi
-
-command -v git >/dev/null 2>&1 || fail "Git is not installed."
-[[ -x "$PHP_BIN" ]] || fail "PHP 8.5 CLI is not installed at $PHP_BIN."
-command -v flock >/dev/null 2>&1 || fail "flock (util-linux) is not installed."
-command -v composer >/dev/null 2>&1 || fail "Composer is not installed."
-command -v node >/dev/null 2>&1 || fail "Node.js is not installed. Node 20.19+ or 22.12+ is required."
-command -v npm >/dev/null 2>&1 || fail "npm is not installed. npm 10+ is required."
-command -v curl >/dev/null 2>&1 || fail "curl is not installed."
-command -v systemctl >/dev/null 2>&1 || fail "systemctl is not available."
-
-NODE_VERSION="$(node --version | sed 's/^v//')"
-NODE_MAJOR="${NODE_VERSION%%.*}"
-NODE_REMAINDER="${NODE_VERSION#*.}"
-NODE_MINOR="${NODE_REMAINDER%%.*}"
-if ! { [[ "$NODE_MAJOR" -eq 20 && "$NODE_MINOR" -ge 19 ]] || [[ "$NODE_MAJOR" -eq 22 && "$NODE_MINOR" -ge 12 ]] || [[ "$NODE_MAJOR" -gt 22 ]]; }; then
-    fail "Unsupported Node.js version $NODE_VERSION. Install Node 20.19+ or 22.12+."
-fi
-
+[[ -x "$PHP_BIN" ]] || fail "PHP CLI is missing: $PHP_BIN"
+for command in git composer curl sudo flock stat mktemp node npm tar; do command -v "$command" >/dev/null || fail "Missing command: $command"; done
+NODE_MAJOR="$(node --version | cut -d. -f1 | tr -d v)"
+[[ "$NODE_MAJOR" =~ ^[0-9]+$ && "$NODE_MAJOR" -ge 24 ]] || fail 'Node.js 24+ is required for the V3 build.'
 NPM_MAJOR="$(npm --version | cut -d. -f1)"
-[[ "$NPM_MAJOR" -ge 10 ]] || fail "Unsupported npm version $(npm --version). Install npm 10+."
-
-[[ -f artisan ]] || fail "Laravel artisan file was not found."
-[[ -f .env ]] || fail "The production .env file is missing."
-[[ -f "$SCRIPT_RELATIVE_PATH" ]] || fail "Tracked deployment script is missing: $SCRIPT_RELATIVE_PATH"
-
-git rev-parse --is-inside-work-tree >/dev/null 2>&1 || \
-    fail "$APP_DIR is not a Git working tree."
-
-CURRENT_BRANCH="$(git branch --show-current)"
-[[ "$CURRENT_BRANCH" == "$BRANCH" ]] || \
-    fail "Expected branch '$BRANCH', but '$CURRENT_BRANCH' is checked out."
-
-ACTUAL_REMOTE_URL="$(git remote get-url "$REMOTE")"
-[[ "$ACTUAL_REMOTE_URL" == "$EXPECTED_REMOTE_URL" ]] || \
-    fail "Unexpected origin remote: $ACTUAL_REMOTE_URL"
-
-# Explicit self-protection before the broader dirty-tree check.
-if ! git diff --quiet -- "$SCRIPT_RELATIVE_PATH" || \
-   ! git diff --cached --quiet -- "$SCRIPT_RELATIVE_PATH"; then
-    git status --short -- "$SCRIPT_RELATIVE_PATH"
-    fail "The deployment script has local changes. Commit or restore it before deploying."
+[[ "$NPM_MAJOR" =~ ^[0-9]+$ && "$NPM_MAJOR" -ge 10 ]] || fail 'npm 10+ is required.'
+[[ -d "$STAGING_PARENT" && ! -L "$STAGING_PARENT" && "$(readlink -f "$STAGING_PARENT")" == "$STAGING_PARENT" ]] || fail 'Staging parent must be an existing directory without symlink components.'
+[[ "$(stat -c %u "$STAGING_PARENT")" == "$(id -u)" && "$(stat -c %a "$STAGING_PARENT")" == 700 && -w "$STAGING_PARENT" && -x "$STAGING_PARENT" ]] || fail 'Staging parent must be deployment-owned, writable and mode 0700.'
+[[ "$(stat -c %d "$STAGING_PARENT")" == "$(stat -c %d public)" ]] || fail 'Staging parent and public must share a filesystem.'
+[[ ! -e public/hot && ! -L public/hot ]] || fail 'Remove the reviewed stale public/hot marker before deployment.'
+[[ ! -L public/build && (! -e public/build || -d public/build) ]] || fail 'public/build must be a regular directory.'
+id -nG | tr ' ' '\n' | grep -Fxq "$APP_GROUP" || fail "Deployment user needs membership of $APP_GROUP."
+[[ "$(readlink -f .)" == "$APP_DIR" && "$(stat -c %u .)" == "$(id -u)" && "$(stat -c %G .)" == "$APP_GROUP" && "$(stat -c %a .)" == 2751 && -w . ]] || fail 'Provision the application root with the shared group and deployment ownership.'
+for directory in storage/framework storage/framework/views bootstrap/cache; do
+    [[ -d "$directory" && -w "$directory" && "$(readlink -f "$directory")" == "$APP_DIR/$directory" ]] || fail "Review runtime directory: $directory"
+done
+mkdir -p "$LOG_DIR"
+readonly LOG_FILE="$LOG_DIR/deploy-$(date -u +%Y%m%d-%H%M%S)-${TARGET_COMMIT:0:12}.log"
+exec > >(tee -a "$LOG_FILE") 2>&1
+exec 9>>"$LOCK_FILE"
+flock --exclusive --nonblock 9 || fail 'A deployment or scheduler run holds the lock; retry after it finishes.'
+[[ "$(git branch --show-current)" == "$BRANCH" ]] || fail 'Unexpected branch.'
+remote="$(git remote get-url origin)"
+if [[ "$remote" != "$EXPECTED_REMOTE_URL" ]]; then
+    [[ -z "${DANCEPRO_EXPECTED_REMOTE_URL:-}" && "$remote" == git@github.com:kindeller/dancepro-api.git ]] || fail 'Unexpected origin.'
 fi
-
-if [[ -n "$(git status --porcelain)" ]]; then
-    git status --short
-    fail "The working tree is not clean. Resolve the changes before deploying."
+status="$(git status --porcelain)"
+[[ -z "$status" ]] || fail 'Production working tree is not clean.'
+CURRENT_COMMIT="$(git rev-parse HEAD)"
+(umask 027; git fetch --no-tags origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH")
+git cat-file -e "$TARGET_COMMIT^{commit}"
+git merge-base --is-ancestor "$TARGET_COMMIT" "origin/$BRANCH" || fail "Target is not on origin/$BRANCH."
+git merge-base --is-ancestor "$CURRENT_COMMIT" "$TARGET_COMMIT" || fail 'Target is not a fast-forward.'
+if [[ "$FIRST" == true ]]; then
+    [[ "$CURRENT_COMMIT" == "$TARGET_COMMIT" ]] || fail 'First preparation requires the exact checked-out SHA.'
+    for path in .env vendor public/build public/storage storage/framework/down; do
+        [[ ! -e "$path" && ! -L "$path" ]] || fail "First preparation requires a fresh checkout. Found $path."
+    done
+    "$PHP_BIN" scripts/check-production-runtime.php
+    composer check-platform-reqs --lock --no-dev
+    # Build in private staging so npm never writes into the live checkout.
+    RELEASE_STAGE="$(mktemp -d "$STAGING_PARENT/dancepro-release.XXXXXX")"
+    git archive "$TARGET_COMMIT" | tar -x -C "$RELEASE_STAGE"
+    (
+        cd "$RELEASE_STAGE"
+        umask 027
+        composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist --no-scripts
+        npm ci --include=dev --no-audit --no-fund
+        npm run build
+        node scripts/validate-vite-build.mjs public/build
+    )
+    mv -T "$RELEASE_STAGE/vendor" vendor
+    permissions code
+    publish_assets
+    ln -s ../storage/app/public public/storage
+    echo 'First build prepared. Configure the runtime environment before migration or startup.'
+    exit 0
 fi
-
-# Laravel 13 reports the environment as:
-# "INFO  The application environment is [production]."
-APP_ENV_VALUE="$(
-    "$PHP_BIN" artisan env --no-ansi 2>/dev/null |
-    sed -n 's/.*application environment is \[\([^]]*\)\].*/\1/p'
-)"
-
-if [[ "$APP_ENV_VALUE" != "production" ]]; then
-    "$PHP_BIN" artisan about --only=environment || true
-    fail "This application is not reporting APP_ENV=production."
+[[ -L public/storage && "$(readlink -f public/storage)" == "$APP_DIR/storage/app/public" ]] || fail 'Review the public/storage link before deploying.'
+[[ -f .env && -f vendor/autoload.php ]] || fail 'Production configuration or dependencies are missing.'
+artisan list --raw > /dev/null
+# Inspect runtime-owned configuration through Artisan; do not read .env as deploy user.
+HEALTHCHECK_URL="$(artisan production:healthcheck-url --no-ansi)"
+if [[ -z "$ORIGIN_HOST" ]]; then
+    ORIGIN_HOST="$("$PHP_BIN" -r 'echo parse_url($argv[1], PHP_URL_HOST);' "$HEALTHCHECK_URL")"
 fi
-
-printf 'Repository:    verified\n'
-printf 'Origin remote: verified\n'
-printf 'Branch:        verified\n'
-printf 'Working tree:  clean\n'
-printf 'Environment:   production\n'
-
-log "Runtime and service checks"
+[[ "$ORIGIN_HOST" =~ ^[a-zA-Z0-9.-]+$ && "$ORIGIN_HOST" != example.invalid && "$ORIGIN_PORT" =~ ^[0-9]+$ && ("$ORIGIN_SCHEME" == http || "$ORIGIN_SCHEME" == https) ]] || fail 'Invalid origin settings.'
+for service in "${WORKER_SERVICES[@]}" "$PHP_FPM_SERVICE"; do
+    [[ "$(/usr/bin/systemctl show "$service" --property=LoadState --value)" == loaded ]] || fail "Required service missing: $service"
+    /usr/bin/systemctl is-enabled --quiet "$service" || fail "Service must be enabled: $service"
+done
+sudo -n -l -u "$RUNTIME_USER" -- "$PHP_BIN" "$APP_DIR/artisan" list --raw >/dev/null || fail 'Review the runtime-user Artisan sudo grant.'
 "$PHP_BIN" scripts/check-production-runtime.php
 composer check-platform-reqs --lock --no-dev
-"$PHP_BIN" artisan production:validate
-for service in "${WORKER_SERVICES[@]}" "$PHP_FPM_SERVICE"; do
-    [[ "$(systemctl show "$service" --property=LoadState --value)" == loaded ]] || \
-        fail "Required service is not installed: $service"
-    systemctl is-enabled --quiet "$service" || fail "Required service is not enabled: $service"
-done
-# Check the exact privileged operations up front; sudo must not prompt after down.
-if [[ "$DRY_RUN" != true ]]; then
-    sudo -n -l /usr/bin/systemctl stop "${WORKER_SERVICES[@]}" >/dev/null
-    sudo -n -l /usr/bin/systemctl start "${WORKER_SERVICES[@]}" >/dev/null
-    sudo -n -l /usr/bin/systemctl reload "$PHP_FPM_SERVICE" >/dev/null
-fi
-
-log "Database connectivity check"
-"$PHP_BIN" artisan migrate:status >/dev/null
-printf 'Database connection: OK\n'
-
-log "Fetch latest code"
-git fetch "$REMOTE" "$BRANCH"
-
-CURRENT_COMMIT="$(git rev-parse HEAD)"
-REMOTE_COMMIT="$(git rev-parse "$REMOTE/$BRANCH")"
-
-printf 'Current live commit:  %s\n' "$(git log -1 --oneline "$CURRENT_COMMIT")"
-printf 'Remote master commit: %s\n' "$(git log -1 --oneline "$REMOTE_COMMIT")"
-
-if [[ "$CURRENT_COMMIT" == "$REMOTE_COMMIT" ]]; then
-    printf '\nThe live server is already up to date.\n'
-    printf 'No deployment is required.\n'
-    exit 0
-fi
-
-git merge-base --is-ancestor "$CURRENT_COMMIT" "$REMOTE_COMMIT" || \
-    fail "origin/$BRANCH cannot fast-forward the current live commit."
-
-log "Commits to deploy"
-git log --oneline --decorate "$CURRENT_COMMIT..$REMOTE_COMMIT"
-
-log "Changed files"
-git diff --stat "$CURRENT_COMMIT..$REMOTE_COMMIT"
-
-log "Change classification"
-
-if git diff --quiet "$CURRENT_COMMIT" "$REMOTE_COMMIT" -- composer.json composer.lock; then
-    printf 'Composer files: unchanged\n'
-else
-    COMPOSER_CHANGED=true
-    printf 'Composer files: changed\n'
-fi
-
-if git diff --quiet "$CURRENT_COMMIT" "$REMOTE_COMMIT" -- routes config; then
-    printf 'Routes/config: unchanged\n'
-else
-    printf 'Routes/config: changed\n'
-fi
-
-if git diff --quiet "$CURRENT_COMMIT" "$REMOTE_COMMIT" -- resources/views; then
-    printf 'Blade views:   unchanged\n'
-else
-    printf 'Blade views:   changed\n'
-fi
-
-MIGRATION_CHANGES="$(git diff --name-status "$CURRENT_COMMIT" "$REMOTE_COMMIT" -- database/migrations || true)"
-
-if [[ -n "$MIGRATION_CHANGES" ]]; then
-    printf 'Migrations:    changed\n'
-else
-    printf 'Migrations:    unchanged\n'
-fi
-
-log "Migration review"
-
-if [[ -n "$MIGRATION_CHANGES" ]]; then
-    printf '%s\n' "$MIGRATION_CHANGES"
-    printf '\nMigration diff:\n'
-    git diff "$CURRENT_COMMIT" "$REMOTE_COMMIT" -- database/migrations || true
-else
-    printf 'No migration files changed.\n'
-fi
-
+artisan migrate:status >/dev/null
+sudo -n -l -- /usr/bin/systemctl reload "$PHP_FPM_SERVICE" >/dev/null || fail 'The exact PHP-FPM reload command needs noninteractive permission.'
+/usr/bin/systemctl is-active --quiet "$PHP_FPM_SERVICE" || fail 'PHP-FPM is not active.'
+sudo -n -l -- /usr/bin/systemctl stop "${WORKER_SERVICES[@]}" >/dev/null
+sudo -n -l -- /usr/bin/systemctl start "${WORKER_SERVICES[@]}" >/dev/null
+http_check /up || fail 'Current origin health failed; investigate before deployment.'
 if [[ "$DRY_RUN" == true ]]; then
-    END_EPOCH="$(date +%s)"
-    DURATION="$(format_duration $((END_EPOCH - START_EPOCH)))"
-
-    log "Dry run complete"
-
-    cat <<EOF
-
-────────────────────────────────────────────────────────
-DancePro Deployment Dry Run
-────────────────────────────────────────────────────────
-Current commit:  $(git log -1 --oneline "$CURRENT_COMMIT")
-Target commit:   $(git log -1 --oneline "$REMOTE_COMMIT")
-Composer files:  $([[ "$COMPOSER_CHANGED" == true ]] && echo "changed" || echo "unchanged")
-Migration files: $([[ -n "$MIGRATION_CHANGES" ]] && echo "changed" || echo "unchanged")
-Elapsed time:    $DURATION
-Log file:        $DEPLOY_LOG_FILE
-Changes made:    none
-────────────────────────────────────────────────────────
-EOF
-
+    git diff --stat "$CURRENT_COMMIT..$TARGET_COMMIT"
+    printf 'Dry run: no checkout, backup, permission, migration, or maintenance changes.\n'
     exit 0
 fi
+log 'Build approved frontend before changing the live release'
+RELEASE_STAGE="$(mktemp -d "$STAGING_PARENT/dancepro-release.XXXXXX")"
+[[ "$(stat -c %d "$RELEASE_STAGE")" == "$(stat -c %d public)" ]] || fail 'Build staging and public must share a filesystem.'
+# Only tracked release inputs enter staging: never production .env, keys or uploads.
+git archive "$TARGET_COMMIT" | tar -x -C "$RELEASE_STAGE"
+# Tailwind scans Laravel pagination templates. Supply them without Composer hooks.
+mkdir -p "$RELEASE_STAGE/vendor/laravel/framework/src/Illuminate/Pagination/resources"
+cp -R vendor/laravel/framework/src/Illuminate/Pagination/resources/views "$RELEASE_STAGE/vendor/laravel/framework/src/Illuminate/Pagination/resources/"
+(
+    cd "$RELEASE_STAGE"
+    "$PHP_BIN" scripts/check-production-runtime.php
+    composer check-platform-reqs --lock --no-dev
+    npm ci --include=dev --no-audit --no-fund
+    npm run build
+    node scripts/validate-vite-build.mjs public/build
+)
 
-printf '\nA verified database backup should exist before continuing.\n'
-confirm "Deploy these changes to production?" || fail "Deployment cancelled."
-
-log "Create rollback tag"
-ROLLBACK_TAG="pre-deploy-$(date -u +'%Y%m%d-%H%M%S')"
-git tag "$ROLLBACK_TAG" "$CURRENT_COMMIT"
-printf 'Created local rollback tag: %s -> %s\n' "$ROLLBACK_TAG" "$CURRENT_COMMIT"
-
-DEPLOY_STARTED=true
-log "Enable maintenance mode"
-if [[ -f resources/views/errors/503.blade.php ]]; then
-    "$PHP_BIN" artisan down --render="errors.503"
-else
-    printf 'Custom 503 view not present; using Laravel default maintenance response.\n'
-    "$PHP_BIN" artisan down
-fi
-log "Drain and stop queue workers"
+# RDS owns recovery. No logical dump, snapshot, backup upload or S3 pruning here.
+log 'Enable maintenance before updating code'
+MAINTENANCE_REQUESTED=true
+permissions code
+permissions generated
+artisan down --render=errors.503
+http_check / closed || fail 'Maintenance response not verified; checkout was not changed.'
+log 'Drain both queue workers before activation'
 sudo -n /usr/bin/systemctl stop "${WORKER_SERVICES[@]}"
 for service in "${WORKER_SERVICES[@]}"; do
-    [[ "$(systemctl show "$service" --property=ActiveState --value)" == inactive ]] || \
-        fail "Worker did not stop cleanly: $service"
-    [[ "$(systemctl show "$service" --property=Result --value)" == success ]] || \
-        fail "Worker stop failed or exceeded its graceful timeout: $service"
+    [[ "$(/usr/bin/systemctl show "$service" --property=ActiveState --value)" == inactive ]] || fail "Worker did not stop: $service"
+    [[ "$(/usr/bin/systemctl show "$service" --property=Result --value)" == success ]] || fail "Worker stop failed or timed out: $service"
 done
-
-# Take the recovery point using the still-installed, working code and schema.
-log "Create verified database backup"
-"$PHP_BIN" artisan database:backup --prune
-
-log "Update production branch"
-# Deploy the reviewed, pinned commit even if the remote advances during approval.
-git merge --ff-only "$REMOTE_COMMIT"
-"$PHP_BIN" scripts/check-production-runtime.php
-composer check-platform-reqs --lock --no-dev
-
-log "Production dependencies"
-
-composer install \
-    --no-dev \
-    --optimize-autoloader \
-    --no-interaction \
-    --prefer-dist
-
-log "Build frontend assets"
-rm -f "$APP_DIR/public/hot"
-npm ci --include=dev --no-audit --no-fund
-npm run build
-[[ -s public/build/manifest.json ]] || fail "Vite did not create public/build/manifest.json."
-grep -q 'resources/js/concert-player.js' public/build/manifest.json || \
-    fail "The Vite manifest does not contain the concert player entry point."
-printf 'Frontend build manifest: verified\n'
-
-log "Remove build-only Node.js dependencies"
-npm prune --omit=dev --no-audit --no-fund
-npm ls --omit=dev --depth=0
-
-log "Clear old Laravel caches"
-"$PHP_BIN" artisan optimize:clear
-
-log "Validate production environment"
-"$PHP_BIN" artisan production:validate
-
-HEALTHCHECK_URL="$("$PHP_BIN" artisan production:healthcheck-url --no-ansi)"
-
-[[ "$HEALTHCHECK_URL" == https://*/up ]] || \
-    fail "Health check must use the production HTTPS /up endpoint: $HEALTHCHECK_URL"
-
-log "Review database migration status"
-"$PHP_BIN" artisan migrate:status
-
-if [[ -n "$MIGRATION_CHANGES" ]]; then
-    printf '\nThis deployment contains migration-file changes.\n'
-    if confirm "Have you reviewed them and want to run pending migrations now?"; then
-        "$PHP_BIN" artisan migrate --force
-    else
-        fail "Migration changes were not approved. Deployment stopped safely."
-    fi
-else
-    printf '\nNo migration files changed in this deployment.\n'
-    if confirm "Run pending migrations anyway?"; then
-        "$PHP_BIN" artisan migrate --force
-    else
-        printf 'Skipping migrations.\n'
-    fi
-fi
-
-# Laravel 13 supports a nonzero status when pending migrations remain. Do not
-# reopen a release whose required schema was skipped or only partially applied.
-"$PHP_BIN" artisan migrate:status --pending=1 --no-ansi || \
-    fail "Pending migrations remain. Deployment cannot reopen the application."
-
-log "Secure internal operational documents"
-"$PHP_BIN" artisan operations:secure-documents
-"$PHP_BIN" artisan operations:secure-documents --apply --force
-
-log "Rebuild production caches"
-"$PHP_BIN" artisan config:cache
-"$PHP_BIN" artisan event:cache
-"$PHP_BIN" artisan route:cache
-"$PHP_BIN" artisan view:cache
-
-log "Verify public storage link"
-EXPECTED_STORAGE_TARGET="$APP_DIR/storage/app/public"
-
-if [[ -L public/storage ]]; then
-    ACTUAL_STORAGE_TARGET="$(readlink -f public/storage || true)"
-    [[ "$ACTUAL_STORAGE_TARGET" == "$EXPECTED_STORAGE_TARGET" ]] || \
-        fail "public/storage points to '$ACTUAL_STORAGE_TARGET', expected '$EXPECTED_STORAGE_TARGET'."
-    printf 'Storage link already correct: public/storage -> %s\n' "$ACTUAL_STORAGE_TARGET"
-elif [[ -e public/storage ]]; then
-    fail "public/storage exists but is not a symbolic link. Inspect it manually."
-else
-    "$PHP_BIN" artisan storage:link
-    printf 'Storage link created.\n'
-fi
-
-log "Reload PHP-FPM"
+ROLLBACK_TAG="pre-deploy-$(date -u +%Y%m%d-%H%M%S)-${CURRENT_COMMIT:0:12}"
+git tag "$ROLLBACK_TAG" "$CURRENT_COMMIT"
+log 'Update approved release'
+(umask 027; git merge --ff-only "$TARGET_COMMIT")
+permissions code
+log 'Install locked dependencies'
+(umask 027; composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist --no-progress --no-scripts)
+permissions code
+artisan package:discover --no-ansi
+permissions generated
+publish_assets
+log 'Validate, migrate and rebuild caches as the runtime user'
+for command in config:clear event:clear route:clear view:clear; do artisan "$command"; done
+artisan production:validate
+artisan migrate --force || fail 'Migration failed and may be partially applied; review before recovery.'
+artisan migrate:status --pending=1 --no-ansi || fail 'Pending migrations remain.'
+for command in config:cache event:cache route:cache view:cache; do artisan "$command"; done
+artisan list --raw > /dev/null
+[[ -L public/storage && "$(readlink -f public/storage)" == "$APP_DIR/storage/app/public" ]] || fail 'Review public/storage; it must point to storage/app/public.'
 sudo -n /usr/bin/systemctl reload "$PHP_FPM_SERVICE"
-
-log "Final checks before reopening"
-
-if [[ -n "$(git status --porcelain)" ]]; then
-    git status --short
-    fail "Deployment changed tracked or untracked repository files."
-fi
-
-"$PHP_BIN" artisan about --only=environment
-"$PHP_BIN" artisan production:check-dependencies
-
-log "Return application to service"
-"$PHP_BIN" artisan up
-
-log "HTTP health check"
-HEALTHCHECK_ATTEMPTS=5
-HEALTHCHECK_DELAY_SECONDS=2
-HEALTHCHECK_OK=false
-
-for ((attempt=1; attempt<=HEALTHCHECK_ATTEMPTS; attempt++)); do
-    HEALTHCHECK_RESPONSE="$(curl \
-        --silent \
-        --show-error \
-        --proto '=https' \
-        --max-redirs 0 \
-        --header 'Accept: application/json' \
-        --write-out $'\n%{http_code}' \
-        --max-time 10 \
-        "$HEALTHCHECK_URL" || true)"
-
-    HTTP_STATUS="${HEALTHCHECK_RESPONSE##*$'\n'}"
-    HTTP_BODY="${HEALTHCHECK_RESPONSE%$'\n'*}"
-
-    printf 'Attempt %d/%d: HTTP %s\n' \
-        "$attempt" "$HEALTHCHECK_ATTEMPTS" "${HTTP_STATUS:-000}"
-
-    if [[ "$HTTP_STATUS" == "200" && "$HTTP_BODY" == '{"status":"up"}' ]]; then
-        HEALTHCHECK_OK=true
-        break
-    fi
-
-    sleep "$HEALTHCHECK_DELAY_SECONDS"
-done
-
-if [[ "$HEALTHCHECK_OK" != true ]]; then
-    "$PHP_BIN" artisan down --render="errors.503"
-    fail "Health check failed. The application was returned to maintenance mode."
-fi
-
-log "Start workers on the verified release"
+http_check /up || fail 'PHP-FPM health failed while maintenance remained active.'
+[[ ! -e public/hot && ! -L public/hot ]] || fail 'Production must not contain public/hot.'
+PLAYER_ASSET="$(node "$RELEASE_STAGE/scripts/validate-vite-build.mjs" public/build --player)"
+http_check "/build/$PLAYER_ASSET" || fail 'Vite concert player HTTP check failed.'
+artisan production:check-dependencies
+(umask 007; sudo -n -u "$RUNTIME_USER" -- "$PHP_BIN" "$APP_DIR/scripts/check-deployment.php" "$APP_DIR")
+http_check / closed || fail 'Maintenance must remain active during application checks.'
+status="$(git status --porcelain)"
+[[ "$(git rev-parse HEAD)" == "$TARGET_COMMIT" && -z "$status" ]] || fail 'Checkout changed during deployment.'
+log 'Reopen and check application responses'
+artisan up
+# Cache compilation/bootstrap and FPM /up passed before reopening. Full route
+# responses are checked immediately afterward; any failure re-enters maintenance.
+for path in /up / /login /api/studios; do http_check "$path" || fail "Application response check failed: $path"; done
+log 'Start workers on the verified release'
 sudo -n /usr/bin/systemctl start "${WORKER_SERVICES[@]}"
 sleep 2
 for service in "${WORKER_SERVICES[@]}"; do
-    systemctl is-active --quiet "$service" || fail "Worker failed to start: $service"
+    /usr/bin/systemctl is-active --quiet "$service" || fail "Worker failed to start: $service"
 done
-DEPLOY_SUCCEEDED=true
-
-END_EPOCH="$(date +%s)"
-DURATION="$(format_duration $((END_EPOCH - START_EPOCH)))"
-DEPLOYED_COMMIT="$(git rev-parse HEAD)"
-LARAVEL_VERSION="$("$PHP_BIN" artisan --version | sed 's/^Laravel Framework //')"
-PHP_VERSION="$("$PHP_BIN" -r 'echo PHP_VERSION;')"
-
-log "Deployment successful"
-
-cat <<EOF
-
-────────────────────────────────────────────────────────
-DancePro Deployment Successful
-────────────────────────────────────────────────────────
-Application:    DancePro
-Laravel:        $LARAVEL_VERSION
-PHP:            $PHP_VERSION
-Branch:         $BRANCH
-Commit:         $(git log -1 --oneline "$DEPLOYED_COMMIT")
-Completed:      $(date -u +'%Y-%m-%d %H:%M:%S') UTC
-Duration:       $DURATION
-Rollback tag:   $ROLLBACK_TAG
-Deployment log: $DEPLOY_LOG_FILE
-Health check:   $HEALTHCHECK_URL
-Working tree:   clean
-────────────────────────────────────────────────────────
-EOF
-
-print_rollback_instructions
-
-printf '\nRecommended manual smoke tests:\n'
-printf '  - Sign in with an authorised account\n'
-printf '  - Open the competition media page\n'
-printf '  - Confirm the logo loads\n'
-printf '  - Create and open a download link\n'
-printf '  - Check recent logs: tail -50 storage/logs/laravel.log\n'
+printf '{"commit":"%s","rollback_tag":"%s"}\n' \
+    "$TARGET_COMMIT" "$ROLLBACK_TAG" > "$LOG_DIR/current-deployment.json"
+MAINTENANCE_REQUESTED=false
+printf 'Deployment successful: %s\nRollback reference: %s\nLog: %s\n' "$TARGET_COMMIT" "$ROLLBACK_TAG" "$LOG_FILE"

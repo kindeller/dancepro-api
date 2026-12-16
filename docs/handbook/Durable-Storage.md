@@ -38,7 +38,8 @@ For production, select:
 DURABLE_STORAGE_DISK=s3
 OPERATIONS_FILESYSTEM_DISK=s3
 PUBLIC_UPLOAD_DISK=s3_public_uploads
-DATABASE_BACKUP_DISK=s3
+DATABASE_BACKUP_PROVIDER=rds
+DATABASE_BACKUP_ENABLED=false
 MEDIA_UPLOAD_DISK=s3_concerts
 COMPETITION_MEDIA_DISK=s3_competitions
 MEDIA_LEGACY_DISK=s3_concerts_legacy
@@ -47,6 +48,10 @@ QUEUE_CONNECTION=database
 CACHE_STORE=database
 DB_QUEUE_RETRY_AFTER=960
 ```
+
+RDS automated backups/PITR own database recovery for this deployment. Optional
+application-managed logical backups require their own private S3 disk; see
+[branch deployment](Branch-Deployment.md).
 
 `DURABLE_STORAGE_DISK` supplies all six new responsibilities. Optional individual
 overrides: `PHOTO_ORIGINAL_DISK`, `MEDIA_DERIVATIVE_DISK`, `MEDIA_WATERMARK_DISK`,

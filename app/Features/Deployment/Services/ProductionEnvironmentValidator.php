@@ -55,17 +55,7 @@ final class ProductionEnvironmentValidator
         );
 
         $this->require(config('database.default') !== 'sqlite', 'DB_CONNECTION must use the production database.', $errors);
-        $this->require(config('backups.database.enabled') === true, 'DATABASE_BACKUP_ENABLED must be true.', $errors);
-        $this->require(
-            (int) config('backups.database.retention_days') > 0,
-            'DATABASE_BACKUP_RETENTION_DAYS must be greater than zero.',
-            $errors,
-        );
-        $this->require(
-            preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', (string) config('backups.database.schedule_time')) === 1,
-            'DATABASE_BACKUP_SCHEDULE_TIME must use 24-hour HH:MM format.',
-            $errors,
-        );
+        $this->validateBackups($errors);
         $healthcheckUrl = (string) config('deployment.healthcheck_url');
         $this->require(
             parse_url($healthcheckUrl, PHP_URL_SCHEME) === 'https'
@@ -141,7 +131,6 @@ final class ProductionEnvironmentValidator
             $this->validateFilesystem('durable-storage.disks.'.$responsibility, strtoupper($responsibility).' storage', $errors, requirePrivate: true, requirePersistent: true);
             $this->require(config("filesystems.disks.{$disk}.driver") === 's3', "{$responsibility} storage must use S3 in production.", $errors);
         }
-        $this->validateFilesystem('backups.database.disk', 'DATABASE_BACKUP_DISK', $errors, requirePrivate: true, requirePersistent: true);
         foreach (config('filesystems.disks') as $name => $disk) {
             if (($disk['driver'] ?? null) !== 's3') {
                 continue;
@@ -151,7 +140,7 @@ final class ProductionEnvironmentValidator
                 && ! preg_match('~(^|/)(?:storage|app|\.\.)(/|$)~', $root),
                 "S3 disk [{$name}] root must be an intentional object prefix, never a server filesystem path.", $errors);
         }
-        foreach (['media.upload_disk', 'media.competition_disk', 'media.legacy_disk', 'operations.filesystem_disk', 'uploads.public_disk', 'backups.database.disk'] as $key) {
+        foreach (['media.upload_disk', 'media.competition_disk', 'media.legacy_disk', 'operations.filesystem_disk', 'uploads.public_disk'] as $key) {
             $disk = config($key);
             $this->require(config("filesystems.disks.{$disk}.driver") === 's3', "{$key} must use S3 in production.", $errors);
         }
@@ -160,6 +149,35 @@ final class ProductionEnvironmentValidator
         $this->validateDownloadSigner($errors);
 
         return $errors;
+    }
+
+    /**
+     * @param  list<string>  $errors
+     */
+    private function validateBackups(array &$errors): void
+    {
+        $provider = config('backups.database.provider');
+        $this->require(in_array($provider, ['application', 'rds'], true),
+            'DATABASE_BACKUP_PROVIDER must be application or rds.', $errors);
+
+        if ($provider === 'rds') {
+            $this->require(config('database.connections.'.config('database.default').'.driver') === 'mysql',
+                'RDS-managed backups require the MySQL connection for this deployment.', $errors);
+            $this->require(config('backups.database.enabled') === false,
+                'DATABASE_BACKUP_ENABLED must be false when RDS manages backups.', $errors);
+
+            return;
+        }
+
+        $this->require(config('backups.database.enabled') === true, 'DATABASE_BACKUP_ENABLED must be true.', $errors);
+        $this->require((int) config('backups.database.retention_days') > 0,
+            'DATABASE_BACKUP_RETENTION_DAYS must be greater than zero.', $errors);
+        $this->require(preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', (string) config('backups.database.schedule_time')) === 1,
+            'DATABASE_BACKUP_SCHEDULE_TIME must use 24-hour HH:MM format.', $errors);
+        $this->validateFilesystem('backups.database.disk', 'DATABASE_BACKUP_DISK', $errors, requirePrivate: true, requirePersistent: true);
+        $disk = config('backups.database.disk');
+        $this->require(config("filesystems.disks.{$disk}.driver") === 's3',
+            'backups.database.disk must use S3 in production.', $errors);
     }
 
     /**
