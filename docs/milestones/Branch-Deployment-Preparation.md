@@ -101,3 +101,44 @@ the administrator preparation and commission a pinned checkout with ingress
 closed. Verify local TLS, dependencies, RDS recovery, S3 isolation, worker load
 and scheduler reboot behaviour before a manual update and recovery rehearsal.
 Keep automated delivery disabled until acceptance.
+
+## V3 SSM document synchronisation
+
+Replaced the JSON command document with the owner-supplied AWS YAML. The workflow
+still passes only TargetCommit. Local checks parsed the YAML and exercised the
+shell with a temporary working directory and a sudo stub. Four missing or invalid
+inputs failed and a valid SHA reached the expected deployment arguments.
+
+The CLI identity lacked SSM read access, so comparison with the live default
+version remains open. Confirm the document name and default version, EC2 role,
+host capacity and SSM Agent compatibility before deployment. Keep delivery disabled.
+
+## Production email deferred
+
+Server preflight can continue. Email setup remains open and is required before
+[enabling V3 delivery](../handbook/Branch-Deployment.md). The Sydney SES console
+showed first-time setup. No provider has been selected for V3.
+
+- [ ] Choose Amazon SES or the existing SMTP provider and confirm the sender address.
+- [ ] For SES, verify the sending identity in ap-southeast-2, restrict the EC2
+      role to the approved sender and confirm production access. For SMTP,
+      confirm the provider permits application sending from that address.
+- [ ] Configure Laravel mail and confirm a queued test message reaches a controlled
+      inbox with the expected sender before enabling delivery.
+
+## EC2 preflight and upload scanning
+
+Operator output confirms 40 GiB XFS root, 4 GiB active swap and SSM Agent
+3.3.5700.0. Reboot persistence and workload capacity remain untested. English
+OCR and scanner readiness remain open.
+
+[ADR 0062](../decisions/ADR-0062-Incoming-Upload-Scanning.md) covers all
+customer and studio uploads, including studio videos, and the existing internal
+scanner workflows. DancePro-produced media and backups remain outside scope.
+No AWS plan or runtime change has been applied. Next, map ordinary forms,
+studio-event-files/ and direct-uploads/ to the proposed private incoming/
+prefix and verify release controls before retiring any clamd checks.
+
+Acceptance requires unchanged customer and staff workflows and final file
+destinations. Verify synchronous attachment and form behaviour under delayed
+results as well as existing asynchronous studio acceptance. See ADR 0062.

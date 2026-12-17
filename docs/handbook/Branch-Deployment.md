@@ -70,7 +70,7 @@ disabled; do not embed access tokens in the origin URL or deployment arguments.
 
 Install a current SSM Agent with environment-variable interpolation support,
 and establish its instance role and outbound SSM connectivity. Register the
-[V3 command document](../../deploy/production/ssm-deploy-v3.json) separately. Its
+[V3 command document](../../deploy/production/ssm-deploy-v3.yaml) separately. Its
 only input is a validated 40-character SHA. It invokes the installed script as
 `dancepro-deploy`, with a 1,800-second execution timeout. GitHub polls for up to 2,100
 seconds and reports SSM output. An Actions timeout/cancellation does not prove

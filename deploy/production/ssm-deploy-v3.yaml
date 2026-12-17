@@ -1,0 +1,42 @@
+schemaVersion: '2.2'
+description: 'Deploy DancePro Admin V3 production'
+
+parameters:
+  TargetCommit:
+    type: String
+    description: 'Approved 40-character Git commit SHA'
+    allowedPattern: '^[0-9a-f]{40}$'
+    interpolationType: ENV_VAR
+
+mainSteps:
+  - action: aws:runShellScript
+    name: deployDancePro
+    precondition:
+      StringEquals:
+        - platformType
+        - Linux
+    inputs:
+      timeoutSeconds: '1800'
+      runCommand:
+        - |
+          exec /bin/bash <<'DANCEPRO_SSM'
+          set -Eeuo pipefail
+
+          cd /var/www/dancepro-api
+
+          test -n "${SSM_TargetCommit:-}" || {
+            echo "Missing TargetCommit"
+            exit 1
+          }
+
+          [[ "$SSM_TargetCommit" =~ ^[0-9a-f]{40}$ ]] || {
+            echo "Invalid TargetCommit"
+            exit 1
+          }
+
+          echo "Deploying approved V3 commit: $SSM_TargetCommit"
+
+          exec sudo -n -H -u dancepro-deploy -- /bin/bash \
+            /var/www/dancepro-api/scripts/dancepro-deploy.sh \
+            --non-interactive "$SSM_TargetCommit"
+          DANCEPRO_SSM
