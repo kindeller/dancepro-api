@@ -16,6 +16,7 @@ function boot(filename, dataset, accepted = true) {
     };
     const root = {
         contains: () => true,
+        querySelectorAll: () => [], // This fixture has publication controls only.
         addEventListener: (name, handler) => { handlers[name] = () => handler({ target: { closest: () => button } }); },
     };
     const status = {};
