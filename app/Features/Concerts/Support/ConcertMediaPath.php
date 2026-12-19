@@ -6,6 +6,12 @@ use App\Features\Media\Models\MediaAsset;
 
 class ConcertMediaPath
 {
+    public static function isPlaybackFile(string $disk, string $key): bool
+    {
+        return in_array($disk, ['s3_concerts', 's3_concerts_legacy'], true)
+            && str_contains('/'.strtolower($key), '/stream/');
+    }
+
     public function assetPrefix(MediaAsset $asset): string
     {
         $asset->loadMissing('collection');

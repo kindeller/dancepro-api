@@ -4310,7 +4310,7 @@
         "tags": [
           "Downloads"
         ],
-        "description": "Not idempotent: an uncertain retry may create new links. Allowed disks server-configured, default s3_competitions; default days 60. Original public URL is returned only at creation. This generic download flow is not the concert-original web download endpoint. Requires an active staff/admin account and explicit token ability download-links:manage.",
+        "description": "Not idempotent: an uncertain retry may create new links. Concert stream/ files are rejected with 422. Existing links to these files return 410. Allowed disks server-configured, default s3_competitions; default days 60. Original public URL is returned only at creation. This generic download flow is not the concert-original web download endpoint. Requires an active staff/admin account and explicit token ability download-links:manage.",
         "security": [
           {
             "sanctumBearer": []
@@ -7530,12 +7530,12 @@
         }
       },
       "errors": {
-        "403": "Concert access denied",
-        "404": "Concert or published visible available asset not found",
+        "403": "Concert access denied for non-HTML requests",
+        "404": "Stream file or missing concert or published visible available asset",
         "503": "Unsupported storage disk",
         "500": "Storage/signing infrastructure error"
       },
-      "delivery": "Short-lived S3 presigned URL on the asset storage disk, including when CloudFront playback is configured. Attachment disposition and filename are included before signing. Both the original-download button and download manager use this route."
+      "delivery": "Stable page links request a fresh original at click time. HTML requests without access redirect (302) to the concert unlock page instead. Short-lived S3 presigned URL on the asset storage disk, including when CloudFront playback is configured. Attachment disposition and filename are included before signing. Both the original-download button and download manager use this route."
     }
   }
 }

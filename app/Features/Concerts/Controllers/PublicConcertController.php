@@ -39,16 +39,7 @@ class PublicConcertController extends Controller
             ->orderBy('sort_order')->orderBy('id')]);
         $concert->mediaCollections->each->sortAssetsForDisplay();
 
-        return view('public.concerts.show', [
-            'concert' => $concert,
-            'downloadUrls' => $concert->mediaCollections->flatMap->assets->mapWithKeys(fn (MediaAsset $asset) => [
-                $asset->uuid => URL::temporarySignedRoute('concerts.media.download', now()->addMinutes(15), [
-                    'concert' => $concert,
-                    'asset' => $asset,
-                    'access' => 1,
-                ]),
-            ]),
-        ]);
+        return view('public.concerts.show', compact('concert'));
     }
 
     public function unlock(UnlockConcertRequest $request, Concert $concert, UnlockConcert $unlock): RedirectResponse
@@ -129,6 +120,12 @@ class PublicConcertController extends Controller
 
     public function download(Request $request, Concert $concert, MediaAsset $asset, ConcertAccessSession $access, ConcertDownloadUrlSigner $signer): RedirectResponse
     {
+        if (in_array('text/html', $request->getAcceptableContentTypes(), true) && ! $access->allows($request, $concert)) {
+            return redirect()->route('concerts.show', $concert)
+                ->withErrors(['password' => 'Please unlock the concert again, then retry your download.'])
+                ->withHeaders(['Cache-Control' => 'private, no-store']);
+        }
+
         $this->authorizeAsset($request, $concert, $asset, $access);
 
         return redirect()->away($signer->signedUrl($concert, $asset))

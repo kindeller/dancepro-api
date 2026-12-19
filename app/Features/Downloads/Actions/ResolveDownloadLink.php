@@ -2,6 +2,7 @@
 
 namespace App\Features\Downloads\Actions;
 
+use App\Features\Concerts\Support\ConcertMediaPath;
 use App\Features\Downloads\Models\DownloadLink;
 use App\Features\Downloads\Services\DownloadUrlSigner;
 use App\Features\Downloads\Support\DownloadLinkStatus;
@@ -57,6 +58,12 @@ class ResolveDownloadLink
                 $downloadLink->original_filename,
                 $downloadLink->expires_at?->toISOString(),
             );
+        }
+
+        if (ConcertMediaPath::isPlaybackFile($downloadLink->storage_disk, $downloadLink->storage_key)) {
+            $this->recordDownloadAccess->handle($downloadLink, $request, false, 'playback_file');
+
+            return $this->unavailable('Download unavailable', 'Please request a link to the original file.', 410);
         }
 
         try {
