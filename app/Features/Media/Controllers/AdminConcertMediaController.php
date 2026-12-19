@@ -17,6 +17,7 @@ class AdminConcertMediaController extends Controller
             'mediaCollections' => fn ($query) => $query->orderBy('sort_order')->orderBy('id'),
             'mediaCollections.assets' => fn ($query) => $query->orderBy('sort_order')->orderBy('id'),
         ]);
+        $concert->mediaCollections->each->sortAssetsForDisplay();
 
         return view('admin.concerts.media', compact('concert'));
     }

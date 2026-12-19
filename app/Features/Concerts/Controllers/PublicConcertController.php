@@ -36,7 +36,8 @@ class PublicConcertController extends Controller
             ->orderBy('sort_order'), 'mediaCollections.assets' => fn ($query) => $query
             ->where('status', MediaAssetStatus::Available)
             ->where('is_visible', true)
-            ->orderBy('sort_order')]);
+            ->orderBy('sort_order')->orderBy('id')]);
+        $concert->mediaCollections->each->sortAssetsForDisplay();
 
         return view('public.concerts.show', [
             'concert' => $concert,

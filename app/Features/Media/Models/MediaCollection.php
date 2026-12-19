@@ -33,6 +33,14 @@ class MediaCollection extends Model
         return $this->hasMany(MediaAsset::class);
     }
 
+    public function sortAssetsForDisplay(): void
+    {
+        $this->setRelation('assets', $this->assets->sortBy(
+            fn (MediaAsset $asset) => $asset->display_name ?? $asset->original_filename,
+            SORT_NATURAL | SORT_FLAG_CASE,
+        )->values());
+    }
+
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by_user_id');

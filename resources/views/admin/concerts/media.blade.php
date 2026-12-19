@@ -68,7 +68,7 @@
         <div class="media-secondary"><h3>Videos in this show</h3>
         @foreach($collection->assets as $asset)
             <div class="media-row media-stack" data-asset="{{ $asset->uuid }}">
-                <div><strong>{{ $asset->display_name }}</strong> <span class="muted">· {{ $asset->status->value }} · {{ $asset->is_visible ? 'visible' : 'hidden' }}</span><br><span class="muted">Original: {{ $asset->original_filename }}@if(data_get($asset->metadata, 'ingest.source.fallback_filename')) · Playback file: {{ data_get($asset->metadata, 'ingest.source.fallback_filename') }}@endif</span></div>
+                <div><strong>{{ $asset->display_name ?? $asset->original_filename }}</strong> <span class="muted">· {{ $asset->status->value }} · {{ $asset->is_visible ? 'visible' : 'hidden' }}</span><br><span class="muted">Original: {{ $asset->original_filename }}@if(data_get($asset->metadata, 'ingest.source.fallback_filename')) · Playback file: {{ data_get($asset->metadata, 'ingest.source.fallback_filename') }}@endif</span></div>
                 @if($asset->status->value === 'processing' && $managedCollections->contains('id', $collection->id))
                 <form class="media-file-upload media-stack">
                     @include('admin.concerts._media_upload_fields', ['buttonLabel' => 'Continue upload and verify', 'showTitle' => false])

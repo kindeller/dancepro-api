@@ -13,6 +13,11 @@ access-password management are available in the web admin. The ordered playlist
 automatically advances to the next video and has been manually validated on
 desktop and mobile across multiple browsers without closing the active player.
 
+The admin pages and public playlist keep shows in collection order. Within each
+show they sort by title (or original filename when untitled), ignoring case and
+comparing numbers naturally so Dance 2 precedes Dance 10. Asset sort order and
+ID break ties.
+
 Local demonstration media is intentionally temporary. Production media delivery
 still needs to move from Laravel-proxied responses to authorised, short-lived
 S3 or CloudFront delivery. Staff media management and the documented Flutter

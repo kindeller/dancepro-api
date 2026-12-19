@@ -25,11 +25,11 @@
                 <div class="concert-media-items">
                 @foreach($collection->assets as $asset)
                     <div class="concert-media-line" data-asset="{{ $asset->uuid }}">
-                        <div class="concert-media-name"><span>{{ $asset->display_name }}</span><small class="muted">{{ $asset->status->value }} · {{ $asset->is_visible ? 'visible' : 'hidden' }}</small></div>
+                        <div class="concert-media-name"><span>{{ $asset->display_name ?? $asset->original_filename }}</span><small class="muted">{{ $asset->status->value }} · {{ $asset->is_visible ? 'visible' : 'hidden' }}</small></div>
                         <div class="concert-media-controls">
                             <button type="button" class="button secondary" data-edit-asset aria-label="Edit video title" title="Edit video title">✎</button>
                             @if($asset->verified_at && $asset->status->value === 'available')<button type="button" class="button secondary" data-asset-visible="{{ $asset->is_visible ? '0' : '1' }}">{{ $asset->is_visible ? 'Hide' : 'Show' }}</button>@endif
-                            @if($managed)<a class="button secondary" href="{{ route('admin.concerts.media.assets.confirm-delete', $asset) }}" aria-label="Delete {{ $asset->display_name }}" title="Delete video and files">🗑</a>@endif
+                            @if($managed)<a class="button secondary" href="{{ route('admin.concerts.media.assets.confirm-delete', $asset) }}" aria-label="Delete {{ $asset->display_name ?? $asset->original_filename }}" title="Delete video and files">🗑</a>@endif
                         </div>
                     </div>
                 @endforeach
