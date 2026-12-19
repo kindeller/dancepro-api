@@ -1,10 +1,9 @@
 <?php
 
+use App\Features\Admin\Controllers\AdminBrandingMediaController;
+use App\Features\Admin\Controllers\AdminConcertController;
 use App\Features\Admin\Controllers\AdminDashboardController;
 use App\Features\Admin\Controllers\AdminDownloadLinkController;
-use App\Features\Admin\Controllers\AdminBrandingMediaController;
-use App\Features\Media\Controllers\PublicBrandingMediaController;
-use App\Features\Admin\Controllers\AdminConcertController;
 use App\Features\Admin\Controllers\AdminStudioController;
 use App\Features\Auth\Controllers\WebAuthController;
 use App\Features\Competition\Controllers\AdminCompetitionObjectController;
@@ -14,9 +13,11 @@ use App\Features\Concerts\Controllers\PublicStudioController;
 use App\Features\Downloads\Controllers\PublicDownloadController;
 use App\Features\Media\Controllers\AdminConcertMediaController;
 use App\Features\Media\Controllers\AdminConcertMediaDeletionController;
+use App\Features\Media\Controllers\AdminConcertMediaOrderController;
 use App\Features\Media\Controllers\MediaAssetController;
 use App\Features\Media\Controllers\MediaCollectionController;
 use App\Features\Media\Controllers\MediaUploadController;
+use App\Features\Media\Controllers\PublicBrandingMediaController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PublicStudioController::class, 'index'])->name('studios.index');
@@ -58,6 +59,7 @@ Route::middleware('auth')
         Route::get('branding/concerts/{concert}/program/delete', [AdminBrandingMediaController::class, 'confirmProgramClear'])->name('branding.concerts.program.confirm-delete');
         Route::delete('branding/concerts/{concert}/program', [AdminBrandingMediaController::class, 'clearProgram'])->name('branding.concerts.program.destroy');
         Route::get('concerts/{concert}/media', AdminConcertMediaController::class)->name('concerts.media.index');
+        Route::put('concert-media/collections/{collection}/order', AdminConcertMediaOrderController::class)->name('concerts.media.order');
         Route::get('concert-media/assets/{asset}/delete', [AdminConcertMediaDeletionController::class, 'confirmAsset'])->name('concerts.media.assets.confirm-delete');
         Route::delete('concert-media/assets/{asset}', [AdminConcertMediaDeletionController::class, 'destroyAsset'])->name('concerts.media.assets.destroy');
         Route::get('concert-media/collections/{collection}/delete', [AdminConcertMediaDeletionController::class, 'confirmCollection'])->name('concerts.media.collections.confirm-delete');

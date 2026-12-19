@@ -19,6 +19,84 @@
         message.textContent = error.message;
     }
 
+    root.querySelectorAll('.video-order').forEach(form => {
+        const list = form.nextElementSibling;
+        const mode = form.elements.mode;
+        const save = form.querySelector('button');
+        const hint = form.querySelector('[data-order-hint]');
+        const originalMode = mode.value;
+        const originalRows = Array.from(list.children);
+        let dragging = null;
+
+        function refresh() {
+            const manual = mode.value === 'manual';
+            const moved = originalRows.some((row, index) => list.children[index] !== row);
+            save.disabled = mode.value === originalMode && (!manual || !moved);
+            hint.textContent = manual
+                ? 'Drag or use the arrows, then save. New uploads appear last.'
+                : 'Videos are sorted by title when saved.';
+            for (const row of list.children) {
+                row.querySelector('[data-order-controls]').hidden = !manual;
+                row.querySelector('[data-move="up"]').disabled = !row.previousElementSibling;
+                row.querySelector('[data-move="down"]').disabled = !row.nextElementSibling;
+            }
+        }
+
+        mode.addEventListener('change', () => {
+            if (mode.value === 'alphabetical') list.append(...originalRows);
+            refresh();
+        });
+
+        list.addEventListener('click', event => {
+            const button = event.target.closest('[data-move]');
+            if (!button) return;
+            const row = button.closest('[data-asset]');
+            if (button.dataset.move === 'up') row.previousElementSibling?.before(row);
+            else row.nextElementSibling?.after(row);
+            refresh();
+            (button.disabled ? row.querySelector('[data-move]:enabled') : button)?.focus();
+        });
+
+        list.addEventListener('dragstart', event => {
+            if (!event.target.matches('[data-drag]')) return;
+            dragging = event.target.closest('[data-asset]');
+            dragging.classList.add('dragging');
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', dragging.dataset.asset);
+        });
+
+        function clearTarget() {
+            list.querySelector('.drop-before, .drop-after')?.classList.remove('drop-before', 'drop-after');
+        }
+
+        list.addEventListener('dragover', event => {
+            if (!dragging) return;
+            clearTarget();
+            const row = event.target.closest('[data-asset]');
+            if (!row || row === dragging) return;
+            event.preventDefault();
+            const box = row.getBoundingClientRect();
+            row.classList.add(event.clientY < box.top + box.height / 2 ? 'drop-before' : 'drop-after');
+        });
+
+        list.addEventListener('drop', event => {
+            if (!dragging) return;
+            event.preventDefault();
+            const row = event.target.closest('[data-asset]');
+            if (row?.matches('.drop-before')) row.before(dragging);
+            if (row?.matches('.drop-after')) row.after(dragging);
+            refresh();
+        });
+
+        list.addEventListener('dragend', () => {
+            clearTarget();
+            dragging?.classList.remove('dragging');
+            dragging = null;
+        });
+
+        refresh();
+    });
+
     root.addEventListener('click', async event => {
         const button = event.target.closest('button');
         if (!button || !root.contains(button)) return;
