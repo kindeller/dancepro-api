@@ -3,6 +3,7 @@
 namespace App\Features\Concerts\Services;
 
 use App\Features\Concerts\Models\Concert;
+use App\Features\Concerts\Support\ConcertMediaPath;
 use App\Features\Media\Models\MediaAsset;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -17,6 +18,8 @@ class ConcertDownloadUrlSigner
     public function signedUrl(Concert $concert, MediaAsset $asset): string
     {
         abort_unless(in_array($asset->storage_disk, ['s3_concerts', 's3_concerts_legacy'], true), 503);
+
+        abort_if(ConcertMediaPath::isPlaybackFile($asset->storage_disk, $asset->storage_key), 404);
 
         $filename = $this->filenames->for($concert, $asset);
         $disposition = HeaderUtils::makeDisposition('attachment', $filename, str_replace('%', '_', Str::ascii($filename)));

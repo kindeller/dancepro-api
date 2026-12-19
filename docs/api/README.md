@@ -1451,7 +1451,7 @@ Error responses: Missing, invalid, expired or revoked bearer token. (`401`), Acc
 
 `POST /api/download-links`
 
-Not idempotent: an uncertain retry may create new links. Allowed disks server-configured, default s3_competitions; default days 60. Original public URL is returned only at creation. This generic download flow is not the concert-original web download endpoint. Requires an active staff/admin account and explicit token ability download-links:manage.
+Not idempotent: an uncertain retry may create new links. Concert stream/ files are rejected with 422. Existing links to these files return 410. Allowed disks server-configured, default s3_competitions; default days 60. Original public URL is returned only at creation. This generic download flow is not the concert-original web download endpoint. Requires an active staff/admin account and explicit token ability download-links:manage.
 
 Authentication: Sanctum bearer. Ability: `download-links:manage`.
 
@@ -1673,7 +1673,10 @@ filename is signed with the URL;
 `Cache-Control: private, no-store` prevents caching the redirect.
 
 Example: `Location: https://concert-bucket.example.invalid/collection/media/asset/original/video.mp4?response-content-disposition=attachment%3B%20filename%3D%22performance.mp4%22&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=REDACTED&X-Amz-Date=20261024T060000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=REDACTED`.
-Errors: 403 for missing access; 404 for unavailable concerts, unrelated,
+The page uses stable links. Each click or queued download signs the original
+at request time. HTML requests without access receive a 302 back to the concert
+unlock page with a retry message and no storage URL.
+Errors: 403 for missing access on non-HTML requests, 404 for stream files, 404 for unavailable concerts, unrelated,
 unpublished, hidden or unavailable assets; 503 for unsupported storage disks.
 Storage/signing infrastructure errors may return 500. The original recorded
 storage key is downloaded. Legacy disks always use their own S3 origin.

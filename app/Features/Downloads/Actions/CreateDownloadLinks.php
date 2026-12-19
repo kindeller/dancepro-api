@@ -2,6 +2,7 @@
 
 namespace App\Features\Downloads\Actions;
 
+use App\Features\Concerts\Support\ConcertMediaPath;
 use App\Features\Downloads\Models\DownloadLink;
 use App\Features\Downloads\Services\StorageKeyValidator;
 use App\Features\Downloads\Support\DownloadLinkStatus;
@@ -29,6 +30,11 @@ class CreateDownloadLinks
 
         return collect($keys)
             ->map(fn (string $key): string => $this->storageKeyValidator->validate($key))
+            ->each(function (string $key) use ($disk): void {
+                if (ConcertMediaPath::isPlaybackFile($disk, $key)) {
+                    throw ValidationException::withMessages(['keys' => ['Select the original concert file for download.']]);
+                }
+            })
             ->unique()
             ->values()
             ->map(function (string $key) use ($user, $disk, $expiresAt, $purpose, $notes): array {

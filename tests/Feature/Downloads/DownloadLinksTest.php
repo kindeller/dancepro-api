@@ -18,6 +18,21 @@ class DownloadLinksTest extends TestCase
     use AuthenticatesApiTokens;
     use RefreshDatabase;
 
+    public function test_concert_stream_files_are_blocked_for_new_and_existing_links(): void
+    {
+        $key = 'collection/media/asset/stream/fallback.mp4';
+        DownloadLink::factory()->create([
+            'storage_disk' => 's3_concerts',
+            'storage_key' => $key,
+            'token_hash' => hash('sha256', 'example'),
+        ]);
+        $this->get('/download/example')->assertGone();
+
+        $this->actingAsApiUser(User::factory()->create(), ['download-links:manage']);
+        $this->postJson('/api/download-links', ['keys' => [$key], 'disk' => 's3_concerts'])
+            ->assertUnprocessable()->assertJsonValidationErrors('keys');
+    }
+
     public function test_authenticated_user_can_create_download_links(): void
     {
         $this->actingAsApiUser(User::factory()->create(), ['download-links:manage']);

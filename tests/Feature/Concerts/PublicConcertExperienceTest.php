@@ -212,7 +212,16 @@ class PublicConcertExperienceTest extends TestCase
             },
         );
 
-        $response = $this->get(route('concerts.media.download', [$concert, $asset]))->assertRedirect();
+        $concert->update(['access_password_hash' => 'example-password']);
+        $url = route('concerts.media.download', [$concert, $asset]);
+        $this->withSession(["concert_access.{$concert->uuid}" => true])
+            ->get(route('concerts.show', $concert))
+            ->assertSee('controlslist="nodownload"', false)
+            ->assertSee('href="'.$url.'"', false)
+            ->assertSee('data-download="'.$url.'"', false);
+
+        $this->travel(30)->minutes();
+        $response = $this->get($url)->assertRedirect();
         $location = $response->headers->get('Location');
         $this->assertStringStartsWith('https://s3.dancepro.test/'.$asset->storage_key.'?', $location);
         parse_str(parse_url($location, PHP_URL_QUERY), $query);
@@ -234,12 +243,23 @@ class PublicConcertExperienceTest extends TestCase
             ->assertRedirect('https://legacy-s3.dancepro.test/'.rawurlencode($asset->storage_key));
     }
 
+    public function test_stream_file_cannot_be_signed_as_an_original(): void
+    {
+        [$concert, , $asset] = $this->createVideoAsset();
+        $asset->update(['storage_key' => 'collection/media/asset/stream/fallback.mp4']);
+
+        $this->get(route('concerts.media.download', [$concert, $asset]))->assertNotFound();
+    }
+
     public function test_protected_download_requires_access_before_signing(): void
     {
         [$concert, , $asset] = $this->createVideoAsset();
         $concert->update(['access_password_hash' => 'example-password']);
 
-        $this->get(route('concerts.media.download', [$concert, $asset]))->assertForbidden();
+        $url = route('concerts.media.download', [$concert, $asset]);
+        $this->getJson($url)->assertForbidden();
+        $this->get($url, ['Accept' => 'text/html'])->assertRedirect(route('concerts.show', $concert))
+            ->assertSessionHasErrors('password');
     }
 
     public function test_playback_prefers_hls_and_returns_cloudfront_cookies_and_progressive_fallback(): void
