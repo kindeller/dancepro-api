@@ -13,6 +13,22 @@ access-password management are available in the web admin. The ordered playlist
 automatically advances to the next video and has been manually validated on
 desktop and mobile across multiple browsers without closing the active player.
 
+The admin pages and public playlist keep shows in collection order. Within each
+show the default is **Alphabetical** by title (or original filename when
+untitled), ignoring case and comparing numbers naturally so Dance 2 precedes
+Dance 10. Asset sort order and ID break ties.
+
+In **Edit Concert → Collections and videos**, select **Manual** for a collection,
+drag videos or use the up/down buttons, then choose **Save order** before
+editing another collection. The current list is the starting order. To return
+to automatic ordering, select **Alphabetical** and save.
+
+The admin form stores the mode in collection metadata (`asset_order`). Manual
+positions use `sort_order` starting at 1. New uploads with position 0 follow
+ranked videos in creation order. Hidden and unfinished items keep their place
+without becoming publicly visible. If membership changes before saving, reload
+the page and reorder the updated list.
+
 Local demonstration media is intentionally temporary. Production media delivery
 still needs to move from Laravel-proxied responses to authorised, short-lived
 S3 or CloudFront delivery. Staff media management and the documented Flutter

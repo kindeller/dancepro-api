@@ -19,6 +19,30 @@ class AdminConcertMediaUploadTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_concert_pages_show_late_additions_in_natural_title_order(): void
+    {
+        $concert = Concert::factory()->published()->create();
+        $collection = MediaCollection::factory()->for($concert)->create([
+            'status' => MediaCollectionStatus::Published,
+            'media_type' => MediaType::Video,
+        ]);
+
+        foreach (['Dance 29', 'Dance 27', 'dance 2', 'Dance 28'] as $index => $title) {
+            MediaAsset::factory()->for($collection, 'collection')->create([
+                'media_type' => MediaType::Video,
+                'display_name' => $title,
+                'sort_order' => $index,
+            ]);
+        }
+
+        $expected = ['dance 2', 'Dance 27', 'Dance 28', 'Dance 29'];
+        $this->get(route('concerts.show', $concert))->assertOk()->assertSeeInOrder($expected);
+
+        $this->actingAs(User::factory()->staff()->create());
+        $this->get(route('admin.concerts.edit', $concert))->assertOk()->assertSeeInOrder($expected);
+        $this->get(route('admin.concerts.media.index', $concert))->assertOk()->assertSeeInOrder($expected);
+    }
+
     public function test_only_staff_can_open_the_media_page_and_reserve_media_from_a_web_session(): void
     {
         $concert = Concert::factory()->create();

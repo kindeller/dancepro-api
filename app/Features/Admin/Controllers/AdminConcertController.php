@@ -65,6 +65,7 @@ class AdminConcertController extends Controller
 
         $concert->load(['mediaCollections' => fn ($query) => $query->orderBy('sort_order')->orderBy('id'),
             'mediaCollections.assets' => fn ($query) => $query->orderBy('sort_order')->orderBy('id')]);
+        $concert->mediaCollections->each->sortAssetsForDisplay();
 
         return view('admin.concerts.edit', compact('concert') + $this->formData());
     }

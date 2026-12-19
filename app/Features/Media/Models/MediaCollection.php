@@ -33,6 +33,28 @@ class MediaCollection extends Model
         return $this->hasMany(MediaAsset::class);
     }
 
+    public function usesManualOrder(): bool
+    {
+        return ($this->metadata['asset_order'] ?? null) === 'manual';
+    }
+
+    public function sortAssetsForDisplay(): void
+    {
+        if ($this->usesManualOrder()) {
+            // Saved positions start at one. Newly uploaded, unranked assets follow them.
+            $this->setRelation('assets', $this->assets->sortBy(
+                fn (MediaAsset $asset) => $asset->sort_order ?: PHP_INT_MAX,
+            )->values());
+
+            return;
+        }
+
+        $this->setRelation('assets', $this->assets->sortBy(
+            fn (MediaAsset $asset) => $asset->display_name ?? $asset->original_filename,
+            SORT_NATURAL | SORT_FLAG_CASE,
+        )->values());
+    }
+
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by_user_id');
