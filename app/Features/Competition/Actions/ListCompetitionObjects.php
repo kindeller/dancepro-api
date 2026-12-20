@@ -2,16 +2,16 @@
 
 namespace App\Features\Competition\Actions;
 
-use Aws\S3\S3Client;
+use App\Features\Media\Support\MediaStorageLayout;
 use Illuminate\Filesystem\AwsS3V3Adapter;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 class ListCompetitionObjects
 {
-    private const DISK = 's3_competitions';
-
     private const DEFAULT_LIMIT = 100;
+
+    public function __construct(private readonly MediaStorageLayout $layout) {}
 
     /**
      * @return array{
@@ -26,11 +26,14 @@ class ListCompetitionObjects
     public function handle(?string $prefix, ?int $limit = null, ?string $continuationToken = null): array
     {
         $prefix = $this->normalizePrefix($prefix);
-        $disk = Storage::disk(self::DISK);
+        $diskName = (string) config('media.competition_disk');
+        $disk = Storage::disk($diskName);
         $limit = $this->normalizeLimit($limit);
 
         if ($disk instanceof AwsS3V3Adapter) {
-            return $this->listS3Objects($disk, $prefix, $limit, $continuationToken);
+            abort_if($this->layout->conflict() !== null, 503, 'Competition storage is not isolated.');
+
+            return $this->listS3Objects($diskName, $disk, $prefix, $limit, $continuationToken);
         }
 
         $directories = collect($disk->directories($prefix))
@@ -49,16 +52,16 @@ class ListCompetitionObjects
                 'name' => basename($file),
                 'key' => $file,
                 'extension' => pathinfo($file, PATHINFO_EXTENSION) ?: null,
-                'size' => $this->size($file),
-                'last_modified' => $this->lastModified($file),
-                'console_url' => $this->consoleUrl($file),
+                'size' => $this->size($diskName, $file),
+                'last_modified' => $this->lastModified($diskName, $file),
+                'console_url' => $this->consoleUrl($diskName, $file),
             ])
             ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
             ->values()
             ->all();
 
         return [
-            'disk' => self::DISK,
+            'disk' => $diskName,
             'prefix' => $prefix,
             'breadcrumbs' => $this->breadcrumbs($prefix),
             'directories' => $directories,
@@ -82,24 +85,27 @@ class ListCompetitionObjects
      * }
      */
     private function listS3Objects(
+        string $diskName,
         AwsS3V3Adapter $disk,
         string $prefix,
         int $limit,
         ?string $continuationToken,
     ): array {
         $config = $disk->getConfig();
-        $client = new S3Client($config);
-        $response = $client->listObjectsV2(array_filter([
+        $root = $disk->path('');
+        $physicalPrefix = $disk->path($prefix === '' ? '' : $prefix.'/');
+        $response = $disk->getClient()->listObjectsV2(array_filter([
             'Bucket' => $config['bucket'],
             'Delimiter' => '/',
             'MaxKeys' => $limit,
-            'Prefix' => $this->s3Prefix($prefix),
+            'Prefix' => $physicalPrefix,
             'ContinuationToken' => $continuationToken,
         ], fn (mixed $value): bool => $value !== null && $value !== ''));
 
         $directories = collect($response['CommonPrefixes'] ?? [])
-            ->map(function (array $item): array {
-                $prefix = trim((string) ($item['Prefix'] ?? ''), '/');
+            ->filter(fn (array $item): bool => isset($item['Prefix']) && str_starts_with($item['Prefix'], $physicalPrefix))
+            ->map(function (array $item) use ($root): array {
+                $prefix = rtrim(substr($item['Prefix'], strlen($root)), '/');
 
                 return [
                     'type' => 'directory',
@@ -113,8 +119,10 @@ class ListCompetitionObjects
             ->all();
 
         $files = collect($response['Contents'] ?? [])
-            ->map(function (array $item): array {
-                $key = (string) ($item['Key'] ?? '');
+            ->filter(fn (array $item): bool => str_starts_with($item['Key'] ?? '', $physicalPrefix)
+                && ! str_ends_with($item['Key'] ?? '', '/'))
+            ->map(function (array $item) use ($root, $diskName): array {
+                $key = substr($item['Key'], strlen($root));
 
                 return [
                     'type' => 'file',
@@ -123,7 +131,7 @@ class ListCompetitionObjects
                     'extension' => pathinfo($key, PATHINFO_EXTENSION) ?: null,
                     'size' => isset($item['Size']) ? (int) $item['Size'] : null,
                     'last_modified' => isset($item['LastModified']) ? $item['LastModified']->format(DATE_ATOM) : null,
-                    'console_url' => $this->consoleUrl($key),
+                    'console_url' => $this->consoleUrl($diskName, $item['Key']),
                 ];
             })
             ->filter(fn (array $file): bool => $file['key'] !== '' && $file['name'] !== '')
@@ -132,7 +140,7 @@ class ListCompetitionObjects
             ->all();
 
         return [
-            'disk' => self::DISK,
+            'disk' => $diskName,
             'prefix' => $prefix,
             'breadcrumbs' => $this->breadcrumbs($prefix),
             'directories' => $directories,
@@ -165,15 +173,6 @@ class ListCompetitionObjects
         return min($limit, 1000);
     }
 
-    private function s3Prefix(string $prefix): string
-    {
-        if ($prefix === '') {
-            return '';
-        }
-
-        return $prefix.'/';
-    }
-
     /**
      * @return list<array{name: string, prefix: string}>
      */
@@ -198,30 +197,30 @@ class ListCompetitionObjects
         return $breadcrumbs;
     }
 
-    private function size(string $file): ?int
+    private function size(string $diskName, string $file): ?int
     {
         try {
-            return Storage::disk(self::DISK)->size($file);
+            return Storage::disk($diskName)->size($file);
         } catch (Throwable) {
             return null;
         }
     }
 
-    private function lastModified(string $file): ?string
+    private function lastModified(string $diskName, string $file): ?string
     {
         try {
             return now()
-                ->setTimestamp(Storage::disk(self::DISK)->lastModified($file))
+                ->setTimestamp(Storage::disk($diskName)->lastModified($file))
                 ->toISOString();
         } catch (Throwable) {
             return null;
         }
     }
 
-    private function consoleUrl(string $key): ?string
+    private function consoleUrl(string $diskName, string $key): ?string
     {
-        $bucket = config('filesystems.disks.'.self::DISK.'.bucket');
-        $region = config('filesystems.disks.'.self::DISK.'.region');
+        $bucket = config('filesystems.disks.'.$diskName.'.bucket');
+        $region = config('filesystems.disks.'.$diskName.'.region');
 
         if (! is_string($bucket) || $bucket === '' || ! is_string($region) || $region === '') {
             return null;

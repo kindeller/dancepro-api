@@ -120,9 +120,10 @@ writable; durable application data must already be in S3/RDS.
 [ProductionDependencyCheck](../../app/Features/Deployment/Services/ProductionDependencyCheck.php)
 unconditionally probes `s3_competitions`, `s3_concerts` and `s3_concerts_legacy`
 and validates the concert signer and cookie domain. Configure the legacy disk
-even if its feature rollout is deferred. Buckets need not be distinct if an
-approved existing storage layout shares them, but the configured names, regions,
-roots and role permissions must all work. These probes list/read S3 only and do
+even if its feature rollout is deferred. V3 uses [one private bucket with
+independent disk roots](V3-S3-Uploads.md#v3-media-disk-mapping). Set
+`AWS_BUCKET` before its dotenv references. Keep distinct, non-overlapping
+roots for disks sharing a bucket and preserve the application's intake path. These probes list/read S3 only and do
 not establish that uploads, CDN behavior or end-user authorization work.
 
 **CloudFront has two key-path conventions.**

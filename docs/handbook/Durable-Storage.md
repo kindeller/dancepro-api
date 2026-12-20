@@ -81,17 +81,12 @@ Never place an absolute filesystem path or `storage/app/...` in a remote root.
 Run `sail artisan production:validate` with the reviewed production configuration.
 It rejects local authoritative stores, unsafe roots and non-shared cache/queues.
 
-## Proposed buckets and prefixes
+## Buckets and prefixes
 
-Use existing competition/concert/legacy buckets with empty roots to preserve their
-recorded keys. A private application-content bucket backing `s3` can hold the
-feature prefixes in the table above; an optional root `content/` gives an outer
-namespace without changing logical database keys. Private operational documents
-can share this bucket. Public website/logo content can share one separate
-CloudFront origin backed by `s3_public_uploads`; “public” describes intended viewer
-access, not a need for public S3 ACLs. Prefer a separately governed backup bucket
-with a dedicated configured disk for database dumps. This is a proposed layout;
-confirm existing bucket ownership and paths before setting roots.
+For V3 commissioning use the [shared bucket mapping](V3-S3-Uploads.md#v3-media-disk-mapping).
+Keep historical buckets disconnected. The runtime defaults above also support
+independent buckets with empty roots for existing keys. Keep legacy concert
+access read-only and keep application-managed logical backups separate if used.
 
 Configure encryption at rest, HTTPS-only access and least-privilege role policies.
 Configure CloudFront OAC for private S3 origins, scoped to the distribution ARN;

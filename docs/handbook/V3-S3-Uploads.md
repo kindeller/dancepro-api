@@ -194,22 +194,69 @@ studio programme PDFs remain retained and marked `needs_conversion` instead of
 being passed to that extractor. Completed data stays in S3. A completely diskless
 processor/scanner architecture is not implemented here.
 
-## New test buckets
+## V3 media disk mapping
 
-Use an environment-specific naming convention, for example
-`dancepro-v3-test-<account>-<region>-<purpose>`; globally unique names are required.
-Keep all disk roots empty initially. Existing features already generate their
-own prefixes; adding arbitrary roots can change CloudFront paths. V2 structure
-does not govern newly generated studio or internal upload keys.
+Set `AWS_BUCKET` to the private V3 application bucket first. In an existing
+inactive draft replace only the matching assignments below. Keep the rest
+of the draft, especially its existing key. The first V3 release at `4246224`
+requires a code update before using shared media roots. Laravel dotenv expands the quoted
+references when loading the file. Do not paste them into an expanding shell
+or leave explicit empty bucket assignments.
 
-| New bucket purpose | Logical disk / configuration | Contents and access |
-| --- | --- | --- |
-| Private application content | `s3`, `AWS_BUCKET`; `OPERATIONS_FILESYSTEM_DISK=s3` and durable responsibility disks select `s3` | Studio submissions, operational documents, retained programme sources, photo originals/derivatives, conversations, publicity, watermarks and customer archives. No public/CloudFront read policy over this entire bucket. |
-| Managed concerts | `s3_concerts`, `AWS_CONCERT_BUCKET` | Existing UUID-based media packages and `concert-uploads/` laptop content; private signed playback/downloads. |
-| Competitions | `s3_competitions`, `AWS_COMPETITIONS_BUCKET` | Existing competition media keys; private signed playback/downloads. |
-| Browser-visible assets | `s3_public_uploads`, `AWS_PUBLIC_UPLOADS_BUCKET` | Logos and reference images; private S3 origin with a dedicated public CloudFront behaviour. `AWS_PUBLIC_UPLOADS_URL` is that CDN base. No studio submissions here. |
-| Backups | New `s3_backups`, `AWS_BACKUPS_BUCKET`; `DATABASE_BACKUP_DISK=s3_backups` | Database gzip/manifest exports under `backups/database/`; separate recovery permissions and retention. RDS snapshots remain an additional recovery layer. |
-| Legacy compatibility test origin | `s3_concerts_legacy`, `AWS_CONCERT_LEGACY_BUCKET` | Fresh empty/read-only test origin. Current validation/managed-ingest separation still requires this disk and a distinct origin. It is not permission to connect to or rewrite live V2. Can be removed only with a later compatibility retirement change. |
+```dotenv
+AWS_ROOT=
+AWS_COMPETITIONS_BUCKET="${AWS_BUCKET}"
+AWS_COMPETITIONS_ROOT=media/competitions
+AWS_CONCERT_BUCKET="${AWS_BUCKET}"
+AWS_CONCERT_ROOT=media/concerts
+AWS_CONCERT_LEGACY_BUCKET="${AWS_BUCKET}"
+AWS_CONCERT_LEGACY_ROOT=media/legacy/concerts
+AWS_PUBLIC_UPLOADS_BUCKET="${AWS_BUCKET}"
+AWS_PUBLIC_UPLOADS_ROOT=public-assets
+```
+
+| Disk | Role |
+|---|---|
+| `s3` | Private application files under existing feature prefixes, including scanner intake at `incoming/` |
+| `s3_competitions` | Competition browsing, linking, uploads and tracked delivery |
+| `s3_concerts` | Managed originals, artwork and streaming packages |
+| `s3_concerts_legacy` | Isolated legacy concert samples, read-only for V3 |
+| `s3_public_uploads` | Logos and browser assets under a dedicated public CDN behaviour |
+
+Keep S3 Block Public Access enabled. Scope CloudFront access to the intended
+paths. Only browser assets should be public. Never expose private operations
+or intake via the CDN. Use an origin without a path when viewer URLs already
+contain disk roots. Confirm signed concert and competition paths contain the
+root exactly once. Set `AWS_PUBLIC_UPLOADS_URL` to the asset distribution base.
+Review the V3 role's permissions for each prefix, including read-only legacy
+access, before enabling uploads. Check the effective policies without probing
+deletion. No historical bucket permissions are needed for this setup.
+
+For example, a representative competition object at
+`media/competitions/2026/show/video.mp4` should appear as
+`2026/show/video.mp4` in the competition browser. Preserve the same relative
+key when creating test records. Verify listing, pagination, playback and a
+tracked download with authorised samples. Verify neighbouring prefixes are
+absent. The legacy concert browser also requires an approved concert or
+collection prefix. Copies alone do not create catalogue records or access rights.
+
+### Switching a disk later
+
+Preserve previous bucket and root values in private deployment records.
+For an independent origin, replace only that disk's bucket reference and root
+in the protected environment. An empty root works when keys are already
+relative to the bucket. Review region, endpoints, IAM and CDN mapping.
+Verify **every** existing key on the replacement origin first, including
+thumbnails and playlists. Retain the old mapping for rollback. Refresh
+configuration and restart workers in the normal deployment window. Check
+production validation and dependencies before resuming service.
+
+The competition disk supports both reads and writes. Never point it at a
+read-only archive while accepting new uploads. Separate simultaneous competition
+origins require further work. Keep historical production data disconnected
+during testing. See [ADR 0063](../decisions/ADR-0063-Shared-V3-Media-Bucket.md).
+RDS-managed recovery needs no backup disk. If logical exports are enabled
+separately, continue to isolate their backup storage.
 
 The application bucket contains these new controlled upload paths:
 

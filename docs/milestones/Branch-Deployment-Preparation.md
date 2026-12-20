@@ -216,3 +216,261 @@ IP identity before installing the web templates. Nginx includes the HTTP-01
 renewal path. Bash syntax, 13 deployment tests, 1,162 Laravel tests (12,370
 assertions), local IPv4 curl loopback routing and diff checks passed. The
 updated Nginx configuration and live IP certificate still need host testing.
+
+## First release preflight
+
+Local HEAD and the GitHub management-hub-mobile-api branch matched
+`4246224359357be443507c10f8540c7ccb46df0f`. The administrator bundle built
+with the following command had SHA-256
+`9bcfedd50670b4665c039aba416e044741bfa3dc2f161625c8b9bde854f05382`.
+
+```bash
+git archive --format=tar -o bootstrap.tar 4246224359357be443507c10f8540c7ccb46df0f scripts/dancepro-bootstrap.sh scripts/dancepro-layout.sh deploy/production
+```
+
+Shell syntax, commit diff checks, 13 updater tests, five asset tests and
+Sail permission and first-install layout checks passed.
+The Sail Laravel suite passed all 1,162 tests with 12,370 assertions.
+
+AWS sign-in succeeded after renewal. IAM denied ec2:DescribeInstances and
+ssm:DescribeInstanceInformation. No server changes made.
+Next, verify the Sydney V3 instance and Elastic IP, management access,
+stopped services, shared lock and empty checkout. Follow the
+[Amazon Linux first checkout](../handbook/Amazon-Linux-2023.md#first-checkout)
+at the verified revision through `--prepare-first`. Leave activation pending
+TLS, environment, RDS and live dependency checks. DNS and email remain deferred.
+
+Operator SSH output subsequently confirmed the expected V3 private hostname,
+empty checkout, staging/log ownership and lock mode, inactive Nginx and PHP-FPM,
+active SSM agent and zero failed units. Public HTTPS Git access as dancepro-deploy
+returned the pinned SHA. PHP 8.5.13, Node 24.24.0 and Composer 2.11.3 were present.
+Root had 33 GiB free, RAM 589 MiB available and 4 GiB swap unused. Verify the
+instance ID on the host before checkout. First build and load remain unverified.
+
+Operator confirmed a clean HTTPS checkout at the full pinned SHA on V3.
+The layout script SHA-256 matched the committed file. Next, verify host
+identity, apply a checksum-verified administrator copy of the layout,
+then run the doctor and first build as dancepro-deploy with services stopped.
+
+The operator reached BUILD COMPLETE after the hostname guard, administrator
+layout checksum, layout application, doctor and --prepare-first. Post-build
+root had 33 GiB free, RAM 522 MiB available and swap 7 MiB used. Peak usage
+and live capacity remain unknown. Do not repeat the first build. Next verify
+runtime file access, instance and Elastic IP association, TLS tooling,
+packaged web configuration and competing schedules before host configuration.
+No activation or migrations reported.
+
+V3 DMI instance ID matched the operator's prior record. Runtime reads of
+vendor/autoload.php and public/build/manifest.json passed and the public
+storage link target matched. No web listeners or Laravel cron matches reported.
+Stock HTTP vhost, PHP include and www pool remain. Only Certbot 2.6.0 was
+offered by the OS repository. Next verify the Elastic IP and install an
+isolated compatible Certbot before HTTP-01 testing. Inspect default.d before
+enabling Nginx. No certificate, renewal or ingress verification yet.
+
+Operator verified isolated Certbot 5.12.1 with IP and profile flags.
+The packaged default.d/php.conf exists and the stock php-fpm upstream
+references www.sock. Keep Nginx stopped during standalone validation.
+Next confirm the Elastic IP association and effective TCP 80 ingress, then
+test HTTP-01 against staging before issuance. Webroot renewal remains pending.
+
+Operator reported successful standalone IP certificate issuance with expiry
+2026-12-26 16:13:17 UTC. Next test standalone renewal and schedule checks
+while Nginx is stopped. Switch to webroot and verify renewal and reload
+before relying on Nginx. Live HTTPS and application startup remain pending.
+
+Operator confirmed the certificate links, successful OpenSSL chain/IP check
+and ACME directory preparation. Standalone dry-run output was not supplied.
+Next install verified pinned templates with services stopped and inspect
+effective Nginx handlers before webroot testing and renewal scheduling.
+
+V3 instance guard, pinned administrator bundle checksum, certificate,
+sudoers, Nginx and PHP-FPM tests passed on the host. Bootstrap installed
+the worker and scheduler units without enabling or starting them. The
+systemd warning referenced the packaged acpid.socket. The stock Nginx
+default vhost still includes a PHP handler for the retired www pool.
+Next isolate ACME validation from the application, verify webroot renewal,
+schedule renewal with reload and review the default vhost before activation.
+
+Operator confirmed the standalone Certbot renewal dry run passed. Webroot
+renewal and automatic scheduling still require verification.
+
+Owner elected to automate short-lived IP certificate renewal. Plan twice-daily
+checks using standalone while Nginx is stopped and the ACME webroot when
+active. Verify the timer and both modes, including reload, before sign-off.
+
+Operator verified the renewal wrapper's standalone simulation and enabled
+dancepro-cert-renew.timer. The first check was scheduled for 20 December
+2026 at 12:06 UTC. Scheduled execution, webroot validation and reload are
+unverified. Next inventory RDS client, trust bundle and runtime configuration
+before database commissioning. Keep application services stopped.
+
+Operator console shows dancepro-db-v3 available (MySQL Community, db.t4g.micro,
+ap-southeast-2b). PHP has pdo_mysql. The SSH account could not enumerate
+migrations. The pinned Git tree contains 219 PHP files under database/migrations.
+Recheck as dancepro-deploy. MySQL CLI absent, RDS CA and environment presence
+unconfirmed. Verify endpoint, port, security groups, database name, TLS and
+recovery settings before any migrations.
+
+Operator confirmed both environment templates and 219 migration files.
+The installed global RDS bundle contained 114 certificate markers and its
+first certificate parsed. No production .env yet. PHP has pdo_mysql, so
+defer CLI package selection. Next obtain the exact V3 endpoint and port,
+verify TLS from EC2 and review RDS access and recovery before migrations.
+
+RDS screenshots confirm the expected V3 EC2 association, paired security
+groups, MySQL 8.4.11 and 20 GiB encrypted gp2 storage. Single AZ, deletion
+protection disabled. DB name shows a dash. Existing schemas remain unknown.
+Next obtain endpoint, port and public accessibility for network/TLS checks,
+then verify recovery settings and schema state before migrations.
+
+Connectivity screenshot confirms private IPv4 RDS access on port 3306,
+active RDS security group and rds-ca-rsa2048-g1. Use the console copy button
+for the wrapped endpoint. EC2 DNS, MySQL TLS identity, backup retention and
+latest restorable time remain unverified.
+
+Operator confirmed private MySQL TLS verification OK with hostname checking.
+RDS console shows one day of automated backups and latest restore time
+20 December 2026 09:16 Perth. An OS update was available without an apply
+date. No maintenance or backup settings changed. Review retention and rehearse
+isolated restore before migration. Authenticated schema inspection is pending.
+
+Owner reported changing database protections. Verify effective retention and
+deletion protection after changes settle. EC2 has AWS CLI 2.38.0 and mysqlnd
+8.5.13 via PDO. No mysql, mariadb or asm-exec found on the SSH user's PATH.
+The required aws-secrets-manager skill was unavailable in the workspace.
+Check approved tooling availability before authenticated schema inspection.
+No database login or migrations attempted.
+
+After protection changes the operator repeated the MySQL TLS check over
+SSH. Verified peer name matched the V3 RDS endpoint. PDO MySQL is available
+and no production .env exists. No authenticated Laravel connection yet.
+
+V3 Workbench inspection confirmed an authenticated MySQL 8.4.11 session
+with TLS_AES_128_GCM_SHA256. Only the four system schemas were visible.
+Next create and verify the empty dancepro schema using the pinned template's
+utf8mb4 and utf8mb4_unicode_ci defaults. Application access, Laravel login
+and isolated recovery rehearsal remain pending before migrations.
+
+Workbench now lists dancepro alongside the four system schemas. Verify the
+new schema's default character set, collation and table count. Application
+access and Laravel connectivity remain unverified.
+
+Workbench confirmed dancepro defaults utf8mb4 / utf8mb4_unicode_ci and
+zero tables, matching release 4246224. No further schema setup needed
+before account provisioning. Resolve missing aws-secrets-manager skill and
+asm-exec before handling credentials. Verify effective RDS protections and
+isolated restore, then review migrations before execution.
+
+Located and read the official aws-secrets-manager skill in AWS's
+agent-toolkit-for-aws repository. The local skill catalogue lacked it.
+asm-exec remains uninstalled on the checked paths. Next identify the V3
+EC2 instance role and decide where to resolve the application secret
+during provisioning. No secrets retrieved or IAM settings changed.
+
+Owner will enter production secrets directly. Defer additional agent tooling
+and secret infrastructure for the Laravel deployment. Keep existing RDS
+administrator management unchanged. Next check the Workbench tunnel source
+and existing dancepro_app accounts, then scope application access to the
+V3 schema. Keep migration privileges separate from routine application use.
+
+Operator confirmed Workbench's SSH tunnel originates from the V3 private
+address and the account lookup returned no dancepro_app rows. Account
+creation, TLS enforcement and schema-scoped grants await verification.
+
+Workbench SHOW GRANTS confirmed dancepro_app at the V3 private address
+has SELECT, INSERT, UPDATE and DELETE on dancepro.* and global USAGE.
+Check TLS enforcement and a fresh application login before configuring
+Laravel. The account lacks schema migration privileges. Review the existing
+updater's migration step before activation.
+
+Operator confirmed TLS required and account unlocked, nano available,
+runtime identity dancepro, production template present and no .env.
+Prepare an inactive private draft outside the checkout. Verify fresh
+dancepro_app access before activation. No Laravel login confirmed yet.
+
+Operator confirmed the pinned environment template checksum and creation
+of /etc/dancepro-v3.env.draft as dancepro:dancepro 0600. Displayed production
+URL, database endpoint, TLS CA and runtime settings matched the plan. The
+draft remains inactive. Password entry and fresh application-account login
+are unconfirmed. Verify both without sharing credentials or draft contents.
+
+Owner confirmed manual DB_PASSWORD entry in the inactive draft. No secret
+values inspected. Verify a fresh dancepro_app session separately. Draft
+parsing and Laravel authentication remain untested. Arrange APP_KEY custody
+and independent encrypted recovery before activation.
+
+Owner deferred new Secrets Manager entries for V3. Existing RDS admin
+management remains unchanged. Offline encrypted storage is under consideration.
+Before generating APP_KEY, establish protected primary storage and an
+independent encrypted recovery copy. Do not regenerate the key when moving
+it to another store.
+
+Owner confirmed V3 is a fresh deployment independent of legacy encrypted
+records. Proceed with a new V3-only APP_KEY and independent encrypted recovery
+copy. Key creation and draft update remain unconfirmed.
+
+Owner confirmed V3 key entry in the inactive draft and backup. No key
+material inspected. Pinned template defaults for sessions, cache and queues
+match the database-backed plan and worker timeouts. Verify the draft and
+map storage next. Live authentication and migrations remain pending.
+
+Operator confirmed database-backed session, cache and queue draft settings
+including secure encrypted sessions and 960-second job retry. S3 names are
+placeholders and GuardDuty is off. Sydney bucket inventory confirmed the
+previously selected V3 application bucket. Local IAM denied bucket settings,
+prefix listing and GuardDuty plan discovery. Next set only the application
+bucket with empty root, verify EC2 access and plan coverage, and confirm
+isolated media and asset mappings before activation. No AWS changes made.
+
+Owner prefers the existing single V3 production bucket for new media.
+EC2 identity matched dancepro-v3-role. Versioning enabled, incoming/ listed,
+GetBucketPublicAccessBlock denied. Confirm protection via the S3 console.
+Keep operations root empty for incoming/. Proposed separate managed media
+and browser asset prefixes need delivery and isolation checks. Legacy
+concerts deferred. Pinned release still probes the legacy disk unconditionally
+and rejects shared managed/legacy buckets. Keep legacy unmapped and GuardDuty
+off in the inactive draft pending acceptance. No AWS changes performed.
+
+Owner clarified that V3 must use only the existing V3 production bucket.
+No historical bucket mappings or access are intended. Release 4246224
+inherits AWS_BUCKET for omitted competition and managed concert overrides
+only. Blank overrides do not inherit. Public uploads need an explicit V3
+mapping and the unconditional legacy probe remains a deployment blocker.
+
+Owner wants representative legacy concert and competition copies first,
+preserving relative object keys inside isolated V3 prefixes. Later redirect
+historical reads only to the original locations without bulk migration.
+Keep V2 operational. Inspect V1 concert bucket ownership, writers, delivery,
+lifecycle and replication before any archive-wide restriction. V3 currently
+rejects same-bucket managed/legacy concerts and has no distinct historical
+competition browser disk. No copies or permission changes performed.
+
+## Shared V3 media bucket
+
+[ADR 0063](../decisions/ADR-0063-Shared-V3-Media-Bucket.md) keeps independent
+disk settings and uses dotenv references in the production example. The
+competition browser now requests the configured physical prefix and returns
+relative keys. Managed uploads and deployment validation reject overlapping
+media roots. See [the mapping and acceptance checks](../handbook/V3-S3-Uploads.md#v3-media-disk-mapping).
+The sample competition disk is also the writable competition target.
+Do not switch it to historical storage while new uploads rely on it.
+
+The stopped server still has 4246224 and a separate inactive environment
+draft. Update only the matching draft lines and keep the application key.
+After owner approval and publication, verify the precise fast-forward diff
+before updating the stopped checkout as dancepro-deploy under the deployment
+lock. Confirm the runtime can load the new class, run the host doctor and
+validate the reviewed configuration before commissioning. This change has
+no new dependencies, migrations, routes or frontend build inputs. Re-evaluate
+if the published diff includes other changes. The first-build script refuses
+existing vendor/assets and the live updater requires an active healthy origin.
+Do not use either as a shortcut for this intermediate state.
+
+Live prefix permissions, legacy read-only enforcement, CloudFront path
+mapping, sample playback, upload scanning and delivery remain unverified.
+No server, bucket, policy, object or Git publication changes made.
+
+Local verification passed via Sail. All 1,177 tests passed with 12,484
+assertions, including 15 shared-bucket tests with simulated S3. Targeted Pint
+and the 311-variable environment audit passed. Git diff whitespace check passed.

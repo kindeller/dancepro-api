@@ -2,10 +2,13 @@
 
 namespace App\Features\Deployment\Services;
 
+use App\Features\Media\Support\MediaStorageLayout;
 use App\Features\Operations\Services\GuardDuty\ScanPlan;
 
 final class ProductionEnvironmentValidator
 {
+    public function __construct(private readonly MediaStorageLayout $mediaStorage) {}
+
     /**
      * @return list<string>
      */
@@ -156,6 +159,9 @@ final class ProductionEnvironmentValidator
         }
         $this->require(in_array(config('cache.default'), ['database', 'redis', 'memcached', 'dynamodb'], true),
             'CACHE_STORE must use a shared store for archive requests and locks.', $errors);
+        if ($conflict = $this->mediaStorage->conflict()) {
+            $errors[] = $conflict;
+        }
         $this->validateDownloadSigner($errors);
 
         return $errors;

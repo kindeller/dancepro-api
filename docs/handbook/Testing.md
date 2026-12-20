@@ -65,8 +65,9 @@ Current Concert production-readiness coverage should include:
   or rolled-back database write, checking both size and CRC64NVME before success.
 - Old staff wildcard tokens retain competition/download access but cannot use
   media endpoints; explicit expiry, revocation and account restrictions remain.
-- Reservations and all upload operations reject legacy disks and aliases of the
-  legacy bucket before contacting storage.
+- Managed uploads reject legacy disks and overlapping shared-bucket prefixes.
+  Verify separate sibling roots, independently configured buckets, relative
+  competition browser results and full S3 console keys with `SharedMediaBucketTest`.
 - Legacy listing passes a slash-terminated prefix and excludes neighbouring keys.
 - HLS finalisation rejects empty/invalid masters, missing requested renditions,
   invalid VOD playlists, absent initialization maps and empty segments. A large
