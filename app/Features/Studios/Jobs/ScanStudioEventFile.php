@@ -2,6 +2,7 @@
 
 namespace App\Features\Studios\Jobs;
 
+use App\Features\Operations\Services\GuardDuty\GuardDutyScanner;
 use App\Features\Operations\Services\MalwareDetected;
 use App\Features\Operations\Services\ScanLimitExceeded;
 use App\Features\Operations\Services\UploadMalwareScanner;
@@ -69,11 +70,18 @@ class ScanStudioEventFile implements ShouldBeUnique, ShouldQueue
                     return;
                 }
                 $source = new S3UploadedFile($upload);
-                $stream = $source->readStream();
-                try {
-                    $scanner->scanStream($stream, $file->size_bytes);
-                } finally {
-                    fclose($stream);
+                if (str_starts_with($upload->storage_key, 'incoming/')) {
+                    app(GuardDutyScanner::class)->release($upload);
+                } elseif (! $upload->guardduty_version) {
+                    if (config('guardduty.enabled')) {
+                        throw new RuntimeException('Resolve pre-cutover studio uploads before enabling GuardDuty.');
+                    }
+                    $stream = $source->readStream();
+                    try {
+                        $scanner->scanStream($stream, $file->size_bytes);
+                    } finally {
+                        fclose($stream);
+                    }
                 }
                 $file->update(['scan_status' => config('operations.malware_scan.enabled') ? 'clean' : 'skipped', 'scanned_at' => now(), 'mime_type' => $source->getMimeType(), 'scan_error' => null]);
             }

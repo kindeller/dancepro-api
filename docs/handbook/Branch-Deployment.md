@@ -98,7 +98,7 @@ Before enabling delivery:
 4. Configure required private/public S3 disks, instance-role permissions, upload
    CORS and CloudFront signing/delivery. Existing database file references still
    need an explicit copy/verification cutover; configuration does not move files.
-5. Provision real mail, Maps, mobile push, support/privacy URLs and ClamAV. Those
+5. Provision real mail, Maps, mobile push, support/privacy URLs and the [upload scanner](V3-S3-Uploads.md). Those
    remain required by current production checks, including legacy media/signing
    access; this change does not introduce feature-scoped validation bypasses.
 6. Prove both workers consume jobs, minute scheduling, reboot recovery, upload

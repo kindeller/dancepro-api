@@ -15,6 +15,7 @@ use App\Features\Downloads\Actions\PruneDownloadAccesses;
 use App\Features\Notifications\Actions\CreateDailyActionDigests;
 use App\Features\Notifications\Actions\CreateShiftArrivalReminders;
 use App\Features\Operations\Actions\SecureExistingInternalDocuments;
+use App\Features\Operations\Services\GuardDuty\ScanQueue;
 use App\Features\Payments\Services\CustomerMediaNotifications;
 use App\Features\Scheduling\Actions\RecordScheduledFinishes;
 use App\Features\StudioBilling\Services\ReconcileStudioInvoicePayments;
@@ -239,3 +240,10 @@ Artisan::command('customers:sync-inbox', function (): void {
 
 Schedule::call(fn () => app(PruneConcertFamilyContactData::class)->execute())
     ->name('concerts:prune-family-contact-data')->daily()->withoutOverlapping()->onOneServer();
+
+Artisan::command('uploads:guardduty-results {--once}', function (): void {
+    $queue = app(ScanQueue::class);
+    do {
+        $queue->receive();
+    } while (! $this->option('once'));
+})->purpose('Consume GuardDuty scan results from the dedicated EventBridge SQS queue');

@@ -4,6 +4,8 @@ namespace App\Shared\Uploads\Services;
 
 use App\Features\Customers\Services\StudioCommunicationHistory;
 use App\Features\Media\Services\S3MediaStorage;
+use App\Features\Operations\Services\GuardDuty\GuardDutyScanner;
+use App\Features\Operations\Services\GuardDuty\ScanPlan;
 use App\Features\Operations\Services\MalwareDetected;
 use App\Features\Operations\Services\OperationsFileStorage;
 use App\Features\Operations\Services\UploadMalwareScanner;
@@ -56,12 +58,16 @@ class DirectUploads
         $key = $event
             ? 'studio-event-files/'.$event->uuid.'/'.$input['kind'].'/'.$uuid.'/source'
             : 'direct-uploads/'.$uuid.'/source';
+        if (config('guardduty.enabled')) {
+            app(ScanPlan::class);
+            $key = 'incoming/'.$key;
+        }
         $started = $this->transport->startMultipart($disk, $key, $input['content_type'], basename($input['original_name']));
 
         return DB::transaction(function () use ($user, $input, $event, $disk, $key, $started, $uuid): DirectUpload {
             $file = $event ? StudioEventFile::create([
                 'scheduling_event_id' => $event->id, 'kind' => $input['kind'], 'status' => 'uploading', 'is_current' => false,
-                'upload_status' => 'uploading', 'scan_status' => 'pending', 'disk' => $disk, 'storage_key' => $key,
+                'upload_status' => 'uploading', 'scan_status' => 'pending', 'disk' => $disk, 'storage_key' => Str::after($key, 'incoming/'),
                 'original_name' => basename($input['original_name']), 'mime_type' => $input['content_type'],
                 'size_bytes' => $input['size_bytes'], 'uploaded_by_user_id' => $user->id,
             ]) : null;
@@ -123,7 +129,20 @@ class DirectUploads
             if (! $head || $head['size'] !== $upload->size_bytes || ! hash_equals($upload->checksum, $head['checksum_crc64nvme'] ?? '')) {
                 throw ValidationException::withMessages(['upload' => 'S3 did not confirm the expected file size and checksum.']);
             }
-            if ($upload->purpose === 'customer') {
+            $intake = str_starts_with($upload->storage_key, 'incoming/');
+            abort_unless($intake === config('guardduty.enabled'), 409, 'The scanning configuration changed. Start a new upload.');
+            if ($intake) {
+                $version = $head['version_id'] ?? null;
+                abort_unless(is_string($version) && filled($version) && $version !== 'null', 503, 'The upload could not be versioned.');
+                $upload->guardduty_version = $version;
+                if ($upload->purpose !== 'studio') {
+                    try {
+                        app(GuardDutyScanner::class)->release($upload);
+                    } catch (MalwareDetected $exception) {
+                        throw ValidationException::withMessages(['attachment' => $exception->getMessage()]);
+                    }
+                }
+            } elseif ($upload->purpose === 'customer') {
                 // Small message attachments stay within their existing 10 MiB cap.
                 // Scan the private S3 source before issuing a reference to the message action.
                 abort_unless(config('operations.malware_scan.enabled') || app()->environment(['local', 'testing']), 503, 'The upload security scanner is unavailable.');

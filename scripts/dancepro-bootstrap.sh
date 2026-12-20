@@ -4,12 +4,30 @@ set -Eeuo pipefail
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 umask 022
 fail() { echo "ERROR: $*" >&2; exit 1; }
-usage() { echo 'Usage: dancepro-bootstrap.sh prepare | configure <public-hostname>'; }
+usage() { echo 'Usage: dancepro-bootstrap.sh prepare | check-host <host> | configure <host>'; }
 case "${1:-}" in
     --help) usage; exit 0 ;;
     prepare) [[ $# == 1 ]] || fail 'prepare takes no arguments' ;;
-    configure)
-        [[ $# == 2 && "$2" =~ ^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$ && "$2" != *.invalid ]] || fail 'Supply the V3 DNS hostname only.'
+    configure|check-host)
+        [[ $# == 2 ]] || fail 'Supply the V3 DNS name or public IPv4 address.'
+        python3 -I - "$2" <<'PYTHON' || fail 'Invalid V3 DNS name or public IPv4 address.'
+import ipaddress
+import re
+import sys
+
+host = sys.argv[1]
+try:
+    address = ipaddress.IPv4Address(host)
+except ValueError:
+    labels = host.split('.')
+    valid = (len(host) <= 253 and len(labels) >= 2 and labels[-1] != 'invalid'
+             and re.fullmatch('[a-z]{2,63}', labels[-1])
+             and all(re.fullmatch('[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', label) for label in labels))
+else:
+    valid = str(address) == host and address.is_global and not address.is_multicast
+sys.exit(0 if valid else 1)
+PYTHON
+        if [[ "$1" == check-host ]]; then exit 0; fi
         ;;
     *) usage >&2; exit 1 ;;
 esac
@@ -48,6 +66,10 @@ if [[ "$1" == prepare ]]; then
 fi
 
 [[ -f /etc/ssl/dancepro/fullchain.pem && -f /etc/ssl/dancepro/privkey.pem ]] || fail 'Provision the V3 TLS certificate first.'
+if [[ "$2" =~ ^[0-9.]+$ ]]; then
+    openssl verify -verify_ip "$2" -untrusted /etc/ssl/dancepro/fullchain.pem /etc/ssl/dancepro/fullchain.pem \
+        || fail 'Install a trusted certificate covering the V3 IPv4 address before configuration.'
+fi
 [[ ! -e /etc/cron.d/dancepro && ! -e /etc/cron.d/dancepro-scheduler ]] || fail 'Review existing scheduler before installing the timer.'
 visudo -cf dancepro.sudoers
 systemd-analyze verify systemd/dancepro-*

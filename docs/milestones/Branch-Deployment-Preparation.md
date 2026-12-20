@@ -135,10 +135,84 @@ OCR and scanner readiness remain open.
 [ADR 0062](../decisions/ADR-0062-Incoming-Upload-Scanning.md) covers all
 customer and studio uploads, including studio videos, and the existing internal
 scanner workflows. DancePro-produced media and backups remain outside scope.
-No AWS plan or runtime change has been applied. Next, map ordinary forms,
-studio-event-files/ and direct-uploads/ to the proposed private incoming/
-prefix and verify release controls before retiring any clamd checks.
+AWS commissioning remains pending. Keep the existing scanner available until
+acceptance passes.
 
 Acceptance requires unchanged customer and staff workflows and final file
 destinations. Verify synchronous attachment and form behaviour under delayed
 results as well as existing asynchronous studio acceptance. See ADR 0062.
+
+## 17 December 2026. GuardDuty integration
+
+Added opt-in versioned intake, EventBridge/SQS result consumption, database
+receipts and release to existing destinations. Covered shared direct uploads,
+studio background jobs, ordinary operations storage and message attachments.
+ClamAV remains the default. No AWS setup or deployment performed.
+
+Local Sail migration applied, rollback guard reviewed. All 1,162 tests passed
+with 12,370 assertions, including nine GuardDuty tests using AWS doubles.
+Scoped Pint, 724-route listing, 311-variable production audit and diff checks passed.
+
+Next, follow the [intake runbook](../handbook/V3-S3-Uploads.md#guardduty-intake-and-release)
+with the owner. Confirm bucket versioning and exact prefix, commission the plan,
+restricted queue and supervised consumer, then rehearse browser timing, delayed
+and rejected scans, large studio videos, replacements and downstream OCR. Verify
+all relevant entry points before production activation. Retention for intake
+copies remains a separate decision. Email and English OCR remain open.
+
+## 17 December 2026. AWS delivery and OCR preflight
+
+The owner confirmed versioning, the incoming/ plan, both queues and the role
+attachments. A real clean scan reached SQS. Local replay through the Laravel
+handler accepted the exact version, deduplicated delivery and blocked a different
+version. Live consumer access, final queue restrictions and release remain unverified.
+
+V3 host output confirms SPAL Tesseract 5.5.1, Leptonica 1.85.0, English data,
+required Python imports and GD capabilities. Root has 34 GiB available. Swap
+was idle. Synthetic English OCR passed in Sail and under the dancepro account
+on EC2. All seven expected words matched. Next, review OS updates and service
+health. Rehearse PDF extraction and load after installation.
+Email remains deferred. Keep deployment disabled.
+
+Post-reboot host report confirms AL2023 2023.12.20261215, kernel
+6.18.65-133.195, SSM Agent 3.3.5828.0, PHP CLI 8.5.13, Node 24.24.0 and
+Tesseract 5.5.1 with English data. The 4 GiB swap file persisted, root had
+33 GiB available and systemd reported no failed units. DNF listed no remaining
+security advisories in the queried metadata. Next, verify bootstrap accounts,
+permissions, the runtime lock and service states before checkout.
+
+Post-reboot inspection confirmed expected account groups, shells, directory
+owners and modes. The checkout directory is empty. Nginx and PHP-FPM are
+inactive and disabled. Git 2.50.1 and Composer 2.11.3 are available. Both
+/etc/tmpfiles.d/dancepro.conf and the runtime deployment lock were missing.
+Apply the bootstrap tmpfiles rule and verify both identities can lock the
+same file before checkout. Boot-time recreation remains unverified.
+
+The operator applied the tmpfiles rule. The lock is mode 0660 under
+dancepro-deploy:dancepro and /var/lock resolves to /run/lock. Exclusive and
+shared acquisition succeeded separately. Confirm automatic recreation at the
+next reboot. Nginx 1.30.8 and PHP-FPM 8.5.13 passed package configuration
+checks. V3 templates remain uninstalled. SELinux reported permissive. Check
+read-only repository access and establish the intended V3 hostname before
+TLS configuration. Keep services stopped.
+
+## Test domain deferred
+
+The registrar hold blocked the proposed test DNS record. The owner deferred
+domain work indefinitely. Leave existing DNS, V1 and V2 unchanged.
+The owner corrected the Elastic IP. The console screenshot shows an association
+in Sydney and the AWS regional range and bootstrap syntax checks passed. The
+CLI could not independently verify the attached instance. For private testing
+prefer SSH forwarding with web ingress closed. Keep HTTPS for public access.
+
+The public GitHub branch was readable at e6c382485cbb888a033b0769dcadc97dc86ace09.
+This revision predates the local GuardDuty and IP changes. Keep first-build
+preparation separate from activation. Confirm the release and bootstrap bundle
+before enabling services. TLS issuance and renewal, checkout, environment,
+database commissioning and live checks remain pending.
+
+Local bootstrap accepts a public IPv4 address and checks the TLS chain and
+IP identity before installing the web templates. Nginx includes the HTTP-01
+renewal path. Bash syntax, 13 deployment tests, 1,162 Laravel tests (12,370
+assertions), local IPv4 curl loopback routing and diff checks passed. The
+updated Nginx configuration and live IP certificate still need host testing.

@@ -131,7 +131,7 @@ class S3MediaStorage
     }
 
     /**
-     * @return array{size: int, content_type: string|null, checksum_sha256: string|null, checksum_crc64nvme: string|null}|null
+     * @return array{size: int, content_type: string|null, checksum_sha256: string|null, checksum_crc64nvme: string|null, version_id?: string|null}|null
      */
     public function head(string $disk, string $key): ?array
     {
@@ -169,6 +169,7 @@ class S3MediaStorage
 
         return [
             'size' => (int) $result['ContentLength'],
+            'version_id' => $result['VersionId'] ?? null,
             'content_type' => isset($result['ContentType']) ? (string) $result['ContentType'] : null,
             'checksum_sha256' => isset($result['ChecksumSHA256']) ? (string) $result['ChecksumSHA256'] : null,
             'checksum_crc64nvme' => isset($result['ChecksumCRC64NVME']) ? (string) $result['ChecksumCRC64NVME'] : null,

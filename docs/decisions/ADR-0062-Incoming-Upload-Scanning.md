@@ -1,6 +1,6 @@
 # ADR 0062. GuardDuty for incoming uploads
 
-17 December 2026. Accepted for design. Implementation and AWS setup pending.
+17 December 2026. Accepted. Opt-in integration added. AWS setup and acceptance pending.
 
 Use automatic GuardDuty Malware Protection for S3 in Sydney for every customer
 and studio upload, including programmes, attachments and studio-supplied videos.

@@ -5,6 +5,7 @@ namespace App\Features\Customers\Services;
 use App\Features\Customers\Models\CustomerSupportMessage;
 use App\Features\Customers\Models\CustomerSupportRequest;
 use App\Features\Customers\Notifications\CustomerConversationReply;
+use App\Features\Operations\Services\UploadMalwareScanner;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -90,6 +91,9 @@ class CustomerConversations
     {
         if (! $file) {
             return;
+        }
+        if (config('guardduty.enabled')) {
+            app(UploadMalwareScanner::class)->scan($file);
         }
         $disk = config('durable-storage.disks.attachments');
         $path = $file->store('customer-messages/'.$message->uuid, $disk);

@@ -2,8 +2,8 @@
 
 Use this procedure for the dedicated x86_64 host. The earlier Ubuntu installation
 commands do not apply. Keep public ingress and GitHub delivery closed throughout
-commissioning. Run each block separately and stop on any failure. The host has
-913 MiB RAM, no swap and an 8 GiB root disk. Allow for two PHP workers, FPM,
+commissioning. Run each block separately and stop on any failure. The V3 host has
+913 MiB RAM, 4 GiB swap and a 40 GiB root disk. Allow for two PHP workers, FPM,
 the Vite build and retained staging directories. Check available memory and disk
 before each build and load-test OCR and ZIP jobs before launch. Resize or move
 builds off-host if necessary. These scripts do not resize storage, create swap,
@@ -24,9 +24,18 @@ sudo bash scripts/dancepro-bootstrap.sh prepare
 This checks AL2023, installs the base RPMs, prepares the two accounts, checks
 existing directories and arranges the shared lock at boot. It leaves services
 stopped. Confirm the PHP CLI is 8.5, Node is 24 and verify the OCR dependency
-before proceeding. The reported base repositories lacked Tesseract. Supply a
-reviewed build with English trained data and a security update plan. Do not
-disable the readiness check. ClamAV also needs separate provisioning under the
+before proceeding. The V3 host uses [SPAL](https://docs.aws.amazon.com/linux/al2023/ug/configure-spal-repository.html)
+for Tesseract and English data. On a fresh compatible host review the SPAL
+support notice and include these packages in security update reviews.
+
+```bash
+sudo dnf install spal-release
+sudo dnf install tesseract tesseract-langpack-eng
+sudo -u dancepro -H tesseract --list-langs
+```
+
+Confirm `eng` is listed and rehearse extraction from a scanned programme.
+Keep the production readiness check enabled. Provision the selected [upload scanner](V3-S3-Uploads.md) under the
 [production environment requirements](Production-Environment.md).
 
 ## First checkout
@@ -79,12 +88,34 @@ user crontabs. Install exactly one timer. From the administrator copy, run
 sudo bash scripts/dancepro-bootstrap.sh configure YOUR_V3_HOSTNAME
 ```
 
-Replace the hostname with the actual lowercase DNS name. This installs reviewed
+Use the lowercase DNS name or a verified public Elastic IPv4 address without a scheme or port. This installs reviewed
 templates on a dedicated stopped host, saves the stock www pool as
 www.conf.pre-dancepro, validates FPM, Nginx, sudoers and units, then reloads
 systemd. On failure keep services stopped and review installed files and the
 pool backup. Recheck the stock pool after RPM updates. Verify SELinux policy,
 socket access, TLS renewal and log rotation before opening traffic.
+
+### Direct HTTPS by Elastic IPv4
+
+DNS for the proposed test subdomain is deferred. Confirm the Elastic IP is
+associated with the dedicated Sydney V3 instance in EC2 before using it.
+Run `bash scripts/dancepro-bootstrap.sh check-host ADDRESS` for syntax only.
+Use the address consistently in the bootstrap command, `APP_URL=https://ADDRESS`
+and `DEPLOY_HEALTHCHECK_URL=https://ADDRESS/up`. Leave the session cookie domain
+unset for a host-only cookie. Keep secure cookies enabled. Confirm the V3 server
+presents the correct certificate to clients without SNI.
+
+Use a trusted certificate with an IP subject alternative name. Configure
+requires the certificate to validate against the system trust store. For
+[Let’s Encrypt IP certificates](https://letsencrypt.org/2026/03/11/shorter-certs-certbot),
+use Certbot 5.4+ with the shortlived profile. Obtain the first certificate
+with the standalone HTTP-01 method while Nginx is stopped, or serve only the
+challenge path during commissioning. For renewal use the webroot
+`/var/lib/dancepro-acme` on port 80. Check that the packaged default virtual
+host does not intercept the challenge. Automate renewal and Nginx reload
+before relying on the six-day certificate. Test renewal, preserve the updated
+certificate paths and restrict application HTTPS ingress to approved test
+clients. Keep the application inaccessible until commissioning passes.
 
 Provision .env separately as dancepro:dancepro 0600 using the
 [production inventory](Production-Environment.md). Supply signing material

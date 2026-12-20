@@ -157,6 +157,15 @@ class HostConfigurationTest(unittest.TestCase):
         self.assertIn('/var/lock/dancepro-deploy.lock', scheduler)
         self.assertIn('storage/framework/scheduler.lock', scheduler)
 
+    def test_bootstrap_host_validation_without_installing_services(self):
+        script = str(ROOT / 'scripts/dancepro-bootstrap.sh')
+        for host in ['dancepro.test.example.com', '8.8.8.8']:
+            subprocess.run(['bash', script, 'check-host', host], check=True)
+        for host in ['127.0.0.1', '10.1.2.3', '169.254.169.254', '224.0.0.1',
+                     '300.1.1.1', '8.8.8.8:443', 'a..example.com', 'host.example/foo']:
+            result = subprocess.run(['bash', script, 'check-host', host], capture_output=True)
+            self.assertNotEqual(result.returncode, 0, host)
+
     def test_bootstrap_rejects_invalid_inputs_before_installation(self):
         for args in [[], ['prepare', 'extra'], ['configure'], ['configure', 'example.invalid'],
                      ['configure', 'https://example.com'], ['configure', 'host.example;foo']]:

@@ -3,10 +3,68 @@
 Implementation: 3 October 2026. This is a fresh V3 layout. No live V2 objects,
 AWS resources, credentials or bucket policies were inspected or changed.
 
+## GuardDuty intake and release
+
+GuardDuty is opt-in under [ADR 0062](../decisions/ADR-0062-Incoming-Upload-Scanning.md).
+ClamAV remains the default. No infrastructure is created by switching configuration.
+Keep the switch off until a private acceptance environment passes the checks below.
+
+With GuardDuty enabled, all shared direct uploads, including studio videos, internal
+forms and customer attachments, stage at `incoming/<original-key>`. Ordinary
+operational and conversation uploads stage at `incoming/forms/<uuid>`. GuardDuty
+must cover the **physical** prefix, including the operations disk root if set.
+Keep intake private and outside CloudFront. Managed concert ingest, dedicated
+photo ingest and backups do not use this transport.
+
+1. Enable bucket versioning on the private operations bucket and protect the
+   intake prefix with automatic GuardDuty Malware Protection for S3. Confirm
+   the plan is active. Grant the separate GuardDuty service role access per
+   [AWS guidance](https://docs.aws.amazon.com/guardduty/latest/ug/how-malware-protection-for-s3-gdu-works.html).
+2. Forward all [object scan results](https://docs.aws.amazon.com/guardduty/latest/ug/monitor-with-eventbridge-s3-malware-protection.html)
+   from the regional default EventBridge bus to a dedicated standard SQS queue.
+   Match the source `aws.guardduty`, detail type
+   `GuardDuty Malware Protection Object Scan Result`, account, plan ARN and bucket.
+   Preserve the full event. Include failed and skipped scans. Configure a dead-letter
+   queue and monitor delivery failures, message age and consumer health.
+3. Restrict queue writes to the exact EventBridge rule. Deny other senders,
+   including the app role. Event fields alone cannot authenticate the sender.
+   Give the application role receive, delete-message and get-queue-attributes
+   access to this queue. Include GetBucketVersioning, GetObjectVersion on intake,
+   existing multipart, checksum and final write permissions, and relevant KMS access.
+4. Apply the migration. Drain old sessions and jobs before switching either way.
+   Set `UPLOAD_MALWARE_SCAN_ENABLED=true`, `UPLOAD_GUARDDUTY_ENABLED=true`,
+   `UPLOAD_GUARDDUTY_PLAN_ARN` and `UPLOAD_GUARDDUTY_QUEUE_URL`. Use a regional
+   HTTPS queue URL in the bucket's region and plan account. Refresh cached
+   configuration and restart workers. Run `artisan uploads:guardduty-results` as
+   a separate supervised process using the application identity. The optional
+   `--once` flag receives one batch. This queue carries raw events and must stay
+   separate from the Laravel job queue. Restart the consumer on each release.
+5. Before opening access, verify the full chain with clean, rejected and delayed
+   results, replacements, duplicates, multipart interruption, an offline worker,
+   large videos and ordinary form submissions. Production dependency checks verify
+   bucket versioning and queue access only. Verify IAM restrictions, actual event
+   shape, post-scan destinations and browser latency in AWS before rollout.
+
+The receiver records a verdict keyed by plan, bucket, exact key and version
+before acknowledging SQS. Unknown senders and malformed envelopes stay unacknowledged.
+A clean replay cannot override a stored block. Missing, failed, skipped and
+unversioned results never release content. Studio jobs use the existing retry
+policy. A late result after retries are exhausted requires operator review and a
+retry. A stored block needs a new submission. Synchronous callers wait up to
+`UPLOAD_MALWARE_SCAN_TIMEOUT_SECONDS` per file and can hold a request and database
+transaction during that wait. Confirm timeouts and capacity before enabling.
+
+Direct uploads copy the verified version to the existing key before acceptance.
+Form uploads check the submitted bytes against the staged SHA-256 and use the
+existing storage action. No intake objects or versions are removed. Budget for
+retained copies and review retention separately. The migration rollback blocks
+active intake sessions and drops verdict history when allowed. Review pending
+work and recovery needs before rollback.
+
 ## Upload behaviour
 
 Set `DIRECT_UPLOADS_ENABLED=true` after configuring the private operations S3 disk,
-CORS, the default queue worker, scheduler and ClamAV. It defaults off locally.
+CORS, the default queue worker, scheduler and the selected scanner. It defaults off locally.
 Local development can enable it using signed local emulation; local mode never
 contacts AWS. Production validation still requires S3 for every durable disk.
 
@@ -26,9 +84,9 @@ Internal admin and crew web file forms automatically stage through the same
 transport. A verified opaque reference is bound to its owner, target path, HTTP
 method and input field. The original Form Request and action still authorise,
 validate and save the file; claiming an image MIME type does not bypass content
-validation. Internal submissions skip AV scanning under this implementation.
+validation. Direct internal submissions skip AV only under the legacy ClamAV path.
 Customer message/reply and studio message attachments also prefer direct S3;
-their existing 10 MiB cap remains. These small external attachments stream through
+their existing 10 MiB cap remains. In default mode these attachments stream through
 ClamAV during completion before a usable reference is issued. They are not queued
 as large studio submissions are. Message creation and access permissions still
 run through the existing controllers/actions.
@@ -88,7 +146,7 @@ URLs**, never a PUT URL for the completed object, and Laravel never reopens the
 same key. This prevents reuse of upload URLs to overwrite an already scanned file.
 Do not grant clients bucket credentials, arbitrary key selection or object PUTs.
 
-The scan job streams the S3 object into ClamAV `INSTREAM` without an application
+In default mode the scan job streams the S3 object into ClamAV `INSTREAM` without an application
 copy. Scanner outages retry three times. Scheduler command `uploads:retry-scans`
 recovers interrupted dispatches/scans after 20 minutes. Failed scans remain
 visible and blocked; after correcting the service/limits, an operator can run:
@@ -162,9 +220,8 @@ direct-uploads/<upload-uuid>/source
 photo-upload-staging/<event-uuid>/<photo-file-uuid>/<attempt-uuid>.jpg
 ```
 
-The first two hold the private retained studio original throughout scanning and
-review. Quarantine is an application access state in a private bucket, not a
-public directory. No copy/move is needed just to change scan state. Message/internal
+The first two hold private studio originals. GuardDuty mode populates them
+only after a clean verdict. ClamAV mode gates reads at the original key. Message/internal
 `direct-uploads/` and `photo-upload-staging/` objects are staging: consumers retain results in established
 feature prefixes such as `programme-sources/`, `operations/`, `logos/` or media
 paths. Do not apply staging expiration to `studio-event-files/` or other retained

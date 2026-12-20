@@ -6,6 +6,7 @@ use App\Features\Bookings\Models\ConcertBookingItem;
 use App\Features\Concerts\Services\ConcertDirectorReviews;
 use App\Features\Crew\Models\CrewRole;
 use App\Features\Customers\Models\CustomerStudio;
+use App\Features\Operations\Services\UploadMalwareScanner;
 use App\Features\Scheduling\Models\SchedulingEvent;
 use App\Features\StudioBilling\Models\StudioInvoice;
 use App\Features\Studios\Models\Studio;
@@ -91,6 +92,7 @@ class StudioCommunicationHistory
         abort_unless($this->canView($user, $studio), 403);
         $event = $this->event($studio, $data['event_uuid'] ?? null);
 
+        $this->scanAttachment($data['attachment'] ?? null);
         $message = StudioConversationMessage::create([
             'studio_id' => $studio->id, 'scheduling_event_id' => $event?->id, 'sender_user_id' => $user->id,
             'direction' => 'to_dancepro', 'channel' => 'web', 'sender_name' => $user->name,
@@ -118,6 +120,7 @@ class StudioCommunicationHistory
         $event = $this->event($studio, $data['event_uuid'] ?? null);
         $recipient = mb_strtolower(trim($data['recipient_email'] ?? ''));
         abort_unless($this->contactEmails($studio)->contains($recipient), 422);
+        $this->scanAttachment($data['attachment'] ?? null);
         $message = StudioConversationMessage::create([
             'studio_id' => $studio->id, 'scheduling_event_id' => $event?->id, 'sender_user_id' => $user->id,
             'direction' => 'from_dancepro', 'channel' => 'web_and_email', 'sender_name' => $user->name,
@@ -193,6 +196,13 @@ class StudioCommunicationHistory
         $events = $this->studioEvents($studio);
 
         return compact('studio', 'communications', 'events');
+    }
+
+    private function scanAttachment(?UploadedFile $file): void
+    {
+        if ($file && config('guardduty.enabled')) {
+            app(UploadMalwareScanner::class)->scan($file);
+        }
     }
 
     private function attach(StudioConversationMessage $message, ?UploadedFile $file): void
