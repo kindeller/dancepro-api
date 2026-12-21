@@ -54,6 +54,41 @@ class ProductionDependencyCheckTest extends TestCase
         Storage::disk('public')->assertDirectoryEmpty('deployment-health');
     }
 
+    public function test_private_dependencies_still_require_signing_and_normal_checks_require_cookies(): void
+    {
+        foreach (['local', 'public', 's3_competitions', 's3_concerts', 's3_concerts_legacy'] as $disk) {
+            Storage::fake($disk);
+        }
+        config([
+            'operations.filesystem_disk' => 'local',
+            'uploads.public_disk' => 'public',
+            'cache.default' => 'array',
+            'mail.default' => 'array',
+            'queue.default' => 'database',
+            'services.google_maps.browser_key' => '',
+            'services.google_maps.server_key' => '',
+            'mobile.push.gateway_url' => '',
+            'mobile.push.gateway_token' => '',
+            'concerts.playback.cloudfront.domain' => 'media.example.com',
+            'concerts.playback.cloudfront.key_pair_id' => 'test-key-pair',
+            'concerts.playback.cloudfront.private_key' => $this->privateKey(),
+            'concerts.playback.cloudfront.cookie_domain' => '',
+            'downloads.cloudfront' => [],
+        ]);
+
+        $this->artisan('production:check-dependencies --private-test')
+            ->expectsOutputToContain('concert URL signing only')
+            ->expectsOutputToContain('in-memory mail only')
+            ->assertSuccessful();
+
+        $check = app(ProductionDependencyCheck::class);
+        $this->assertThrows(fn () => $check->run(), RuntimeException::class, 'Concert CloudFront signing requires a cookie domain.');
+        config(['concerts.playback.cloudfront.private_key' => 'invalid']);
+        $this->assertThrows(fn () => $check->run(true), RuntimeException::class, 'Concert CloudFront signing private key is invalid or unreadable.');
+        config(['mail.default' => 'smtp']);
+        $this->assertThrows(fn () => $check->run(true), RuntimeException::class, 'Private testing requires MAIL_MAILER=array to prevent outbound email.');
+    }
+
     public function test_s3_storage_health_probe_is_read_only(): void
     {
         $disk = \Mockery::mock(FilesystemAdapter::class);

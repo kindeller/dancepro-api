@@ -137,6 +137,38 @@ reuse a writable legacy prefix. Apply the owner's tags consistently.
 | Client | DancePro |
 | Purpose | ApplicationStorage on S3, ApplicationServer on EC2, ApplicationDatabase on RDS |
 
+## Restricted V3 test before launch
+
+Keep HTTPS ingress limited to approved testers and use synthetic accounts.
+The command option below checks configuration only. It does not restrict
+network access or change application behaviour. Keep production mode, TLS,
+two-factor authentication, scanning and all other security controls in place.
+
+For the IP-based trial, replace the corresponding entries in the protected
+environment with these values. Use the V3 HTTPS origin for the existing
+support, privacy and terms routes (`/help`, `/privacy`, `/terms`).
+
+```dotenv
+MAIL_MAILER=array
+MAIL_FROM_ADDRESS=testing@dancepro.invalid
+GOOGLE_MAPS_BROWSER_KEY=
+GOOGLE_MAPS_SERVER_KEY=
+MOBILE_PUSH_GATEWAY_URL=
+MOBILE_PUSH_GATEWAY_TOKEN=
+CLOUDFRONT_CONCERT_COOKIE_DOMAIN=
+```
+
+During manual commissioning use `artisan production:validate --private-test`
+before migrations and `artisan production:check-dependencies --private-test`
+after migrations at the corresponding steps below. The checks require those
+five blank settings and the in-memory mailer. Keep both signing keys configured.
+Test signed URLs only. Cookie-based playback, address lookup, push, password
+reset emails and email verification cannot be tested with this setup.
+The mailer can report success without delivery. Before enabling real providers,
+review queued, delayed and failed test notifications to prevent later delivery.
+Restart workers after changing configuration and run both checks without flags
+before launch. The deployment script continues to run the full checks.
+
 ## Commissioning
 
 Keep services stopped. As dancepro-deploy in the checkout, after approval of

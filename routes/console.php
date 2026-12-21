@@ -37,11 +37,16 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Artisan::command('production:validate', function (ProductionEnvironmentValidator $validator): int {
-    $errors = $validator->errors();
+Artisan::command('production:validate {--private-test : Check isolated testing without Maps, push, mail delivery or signed cookies}', function (ProductionEnvironmentValidator $validator): int {
+    $privateTest = (bool) $this->option('private-test');
+    $errors = $validator->errors($privateTest);
 
     if ($errors === []) {
-        $this->info('Production environment validation passed.');
+        if ($privateTest) {
+            $this->warn('Private test configuration passed. Production launch checks are still required.');
+        } else {
+            $this->info('Production environment validation passed.');
+        }
 
         return self::SUCCESS;
     }
@@ -73,8 +78,12 @@ Artisan::command('database:backup-verify {archive}', function (DatabaseBackup $b
     return self::SUCCESS;
 })->purpose('Verify the integrity and checksum of a database backup archive');
 
-Artisan::command('production:check-dependencies', function (ProductionDependencyCheck $check): int {
-    foreach ($check->run() as $dependency) {
+Artisan::command('production:check-dependencies {--private-test : Check isolated testing with signed URLs and in-memory mail}', function (ProductionDependencyCheck $check): int {
+    $privateTest = (bool) $this->option('private-test');
+    if ($privateTest) {
+        $this->warn('Private test only. Email delivery, Maps, push and signed cookies are disabled.');
+    }
+    foreach ($check->run($privateTest) as $dependency) {
         $this->info("OK: {$dependency}");
     }
 

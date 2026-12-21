@@ -474,3 +474,44 @@ No server, bucket, policy, object or Git publication changes made.
 Local verification passed via Sail. All 1,177 tests passed with 12,484
 assertions, including 15 shared-bucket tests with simulated S3. Targeted Pint
 and the 311-variable environment audit passed. Git diff whitespace check passed.
+
+## Read-only AWS review, 20 December 2026
+
+Confirmed the V3 Elastic IP association, restricted SSH/HTTPS, HTTP open for
+ACME, private encrypted RDS, seven-day backup retention and deletion protection.
+The database security group permits MySQL from the EC2 connection group.
+Restore rehearsal is still outstanding. S3 versioning, SSE-S3 and all four
+Block Public Access controls were enabled. No bucket policy or CORS rules
+were present. GuardDuty was active for incoming/. EventBridge matched the
+expected plan, account, bucket and prefix. The results queue restricted
+senders to that rule. Consumer receipt and acknowledgement still need testing.
+
+No V3 CloudFront origin exists. The existing managed media distributions
+use signed viewers and always-signed OAC. Their managed cache policy omits
+query parameters. Configure V3 independently with restricted media, separate
+public assets, v and response-content-disposition support. Resolve HLS cookie
+domain before use. Review older unsigned distribution dependencies privately.
+Next add exact-origin S3 upload CORS and prepare dedicated V3 signing and
+CloudFront settings. No AWS resources or permissions changed by this review.
+
+Owner created the dedicated V3 distribution. Read-only review showed
+deployment in progress, the Sydney V3 S3 origin with empty path, HTTPS-only
+GET/HEAD and no trusted viewer keys or OAC yet. All four bucket public
+access blocks remain on. Bucket policy and upload CORS are absent.
+Configure OAC and viewer signing before granting scoped S3 access.
+
+Read-only AWS verification confirmed one V3 S3 origin, empty origin path
+and the dedicated OAC set to always sign using SigV4. Distribution update
+is now deployed. The HTTPS-only default behavior trusts the dedicated V3
+key group with one public key. All four S3 public
+access blocks remain enabled. Read-only checks confirmed a non-public
+bucket policy granting the V3 distribution read access to the four intended
+prefixes and upload CORS limited to the test application origin. The only
+additional behavior, unsigned HTTPS GET/HEAD for `public-assets/*`, is deployed.
+Owner ran a standalone PDO check as the runtime user with the inactive draft.
+The application account connected over TLS to the intended database and saw
+zero tables. The local signing key passed the OpenSSL check. Laravel startup,
+migrations and signed delivery remain unverified. Next resolve placeholder
+URLs, mail, Maps, push and the concert cookie domain requirement for IP testing.
+Verify public assets, signed media delivery and rejection of unsigned private
+requests end to end.

@@ -15,8 +15,12 @@ final class ProductionDependencyCheck
     public function __construct(private readonly UploadMalwareScanner $malwareScanner) {}
 
     /** @return list<string> */
-    public function run(): array
+    public function run(bool $privateTest = false): array
     {
+        if ($privateTest && ($errors = PrivateTestConfiguration::errors())) {
+            throw new RuntimeException(implode(' ', $errors));
+        }
+
         DB::connection()->select('select 1');
         $checks = ['database'];
 
@@ -43,8 +47,8 @@ final class ProductionDependencyCheck
             $checks[] = $label;
         }
 
-        $this->checkCloudFrontSigning('concerts.playback.cloudfront', 'Concert CloudFront signing', requireCookieDomain: true);
-        $checks[] = 'concert signing';
+        $this->checkCloudFrontSigning('concerts.playback.cloudfront', 'Concert CloudFront signing', requireCookieDomain: ! $privateTest);
+        $checks[] = $privateTest ? 'concert URL signing only' : 'concert signing';
 
         if ($this->hasAnyConfiguration('downloads.cloudfront')) {
             $this->checkCloudFrontSigning('downloads.cloudfront', 'Download CloudFront signing');
@@ -52,7 +56,7 @@ final class ProductionDependencyCheck
         }
 
         Mail::mailer()->getSymfonyTransport();
-        $checks[] = 'mail transport';
+        $checks[] = $privateTest ? 'in-memory mail only' : 'mail transport';
 
         $queue = (string) config('queue.default');
         $queueConfiguration = config("queue.connections.{$queue}");

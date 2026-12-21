@@ -12,7 +12,7 @@ final class ProductionEnvironmentValidator
     /**
      * @return list<string>
      */
-    public function errors(): array
+    public function errors(bool $privateTest = false): array
     {
         $errors = [];
 
@@ -94,14 +94,18 @@ final class ProductionEnvironmentValidator
         $this->require(config('app.maintenance.driver') === 'file',
             'APP_MAINTENANCE_DRIVER must be file for the systemd maintenance guard.', $errors);
 
-        $this->require(filled(config('services.google_maps.server_key')), 'GOOGLE_MAPS_SERVER_KEY must be configured for mobile address search.', $errors);
-        $this->require(
-            parse_url((string) config('mobile.push.gateway_url'), PHP_URL_SCHEME) === 'https'
-                && filled(parse_url((string) config('mobile.push.gateway_url'), PHP_URL_HOST)),
-            'MOBILE_PUSH_GATEWAY_URL must be a valid HTTPS endpoint for mobile notifications.',
-            $errors,
-        );
-        $this->require(filled(config('mobile.push.gateway_token')), 'MOBILE_PUSH_GATEWAY_TOKEN must be configured for mobile notifications.', $errors);
+        if ($privateTest) {
+            $errors = array_merge($errors, PrivateTestConfiguration::errors());
+        } else {
+            $this->require(filled(config('services.google_maps.server_key')), 'GOOGLE_MAPS_SERVER_KEY must be configured for mobile address search.', $errors);
+            $this->require(
+                parse_url((string) config('mobile.push.gateway_url'), PHP_URL_SCHEME) === 'https'
+                    && filled(parse_url((string) config('mobile.push.gateway_url'), PHP_URL_HOST)),
+                'MOBILE_PUSH_GATEWAY_URL must be a valid HTTPS endpoint for mobile notifications.',
+                $errors,
+            );
+            $this->require(filled(config('mobile.push.gateway_token')), 'MOBILE_PUSH_GATEWAY_TOKEN must be configured for mobile notifications.', $errors);
+        }
         foreach (['support_url' => 'MOBILE_SUPPORT_URL', 'privacy_url' => 'MOBILE_PRIVACY_URL'] as $key => $environmentName) {
             $url = (string) config("mobile.app.{$key}");
             $this->require(
@@ -124,12 +128,14 @@ final class ProductionEnvironmentValidator
                 'UPLOAD_MALWARE_SCAN_MAX_BYTES must be between 1 and 2147483647 and match the scanner limits.', $errors);
         }
 
-        $mailDriver = config('mail.default');
-        $this->require(
-            filled($mailDriver) && ! in_array($mailDriver, ['log', 'array'], true),
-            'MAIL_MAILER must use a real outbound mail transport.',
-            $errors,
-        );
+        if (! $privateTest) {
+            $mailDriver = config('mail.default');
+            $this->require(
+                filled($mailDriver) && ! in_array($mailDriver, ['log', 'array'], true),
+                'MAIL_MAILER must use a real outbound mail transport.',
+                $errors,
+            );
+        }
         $this->require(
             filter_var(config('mail.from.address'), FILTER_VALIDATE_EMAIL)
                 && strtolower((string) config('mail.from.address')) !== 'hello@example.com',

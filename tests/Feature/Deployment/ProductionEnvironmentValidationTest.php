@@ -181,6 +181,52 @@ class ProductionEnvironmentValidationTest extends TestCase
         }
     }
 
+    public function test_private_test_is_explicit_and_keeps_security_checks(): void
+    {
+        $this->setSecureProductionConfiguration();
+        config([
+            'mail.default' => 'array',
+            'services.google_maps.browser_key' => '',
+            'services.google_maps.server_key' => '',
+            'mobile.push.gateway_url' => '',
+            'mobile.push.gateway_token' => '',
+            'concerts.playback.cloudfront.cookie_domain' => '',
+        ]);
+
+        $this->artisan('production:validate --private-test')
+            ->expectsOutputToContain('Production launch checks are still required')
+            ->assertSuccessful();
+        $this->artisan('production:validate')
+            ->expectsOutputToContain('GOOGLE_MAPS_SERVER_KEY')
+            ->expectsOutputToContain('MOBILE_PUSH_GATEWAY_URL')
+            ->expectsOutputToContain('MOBILE_PUSH_GATEWAY_TOKEN')
+            ->expectsOutputToContain('MAIL_MAILER')
+            ->assertFailed();
+
+        config(['app.debug' => true]);
+        $this->artisan('production:validate --private-test')
+            ->expectsOutputToContain('APP_DEBUG')
+            ->assertFailed();
+    }
+
+    public function test_private_test_refuses_live_integrations_and_cookie_placeholders(): void
+    {
+        $this->setSecureProductionConfiguration();
+        config([
+            'services.google_maps.browser_key' => 'configured',
+            'concerts.playback.cloudfront.cookie_domain' => '.example.invalid',
+        ]);
+
+        $this->artisan('production:validate --private-test')
+            ->expectsOutputToContain('MAIL_MAILER=array')
+            ->expectsOutputToContain('GOOGLE_MAPS_BROWSER_KEY')
+            ->expectsOutputToContain('GOOGLE_MAPS_SERVER_KEY')
+            ->expectsOutputToContain('MOBILE_PUSH_GATEWAY_URL')
+            ->expectsOutputToContain('MOBILE_PUSH_GATEWAY_TOKEN')
+            ->expectsOutputToContain('CLOUDFRONT_CONCERT_COOKIE_DOMAIN')
+            ->assertFailed();
+    }
+
     private function setSecureProductionConfiguration(): void
     {
         $this->app['env'] = 'production';
