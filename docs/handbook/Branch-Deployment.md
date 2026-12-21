@@ -8,8 +8,8 @@ for comparison were read only. No AWS or GitHub settings were changed.
 
 The deployment source is **`management-hub-mobile-api` only**. `master` stays the
 integration branch and cannot trigger this deployment. The workflow at
-[deploy-v3.yml](../../.github/workflows/deploy-v3.yml) runs checks on pushes to
-that branch and supports manual dispatch with the same branch restriction.
+[deploy-v3.yml](../../.github/workflows/deploy-v3.yml) runs only by manual dispatch.
+Select `management-hub-mobile-api` when starting a run. Pushes skip both CI and deployment.
 It tests the event SHA, then sends that exact SHA through SSM. CI keeps the
 Sail programme worker on its own application database, separate from PHPUnit's
 `testing` database. Server-side checks
@@ -43,10 +43,10 @@ shell documents, RDS administration, S3 deletion or IAM changes. The server's
 runtime instance role separately supplies application S3/SES access.
 
 GitHub's manual Run workflow UI requires the workflow file on the repository's
-default branch. Push-triggered checks work from this branch. If `master` remains
-the default and the workflow is absent there, use pushes or the manual server
-command below until the workflow definition is integrated through the normal
-review process. This does not permit deploying `master`.
+default branch. Until the workflow reaches the default branch through review,
+run checks locally using Sail. For the first deployment follow the
+[commissioning instructions](Amazon-Linux-2023.md#commissioning). Reserve the
+manual updater for a healthy running server. This does not permit deploying `master`.
 
 References: [GitHub environments](https://docs.github.com/en/actions/concepts/workflows-and-actions/deployment-environments),
 [AWS OIDC setup](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws),

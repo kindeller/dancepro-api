@@ -1,9 +1,7 @@
 name: Deploy V3 branch
 
-# Push runs are branch-specific. AWS delivery stays disabled until host setup is verified.
+# Manual runs only. AWS delivery stays disabled until host setup is verified.
 on:
-  push:
-    branches: [management-hub-mobile-api]
   workflow_dispatch:
 
 permissions:

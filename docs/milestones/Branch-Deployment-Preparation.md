@@ -515,3 +515,28 @@ migrations and signed delivery remain unverified. Next resolve placeholder
 URLs, mail, Maps, push and the concert cookie domain requirement for IP testing.
 Verify public assets, signed media delivery and rejection of unsigned private
 requests end to end.
+
+## Private commissioning checks, 21 December 2026
+
+Both production commands now accept opt-in `--private-test` checks for the
+[restricted IP trial](../handbook/Amazon-Linux-2023.md#restricted-v3-test-before-launch).
+Default launch checks remain unchanged. Sail passed 1,180 tests with 12,511
+assertions, listed 724 routes and passed Pint on all six changed PHP files.
+Local Sail services were running after restart. No live checks were performed.
+
+Next obtain commit and separate push approvals. Recheck the server revision
+and service state before applying the reviewed fast-forward under lock.
+Follow the restricted trial settings and validate before seeking migration
+approval. Live delivery and the final cookie domain remain outstanding.
+
+## Manual V3 workflow, 21 December 2026
+
+Private testing changes are committed locally at `1f1a68a`. Removed the push
+trigger locally. Parsed YAML comparison confirmed manual dispatch is the
+only trigger and all jobs and safeguards are unchanged. Sail passed all
+1,180 tests with 12,511 assertions. No GitHub run was initiated.
+
+Include this workflow change in the next commit before pushing. The local
+`origin/master` snapshot lacks the workflow, so plan on local Sail checks
+and manual commissioning until dispatch is available. Verify server state
+before updating the checkout.
