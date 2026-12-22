@@ -14,6 +14,18 @@ the current authenticated user.
 
 Crew mobile authentication is also available under the versioned API.
 
+## Web administrator sign-in
+
+When two-factor setup is mandatory, a successful password check starts a
+session but dashboard access remains blocked until setup is confirmed.
+The administrator can retry a rejected code using the same authenticator
+entry or sign out. After confirmation, save the single-use recovery codes
+before selecting **Continue to Dashboard**. The codes appear only once.
+
+On subsequent sign-ins, the authenticator challenge accepts a current code
+or an unused recovery code and returns the administrator to the requested
+page or the dashboard.
+
 ## Endpoints
 
 ```text

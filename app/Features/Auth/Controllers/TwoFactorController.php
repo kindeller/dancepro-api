@@ -28,31 +28,33 @@ class TwoFactorController extends Controller
     {
         $twoFactor->begin($request->user());
 
-        return back()->with('status', 'Scan the QR code, then enter the six-digit code to finish setup.');
+        return to_route('account.security')->with('status', 'Scan the QR code, then enter the six-digit code to finish setup.');
     }
 
     public function confirm(ConfirmTwoFactorSetupRequest $request, TwoFactorAuthentication $twoFactor): RedirectResponse
     {
         $codes = $twoFactor->confirm($request->user(), $request->string('code')->toString());
         if ($codes === null) {
-            throw ValidationException::withMessages(['code' => 'That authentication code was not valid.']);
+            return to_route('account.security')->withErrors([
+                'code' => 'That code did not match. Check the DancePro entry and automatic time on your device, then try the next code.',
+            ]);
         }
 
-        return back()->with('status', 'Two-factor authentication is ready. Save your recovery codes now.')->with('two_factor_recovery_codes', $codes);
+        return to_route('account.security')->with('status', 'Two-factor authentication is active.')->with('two_factor_recovery_codes', $codes);
     }
 
     public function recoveryCodes(ConfirmPasswordRequest $request, TwoFactorAuthentication $twoFactor): RedirectResponse
     {
         abort_unless($request->user()->two_factor_confirmed_at !== null, 422);
 
-        return back()->with('status', 'New recovery codes generated. Your old codes no longer work.')->with('two_factor_recovery_codes', $twoFactor->regenerateRecoveryCodes($request->user()));
+        return to_route('account.security')->with('status', 'New recovery codes generated. Your old codes no longer work.')->with('two_factor_recovery_codes', $twoFactor->regenerateRecoveryCodes($request->user()));
     }
 
     public function disable(ConfirmPasswordRequest $request, TwoFactorAuthentication $twoFactor): RedirectResponse
     {
         $twoFactor->disable($request->user());
 
-        return back()->with('status', 'Two-factor authentication has been disabled for this account.');
+        return to_route('account.security')->with('status', 'Two-factor authentication has been disabled for this account.');
     }
 
     public function challenge(Request $request): View|RedirectResponse

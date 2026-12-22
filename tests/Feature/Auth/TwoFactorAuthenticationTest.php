@@ -47,6 +47,44 @@ class TwoFactorAuthenticationTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
+    public function test_admin_can_retry_enforced_setup_save_recovery_codes_and_open_the_dashboard(): void
+    {
+        config()->set('security.two_factor.enabled', true);
+        config()->set('security.two_factor.enforced', true);
+        $admin = User::factory()->admin()->create(['password' => 'test-password']);
+
+        $this->post(route('login.store'), ['email' => $admin->email, 'password' => 'test-password'])
+            ->assertRedirect(route('account.security'));
+        $this->withCookie(config('session.cookie'), session()->getId());
+        $this->get(route('account.security'))->assertOk()->assertSee('Sign out')->assertDontSee('Continue to Dashboard');
+        $this->post(route('two-factor.begin'), ['current_password' => 'test-password'])
+            ->assertRedirect(route('account.security'));
+        $this->get(route('account.security'))->assertOk()->assertSee('Confirm and enable');
+
+        $secret = $admin->refresh()->two_factor_secret;
+        $invalid = '000000';
+        while (app(TwoFactorAuthentication::class)->verify($admin, $invalid)) {
+            $invalid = sprintf('%06d', (int) $invalid + 1);
+        }
+
+        $this->post(route('two-factor.confirm'), ['code' => $invalid])
+            ->assertRedirect(route('account.security'))->assertSessionHasErrors('code');
+        $this->get(route('account.security'))->assertSee('That code did not match');
+        $this->get(route('admin.dashboard'))->assertRedirect(route('account.security'));
+
+        $code = (new Google2FA)->getCurrentOtp($secret);
+        $this->post(route('two-factor.confirm'), ['code' => implode(' ', str_split($code, 3))])
+            ->assertRedirect(route('account.security'))->assertSessionHas('two_factor_recovery_codes');
+        $recoveryCode = session('two_factor_recovery_codes')[0];
+        $this->get(route('account.security'))->assertOk()
+            ->assertSee('Two-factor authentication is active')
+            ->assertSee($recoveryCode)->assertSee('Continue to Dashboard')
+            ->assertSee('href="'.route('admin.dashboard').'"', false)
+            ->assertDontSee('Disable two-factor authentication');
+        $this->get(route('admin.dashboard'))->assertOk();
+        $this->get(route('account.security'))->assertDontSee($recoveryCode)->assertSee('Continue to Dashboard');
+    }
+
     public function test_enforcement_redirects_an_unconfigured_user_to_security_setup(): void
     {
         config()->set('security.two_factor.enabled', true);
