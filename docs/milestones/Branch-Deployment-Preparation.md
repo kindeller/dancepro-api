@@ -557,3 +557,24 @@ restorable time, and rehearse an isolated restore. Initial static review of
 219 migration files found a forward table drop and data deletions. Review
 the migration identity and test on an isolated copy before seeking approval
 for V3 migrations. No migrations or service starts reported.
+
+## Private V3 branch automation, 22 December 2026
+
+Restored push checks for management-hub-mobile-api and retained manual
+dispatch. Delivery requires passing checks and V3_DEPLOY_ENABLED=true. The
+workflow requests private-test through the V3 SSM document. The updater
+checks the installed configuration before maintenance and applies the same
+mode to release validation and dependency checks. Manual updates still
+default to full validation. V2 and master remain separate until cutover.
+
+Local verification passed 1,186 Sail tests (12,555 assertions), 16 deployment
+tests, shell syntax, permission fixtures, platform requirements, Pint and
+the production inventory. JavaScript tests and an isolated Vite build passed
+on local Node 22 with installed dependencies. The workflow uses Node 24.
+The workflow and SSM shell handoff passed local simulations only.
+
+Next verify the GitHub delivery gate is off, then inspect the V3 host revision,
+restricted ingress, migration profile and V3-only AWS targets. Follow the
+[adoption procedure](../handbook/Branch-Deployment.md#manual-adoption-and-normal-updates)
+before enabling delivery. Verify the installed document version, rehearse
+recovery and prove a manual private release. No live deployment was run.

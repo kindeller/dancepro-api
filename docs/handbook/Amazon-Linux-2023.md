@@ -167,7 +167,10 @@ reset emails and email verification cannot be tested with this setup.
 The mailer can report success without delivery. Before enabling real providers,
 review queued, delayed and failed test notifications to prevent later delivery.
 Restart workers after changing configuration and run both checks without flags
-before launch. The deployment script continues to run the full checks.
+before launch. The [branch updater](Branch-Deployment.md#manual-adoption-and-normal-updates)
+uses full checks by default. For this restricted trial use `--private-test`
+on the dry run and release. The V3 branch workflow explicitly requests
+private validation through the updated V3 SSM document.
 
 ## Migration access
 

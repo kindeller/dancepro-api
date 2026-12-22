@@ -4,7 +4,7 @@ set -Eeuo pipefail
 set +x
 
 if [[ "${1:-}" == --help || "${1:-}" == -h ]]; then
-    printf 'Usage: bash scripts/dancepro-deploy.sh [--dry-run|--prepare-first] <tested-full-branch-sha>\n'
+    printf 'Usage: bash scripts/dancepro-deploy.sh [[--private-test] [--dry-run] | --prepare-first] <tested-full-branch-sha>\n'
     exit 0
 fi
 if [[ "${DANCEPRO_SNAPSHOT_FILE:-}" != "${BASH_SOURCE[0]}" || "${DANCEPRO_SNAPSHOT_FILE:-}" != /tmp/dancepro-deploy.* ]]; then
@@ -29,6 +29,7 @@ readonly LOCK_FILE="${DANCEPRO_DEPLOY_LOCK_FILE:-/var/lock/dancepro-deploy.lock}
 readonly LOG_DIR="${DANCEPRO_DEPLOY_LOG_DIR:-/var/log/dancepro-deploy}"
 readonly BRANCH=management-hub-mobile-api
 readonly WORKER_SERVICES=(dancepro-queue.service dancepro-programmes.service)
+VALIDATION_OPTIONS=()
 DRY_RUN=false
 FIRST=false
 TARGET_COMMIT="" CURRENT_COMMIT="" ROLLBACK_TAG=""
@@ -204,13 +205,14 @@ while [[ "${1:-}" == --* ]]; do
     case "$1" in
         --prepare-first) FIRST=true ;;
         --dry-run) DRY_RUN=true ;;
+        --private-test) VALIDATION_OPTIONS=(--private-test) ;;
         --non-interactive) ;;
         *) fail "Unknown option: $1" ;;
     esac
     shift
 done
 [[ $# == 1 && "$1" =~ ^[0-9a-f]{40}$ ]] || fail 'Supply one lowercase, 40-character approved commit SHA.'
-[[ "$FIRST" != true || "$DRY_RUN" != true ]] || fail 'Use a single deployment mode.'
+[[ "$FIRST" != true || ( "$DRY_RUN" != true && ${#VALIDATION_OPTIONS[@]} == 0 ) ]] || fail 'Use a single deployment mode.'
 TARGET_COMMIT="$1"
 [[ "$(id -un)" == "$DEPLOY_USER" && "$DEPLOY_USER" != "$RUNTIME_USER" ]] || fail 'Run as the deployment user, not root or PHP-FPM.'
 cd "$APP_DIR"
@@ -288,6 +290,9 @@ done
 sudo -n -l -u "$RUNTIME_USER" -- "$PHP_BIN" "$APP_DIR/artisan" list --raw >/dev/null || fail 'Review the runtime-user Artisan sudo grant.'
 "$PHP_BIN" scripts/check-production-runtime.php
 composer check-platform-reqs --lock --no-dev
+# Reject a mismatched validation mode before stopping a healthy release.
+log "Check installed configuration (${VALIDATION_OPTIONS[0]:-production})"
+artisan production:validate "${VALIDATION_OPTIONS[@]}"
 artisan migrate:status >/dev/null
 bash scripts/dancepro-migrate.sh check
 sudo -n -l -- /usr/bin/systemctl reload "$PHP_FPM_SERVICE" >/dev/null || fail 'The exact PHP-FPM reload command needs noninteractive permission.'
@@ -343,7 +348,7 @@ permissions generated
 publish_assets
 log 'Validate, migrate with deployment access and rebuild runtime caches'
 for command in config:clear event:clear route:clear view:clear; do artisan "$command"; done
-artisan production:validate
+artisan production:validate "${VALIDATION_OPTIONS[@]}"
 bash scripts/dancepro-migrate.sh apply || fail 'Migration failed and may be partially applied; review before recovery.'
 artisan migrate:status --pending=1 --no-ansi || fail 'Pending migrations remain.'
 for command in config:cache event:cache route:cache view:cache; do artisan "$command"; done
@@ -354,7 +359,7 @@ http_check /up || fail 'PHP-FPM health failed while maintenance remained active.
 [[ ! -e public/hot && ! -L public/hot ]] || fail 'Production must not contain public/hot.'
 PLAYER_ASSET="$(node "$RELEASE_STAGE/scripts/validate-vite-build.mjs" public/build --player)"
 http_check "/build/$PLAYER_ASSET" || fail 'Vite concert player HTTP check failed.'
-artisan production:check-dependencies
+artisan production:check-dependencies "${VALIDATION_OPTIONS[@]}"
 (umask 007; sudo -n -u "$RUNTIME_USER" -- "$PHP_BIN" "$APP_DIR/scripts/check-deployment.php" "$APP_DIR")
 http_check / closed || fail 'Maintenance must remain active during application checks.'
 status="$(git status --porcelain)"

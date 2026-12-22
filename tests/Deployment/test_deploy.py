@@ -69,6 +69,7 @@ elif name == 'php':
         assert os.environ.get('MOCK_RUNTIME') == '1', 'Artisan must run as runtime user'
         command = args[1]
         if command == 'production:healthcheck-url': emit('https://dancepro.example/up')
+        elif command == 'production:validate' and scenario == 'mode-mismatch': sys.exit(1)
         elif command == 'down':
             if scenario == 'broken-bootstrap' and state.get('activated'): sys.exit(1)
             (root / 'storage/framework/down').touch()
@@ -272,9 +273,39 @@ class DeploymentLifecycleTest(unittest.TestCase):
                 if scenario == 'broken-bootstrap':
                     self.assertIn('http_response_code(503)', (self.app / 'storage/framework/maintenance.php').read_text())
 
+    def validation_calls(self):
+        return [call[2:] for call in self.calls if call[0] == 'php' and
+                call[2:3] in (['production:validate'], ['production:check-dependencies'])]
+
+    def test_private_test_checks_both_releases_and_dependencies(self):
+        result = self.run_deploy(arguments=['--non-interactive', '--private-test'])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.validation_calls(), [
+            ['production:validate', '--private-test'],
+            ['production:validate', '--private-test'],
+            ['production:check-dependencies', '--private-test'],
+        ])
+
+    def test_private_dry_run_validates_only_the_installed_configuration(self):
+        result = self.run_deploy(arguments=['--private-test', '--dry-run'])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.validation_calls(), [['production:validate', '--private-test']])
+        self.assertNotIn(['migration', 'apply'], self.calls)
+        self.assertFalse(any('down' in call for call in self.calls))
+
+    def test_mismatched_private_configuration_fails_before_maintenance(self):
+        result = self.run_deploy('mode-mismatch', ['--private-test'])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.validation_calls(), [['production:validate', '--private-test']])
+        self.assertFalse(any('down' in call or call[0] == 'migration' for call in self.calls))
+        self.assertFalse(any(call[:2] in (['systemctl', 'stop'], ['git', 'merge']) for call in self.calls))
+
     def test_noninteractive_deployment_runs_without_input(self):
         result = self.run_deploy(arguments=['--non-interactive'])
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.validation_calls(), [
+            ['production:validate'], ['production:validate'], ['production:check-dependencies'],
+        ])
 
     def test_git_update_cannot_replace_the_running_script(self):
         result = self.run_deploy('update-script')

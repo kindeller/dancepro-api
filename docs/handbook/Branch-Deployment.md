@@ -1,15 +1,14 @@
 # V3 branch deployment
 
-Prepared 31 October 2026 for the separate V3 server. This is repository preparation,
-not an installed or verified AWS deployment. Existing V2 production files supplied
-for comparison were read only. No AWS or GitHub settings were changed.
-
 ## Scope and activation
 
-The deployment source is **`management-hub-mobile-api` only**. `master` stays the
-integration branch and cannot trigger this deployment. The workflow at
-[deploy-v3.yml](../../.github/workflows/deploy-v3.yml) runs only by manual dispatch.
-Select `management-hub-mobile-api` when starting a run. Pushes skip both CI and deployment.
+During private testing, [deploy-v3.yml](../../.github/workflows/deploy-v3.yml)
+runs checks on pushes to **`management-hub-mobile-api` only** and retains
+manual dispatch for that branch. Keep V2 running independently. Neither
+`master` nor another branch may deploy to V3. Switching to reviewed PRs into
+`master` for V3 production is a future cutover requiring a coordinated update
+to branch guards, infrastructure targets and full launch validation.
+
 It tests the event SHA, then sends that exact SHA through SSM. CI keeps the
 Sail programme worker on its own application database, separate from PHPUnit's
 `testing` database. Server-side checks
@@ -17,8 +16,12 @@ require a clean checkout of this branch, the expected origin URL, membership of
 the target in the fetched branch history and a fast-forward from the installed
 release. Stale/out-of-order runs cannot roll back a newer deployed release.
 
-AWS delivery is initially skipped. Set repository variable `V3_DEPLOY_ENABLED`
-to `true` **only after a successful manual host deployment**. The condition uses
+Before the first push, verify the repository variable `V3_DEPLOY_ENABLED`
+is unset or false. This allows CI without sending a command to AWS.
+Set it to `true` **only after a successful manual private host deployment**
+and verification of the V3 environment, role and updated SSM document.
+Once enabled, every passing branch push can deploy and run pending migrations.
+Set it back to false to suspend future delivery while retaining CI. The condition uses
 a repository variable because environment variables are unavailable when GitHub
 evaluates a job-level `if`.
 
@@ -43,8 +46,7 @@ shell documents, RDS administration, S3 deletion or IAM changes. The server's
 runtime instance role separately supplies application S3/SES access.
 
 GitHub's manual Run workflow UI requires the workflow file on the repository's
-default branch. Until the workflow reaches the default branch through review,
-run checks locally using Sail. For the first deployment follow the
+default branch. Push checks can run on the V3 branch while manual dispatch is unavailable. For the first deployment follow the
 [commissioning instructions](Amazon-Linux-2023.md#commissioning). Reserve the
 manual updater for a healthy running server. This does not permit deploying `master`.
 
@@ -71,7 +73,11 @@ disabled; do not embed access tokens in the origin URL or deployment arguments.
 Install a current SSM Agent with environment-variable interpolation support,
 and establish its instance role and outbound SSM connectivity. Register the
 [V3 command document](../../deploy/production/ssm-deploy-v3.yaml) separately. Its
-only input is a validated 40-character SHA. It invokes the installed script as
+inputs are the validated 40-character SHA and `ValidationMode`. The branch
+workflow explicitly sends `private-test`. Direct SSM calls default to
+`production`. The document accepts only those two values. Update the V3
+document and verify its active version before enabling delivery. The old
+document lacks this parameter. It invokes the installed script as
 `dancepro-deploy`, with a 1,800-second execution timeout. GitHub polls for up to 2,100
 seconds and reports SSM output. An Actions timeout/cancellation does not prove
 the remote command stopped: inspect SSM status and the host log before retrying.
@@ -98,12 +104,14 @@ Before enabling delivery:
 4. Configure required private/public S3 disks, instance-role permissions, upload
    CORS and CloudFront signing/delivery. Existing database file references still
    need an explicit copy/verification cutover; configuration does not move files.
-5. Provision real mail, Maps, mobile push, support/privacy URLs and the [upload scanner](V3-S3-Uploads.md). Those
-   remain required by current production checks, including legacy media/signing
-   access; this change does not introduce feature-scoped validation bypasses.
-6. Prove both workers consume jobs, minute scheduling, reboot recovery, upload
-   finalisation, media delivery, outbound mail and database/object recovery.
-   `/up` alone is insufficient.
+5. Follow the [restricted trial configuration](Amazon-Linux-2023.md#restricted-v3-test-before-launch).
+   Verify the network restriction separately. Keep scanning, TLS, staff 2FA,
+   signing and recovery checks enabled. Private validation requires in-memory
+   mail and the specified empty Maps, push and cookie settings.
+6. Prove both workers consume jobs, minute scheduling, reboot recovery,
+   upload finalisation, signed media delivery and database/object recovery.
+   Before public launch, restore real providers, verify email and cookie
+   delivery, and run both production checks without `--private-test`.
 
 ## Manual adoption and normal updates
 
@@ -117,7 +125,24 @@ On an already prepared V3 server, use the approved Git process to adopt this
 updater while holding the deployment lock, in maintenance with workers stopped;
 reconcile dependencies, schema/assets and caches before returning to service.
 
-Run subsequent updates as `dancepro-deploy` with the exact tested branch SHA:
+The running updater snapshots itself before the checkout changes. The first
+push cannot upgrade an older installed updater and use the new flags in the
+same invocation. Adopt the reviewed code under lock first, including the
+[migration profile and scripts](Amazon-Linux-2023.md#migration-access).
+
+For the restricted trial run these as `dancepro-deploy` with the tested SHA:
+
+```bash
+cd /var/www/dancepro-api
+bash scripts/dancepro-deploy.sh --private-test --dry-run FULL_BRANCH_COMMIT_SHA
+bash scripts/dancepro-deploy.sh --private-test FULL_BRANCH_COMMIT_SHA
+```
+
+The dry run checks the installed configuration before maintenance. The
+release revalidates after clearing caches and checks dependencies in the
+same mode. A failed check never triggers a fallback to another mode.
+
+Full launch checks remain the default for manual updates:
 
 ```bash
 cd /var/www/dancepro-api
