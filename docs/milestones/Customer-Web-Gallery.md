@@ -2,6 +2,8 @@
 
 ## Completed locally
 
+- 22 December 2026. The Director Hub release test now uses the concert year for both tracker lookups so January concerts work across the December rollover. The individual Sail test passed all 41 assertions and Pint passed. No open decisions. Next, include the regression in the next scheduled suite run.
+
 - Booking drafts/acknowledgements verification (29 September 2026): full Sail suite passed 1,043 tests (10,876 assertions); desktop/mobile browser checks covered pending cards, collapsed estimates, matching buttons, receipt branding and saving incomplete drafts. Migrations and protected route checks passed. Next: rehearse a real studio draft → submission → approval using the local test inbox.
 
 - Studio Hub booking drafts now save incomplete forms without creating bookings or sending email. Continue booking resumes the shared studio draft, with version checks against stale saves. Submission retains the original receipt and clears only the submitted draft version.

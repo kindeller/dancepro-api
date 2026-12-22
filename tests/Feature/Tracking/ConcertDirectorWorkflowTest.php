@@ -228,7 +228,8 @@ class ConcertDirectorWorkflowTest extends TestCase
     public function test_hub_separates_review_action_from_released_video_and_hides_it_until_ready(): void
     {
         [$staff, $director, $event, $concert, $batch] = $this->fixture();
-        $trackerCode = fn () => app(ConcertTracker::class)->page('date', 2026, 'completion')['releaseLogins'][$event->id]['final_release'];
+        $year = $event->event_date->year;
+        $trackerCode = fn () => app(ConcertTracker::class)->page('date', $year, 'completion')['releaseLogins'][$event->id]['final_release'];
         $this->assertNull($trackerCode());
         $hubUrl = route('customer.studio-communications.index', $event->studio);
         $reviewUrl = route('customer.concert-review.show', $event);
@@ -266,7 +267,7 @@ class ConcertDirectorWorkflowTest extends TestCase
         $this->assertSame($videoUrl, $milestone['url']);
         $this->assertNotEmpty($milestone['loginCode']['value']);
         $this->assertSame($milestone['loginCode']['value'], $trackerCode()['value']);
-        $response = $this->actingAs($staff)->get(route('admin.concert-tracker.index', ['year' => 2026, 'phase' => 'completion']))->assertOk();
+        $response = $this->actingAs($staff)->get(route('admin.concert-tracker.index', ['year' => $year, 'phase' => 'completion']))->assertOk();
         $doc = new \DOMDocument;
         @$doc->loadHTML($response->getContent());
         $code = (new \DOMXPath($doc))->query('//td[@data-task-key="final_release"]//span[@class="tracker-access-code"]')->item(0);
