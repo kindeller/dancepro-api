@@ -17,6 +17,12 @@ After each implementation session, update the active milestone with completed
 steps, verification, remaining work and the exact next step. Do not mark code
 complete based only on a model, mockup, proposed endpoint or test filename.
 
+## Early updates after app testing
+
+Target **passkey sign-in** for one of the first updates after app testing is
+complete. Include signing in on a computer using a passkey on a nearby phone.
+Implementation is deferred until testing is complete.
+
 ## Delivery sequence
 
 Future cross-cutting feature: [Application settings](epics/Application-Settings.md),
