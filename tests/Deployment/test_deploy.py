@@ -73,10 +73,7 @@ elif name == 'php':
             if scenario == 'broken-bootstrap' and state.get('activated'): sys.exit(1)
             (root / 'storage/framework/down').touch()
         elif command == 'up': (root / 'storage/framework/down').unlink(missing_ok=True)
-        elif command == 'migrate':
-            assert state.get('activated')
-            assert not any(state.get(worker) for worker in workers)
-            if scenario == 'migration': sys.exit(1)
+        elif command == 'migrate': raise AssertionError('Runtime must not run migrations')
         elif command == 'migrate:status' and '--pending=1' in args and scenario == 'pending': sys.exit(1)
         elif command == 'production:check-dependencies' and scenario == 'dependencies': sys.exit(1)
         elif command == 'database:backup': raise AssertionError('RDS owns recovery')
@@ -89,6 +86,14 @@ elif name == 'php':
             data = json.loads(pathlib.Path(args[-1]).read_text())
             valid = data.get('status') == 'up' if args[-2] == '/up' else data.get('success') is True and isinstance(data.get('data'), list)
             sys.exit(0 if valid else 1)
+elif name == 'migration':
+    assert not os.environ.get('MOCK_RUNTIME')
+    if args == ['check']:
+        if scenario == 'migration-profile': sys.exit(1)
+    else:
+        assert args == ['apply'] and state.get('activated')
+        assert not any(state.get(worker) for worker in workers)
+        if scenario == 'migration': sys.exit(1)
 elif name == 'composer':
     if args[:1] == ['install']:
         assert '--no-scripts' in args
@@ -187,10 +192,11 @@ class DeploymentLifecycleTest(unittest.TestCase):
         (self.app / 'public/storage').symlink_to(self.app / 'storage/app/public')
         for filename in ['artisan', '.env', 'vendor/autoload.php']:
             (self.app / filename).touch()
-        for name in ['id', 'git', 'php', 'node', 'npm', 'composer', 'sudo', 'systemctl', 'curl', 'sleep']:
+        for name in ['migration', 'id', 'git', 'php', 'node', 'npm', 'composer', 'sudo', 'systemctl', 'curl', 'sleep']:
             path = self.app / 'bin' / name
             path.write_text(MOCK)
             path.chmod(0o755)
+        (self.app / 'scripts/dancepro-migrate.sh').write_text('exec migration "$@"\n')
         script = (ROOT / 'scripts/dancepro-deploy.sh').read_text()
         script = script.replace('/usr/bin/systemctl', str(self.app / 'bin/systemctl'))
         script = script.replace('export PATH="/usr/local/sbin:', f'export PATH="{self.app}/bin:/usr/local/sbin:')
@@ -243,6 +249,7 @@ class DeploymentLifecycleTest(unittest.TestCase):
         stop = next(i for i, c in enumerate(self.calls) if c[:2] == ['systemctl', 'stop'])
         activate = next(i for i, c in enumerate(self.calls) if c[:2] == ['git', 'merge'])
         start = next(i for i, c in enumerate(self.calls) if c[:2] == ['systemctl', 'start'])
+        self.assertEqual([c for c in self.calls if c[0] == 'migration'], [['migration', 'check'], ['migration', 'apply']])
         self.assertLess(build, stop)
         self.assertLess(stop, activate)
         self.assertLess(max(i for i, c in enumerate(self.calls) if c[0] == 'curl'), start)
@@ -275,7 +282,7 @@ class DeploymentLifecycleTest(unittest.TestCase):
         self.assertEqual(self.script.read_text(), 'exit 99\n')
 
     def test_rejected_targets_and_builds_leave_old_release_online(self):
-        for scenario in ['status-error', 'wrong-branch', 'off-branch', 'diverged', 'build', 'invalid-build']:
+        for scenario in ['migration-profile', 'status-error', 'wrong-branch', 'off-branch', 'diverged', 'build', 'invalid-build']:
             with self.subTest(scenario=scenario):
                 (self.app / 'calls').unlink(missing_ok=True)
                 result = self.run_deploy(scenario)
@@ -287,6 +294,7 @@ class DeploymentLifecycleTest(unittest.TestCase):
         result = self.run_deploy(arguments=['--dry-run'])
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertFalse((self.app / 'storage/framework/down').exists())
+        self.assertEqual([c for c in self.calls if c[0] == 'migration'], [['migration', 'check']])
         for call in self.calls:
             self.assertNotIn(call[:2], [['systemctl', 'stop'], ['systemctl', 'start'], ['git', 'merge']])
             self.assertFalse(call[0] == 'php' and '/dev/stdin' in call)

@@ -149,8 +149,12 @@ workers. It tags the old code locally, updates Git, repairs code, installs locke
 Composer dependencies with scripts disabled, repairs source access, runs package discovery as the runtime user, then repairs generated
 leftovers again. The runtime account cannot overwrite source.
 
-It publishes validated assets and runs explicit cache clearing, validation,
-migrations, pending-migration checks and cache rebuilding **as the runtime user**.
+Provision [migration access](Amazon-Linux-2023.md#migration-access) before
+the first run. The updater checks both database identities before maintenance,
+including during dry runs. After publishing assets, it clears caches and
+validates as the runtime user. The deployment user rechecks the target and
+runs migrations with a private profile. The runtime user checks for pending
+migrations and rebuilds caches.
 It reloads FPM, checks dependencies, runs the CLI route/player checker under that
 same runtime identity, verifies the served player bytes and confirms maintenance
 remains active. It then reopens, verifies `/up`, home, login and the public API

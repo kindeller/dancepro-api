@@ -169,6 +169,39 @@ review queued, delayed and failed test notifications to prevent later delivery.
 Restart workers after changing configuration and run both checks without flags
 before launch. The deployment script continues to run the full checks.
 
+## Migration access
+
+Install the reviewed release containing both migration scripts before using
+the new procedure. The live updater snapshots its current version at start.
+For the stopped host at 9fa6ac4, review the complete release diff and perform
+the approved fast-forward under the deployment lock before commissioning.
+Do not use the previous updater for this transition.
+
+An administrator provisions a separate Laravel environment at
+`/etc/dancepro-migrations/.env`. The directory must be owned by
+`root:dancepro-deploy` with mode 0750 and the regular file by the same owner
+and group with mode 0640. Verify that `dancepro` cannot read it. Keep this
+directory free of alternate environment files. Never copy the entire runtime
+environment or place the migration login in the application configuration.
+
+Use the verified private V3 endpoint, port, database `dancepro`, MySQL
+driver, charset, collation and readable RDS CA path from the application
+settings. Set `DB_USERNAME=dancepro_migrate`. The owner supplies its
+`DB_PASSWORD` privately in the protected profile. Keep `DB_URL` unset.
+Use `DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`,
+`DB_CHARSET`, `DB_COLLATION` and `MYSQL_ATTR_SSL_CA`. Keep TLS required on
+both accounts. Limit the migration account to the EC2 source and V3 schema,
+with SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX and REFERENCES.
+Keep only the four data privileges on `dancepro_app`.
+
+As `dancepro-deploy` in the checkout, run
+`bash scripts/dancepro-migrate.sh check` under the deployment lock. This
+checks authenticated users, TLS, schema and server identity without running
+migrations. It does not test DDL grants. Verify recovery and test the full
+release on an isolated host and database first. Keep both rehearsal profiles
+pointed at the same isolated instance. Review failures before retrying as
+MySQL can commit DDL even when a later step fails.
+
 ## Commissioning
 
 Keep services stopped. As dancepro-deploy in the checkout, after approval of
@@ -181,7 +214,8 @@ flock --exclusive --nonblock 9
 artisan() { sudo -n -u dancepro -- /usr/bin/php /var/www/dancepro-api/artisan "$@"; }
 artisan package:discover
 artisan production:validate
-artisan migrate --force
+bash scripts/dancepro-migrate.sh check
+bash scripts/dancepro-migrate.sh apply
 artisan migrate:status --pending=1
 for cache in config event route view; do artisan "$cache:cache"; done
 artisan production:check-dependencies

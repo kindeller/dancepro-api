@@ -289,6 +289,7 @@ sudo -n -l -u "$RUNTIME_USER" -- "$PHP_BIN" "$APP_DIR/artisan" list --raw >/dev/
 "$PHP_BIN" scripts/check-production-runtime.php
 composer check-platform-reqs --lock --no-dev
 artisan migrate:status >/dev/null
+bash scripts/dancepro-migrate.sh check
 sudo -n -l -- /usr/bin/systemctl reload "$PHP_FPM_SERVICE" >/dev/null || fail 'The exact PHP-FPM reload command needs noninteractive permission.'
 /usr/bin/systemctl is-active --quiet "$PHP_FPM_SERVICE" || fail 'PHP-FPM is not active.'
 sudo -n -l -- /usr/bin/systemctl stop "${WORKER_SERVICES[@]}" >/dev/null
@@ -340,10 +341,10 @@ permissions code
 artisan package:discover --no-ansi
 permissions generated
 publish_assets
-log 'Validate, migrate and rebuild caches as the runtime user'
+log 'Validate, migrate with deployment access and rebuild runtime caches'
 for command in config:clear event:clear route:clear view:clear; do artisan "$command"; done
 artisan production:validate
-artisan migrate --force || fail 'Migration failed and may be partially applied; review before recovery.'
+bash scripts/dancepro-migrate.sh apply || fail 'Migration failed and may be partially applied; review before recovery.'
 artisan migrate:status --pending=1 --no-ansi || fail 'Pending migrations remain.'
 for command in config:cache event:cache route:cache view:cache; do artisan "$command"; done
 artisan list --raw > /dev/null

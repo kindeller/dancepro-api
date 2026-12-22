@@ -9,6 +9,7 @@ use App\Features\Customers\Actions\PruneCustomerMediaArchives;
 use App\Features\Customers\Actions\SendGuestGalleryReleaseNotifications;
 use App\Features\Deployment\Actions\MigratePublicUploads;
 use App\Features\Deployment\Services\DatabaseBackup;
+use App\Features\Deployment\Services\MigrationTarget;
 use App\Features\Deployment\Services\ProductionDependencyCheck;
 use App\Features\Deployment\Services\ProductionEnvironmentValidator;
 use App\Features\Downloads\Actions\PruneDownloadAccesses;
@@ -36,6 +37,10 @@ Schedule::command('uploads:retry-scans')->everyFiveMinutes()->withoutOverlapping
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Artisan::command('production:migration-target', function (MigrationTarget $target): void {
+    $this->line($target->fingerprint(app('db')->connection(), 'dancepro_app'));
+})->purpose('Identify the application database for the deployment migration check');
 
 Artisan::command('production:validate {--private-test : Check isolated testing without Maps, push, mail delivery or signed cookies}', function (ProductionEnvironmentValidator $validator): int {
     $privateTest = (bool) $this->option('private-test');

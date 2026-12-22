@@ -540,3 +540,20 @@ Include this workflow change in the next commit before pushing. The local
 `origin/master` snapshot lacks the workflow, so plan on local Sail checks
 and manual commissioning until dispatch is available. Verify server state
 before updating the checkout.
+
+## V3 host and Laravel connection, 21 December 2026
+
+Operator confirmed the stopped checkout advanced from 4246224 to 9fa6ac4,
+host doctor passed, and both new classes loaded. Draft and installed private
+validation passed. The installed environment matched the draft with runtime
+ownership and mode 0600. Package discovery succeeded. Operator confirmed
+GuardDuty configuration. Live scan results remain untested.
+
+Laravel connected as dancepro_app to dancepro on MySQL 8.4.11 using
+TLS_AES_256_GCM_SHA384 and saw zero tables. This does not independently
+identify the RDS instance. The CLI profile was denied DescribeDBInstances.
+Compare the effective host with the V3 endpoint, verify retention and latest
+restorable time, and rehearse an isolated restore. Initial static review of
+219 migration files found a forward table drop and data deletions. Review
+the migration identity and test on an isolated copy before seeking approval
+for V3 migrations. No migrations or service starts reported.
