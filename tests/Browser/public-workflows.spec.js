@@ -10,7 +10,7 @@ test('booking form adds events and updates conditional requirements', async ({ p
     await expect(bookingItems).toHaveCount(2);
 
     const secondBooking = bookingItems.nth(1);
-    await secondBooking.locator('.venue-select').selectOption('other');
+    await secondBooking.getByRole('button', { name: 'Other venue', exact: true }).click();
     await expect(secondBooking.locator('.other-venue-fields')).toBeVisible();
     await expect(secondBooking.getByLabel('Other venue name')).toHaveAttribute('required', '');
     await expect(secondBooking.getByLabel('Other venue address')).toHaveAttribute('required', '');
@@ -20,7 +20,7 @@ test('booking form adds events and updates conditional requirements', async ({ p
     await expect(page.locator('#videography-requirements')).toBeVisible();
     await expect(page.getByLabel('Approximate number of performing families')).toHaveAttribute('required', '');
 
-    await page.locator('#portrait-photography-interest').selectOption('yes');
+    await bookingItems.first().locator('.event-type-select').selectOption('dress_rehearsal');
     await expect(page.locator('#portrait-requirements')).toBeVisible();
     await expect(bookingItems.first().locator('.event-type-select')).toHaveValue('dress_rehearsal');
 });

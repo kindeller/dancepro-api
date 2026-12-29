@@ -1,5 +1,50 @@
 # Integrated media roadmap
 
+## Web launch audit — 5 October 2026
+
+The [web launch audit](handbook/Web-Launch-Audit-2026-10-05.md) records the code,
+interface and workflow review, dependency security updates, remote photo/ZIP
+storage corrections and the repeatable desktop/phone browser checks. These
+local checks do **not** mark rollout complete. Live customer media checkout is
+still unimplemented; production media, mail, persistence/recovery and pilot
+verification remain launch gates. Existing customer APIs should be reused and
+their web parity gaps closed before building the separate mobile client.
+
+## Owner sequencing clarification — 5 October 2026
+
+Complete locally verifiable web fixes, then proceed to mobile/API parity.
+Live customer payments, transactional mail and online storage setup/rehearsals
+are deferred until the mobile app is running. Keep the shared services and
+launch checklist; this sequence does not authorise paid public launch without
+those checks. See the [mobile handover](handbook/Customer-Mobile-Handover-2026-10-05.md).
+
+## Customer API parity — 5 October 2026
+
+The locally implemented customer backend now has 95 routes for native commerce,
+orders and tracked downloads, family management, recommendations and unread
+counts, messages, Studio Hub, booking, concert review/release and studio invoice
+information. Existing shared web services remain authoritative. See the
+[API contract](handbook/Customer-Mobile-API-Contract-2026-10-05.md) and
+[API milestone](milestones/Customer-Access-and-Mobile-API.md) for verification.
+Next connect the native customer screens; live customer payments, email,
+remote storage and customer push delivery still require integration and rehearsal.
+
+## Cached mobile video saves — 6 October 2026
+
+Added protected mobile rendition metadata/content and idempotent authorisation
+receipts for saving a complete cached smaller MP4 without retransferring it.
+Original tracking remains separate. Native storage/export and production
+rendition availability still need verification; see the customer API contract.
+
+## Independent capture and recording projects — 7 October 2026
+
+Both native source projects are located and have successful baseline build checks.
+The owner requires them to remain separate, independent and unchanged until ready
+for carefully tested integration. Their link into the suite is local file/folder
+handoff, with the uploader/backend handling review, upload and release. See the
+[capture/recorder suite map](handbook/Capture-and-Recorder-Suite-Map-2026-10-07.md).
+Physical-device, long-recording and completed-file handoff checks remain open.
+
 ## Working reference
 
 The [agreed product plan](specifications/Integrated-Media-Product-Plan.md) is the
@@ -28,7 +73,7 @@ complete based only on a model, mockup, proposed endpoint or test filename.
 | 5 | Customer website and phone app foundations | Planned together; existing crew mobile app is not the customer app |
 | 6 | Commerce and fulfilment | In progress; local test checkout, account-credit ledger and authenticated tracked original delivery implemented; live Braintree, refunds, loyalty and reconciliation pending |
 | 7 | Concert production and Director Hub | Planned; build from Approve button and emailed checklist baseline |
-| 8 | Tracker and reporting | In progress; full concert task catalogue, manual workflow, deadlines, templates and photo release implemented; cost/sales reporting pending |
+| 8 | Tracker and reporting | In progress; full concert task catalogue, manual workflow, deadlines, templates and photo release implemented; GST-inclusive Competition/Concert event revenue and recorded-cost estimates implemented; production cost completeness pending |
 | 9 | Pilot and rollout | Planned; run all representative scenarios from product plan section 26 |
 
 Existing foundation code supports several stages but does not make any full
@@ -36,6 +81,66 @@ stage complete. Production storage readiness remains a deployment requirement;
 it does not prevent isolated local foundation work.
 
 ## Current work and next step
+
+- Competition opening communications, unseen recommendation badges, incomplete
+  earlier-section cautions and **4.3 Media-ready messages** are implemented locally.
+  Final messages require admin review after all media is ready; organiser links
+  include private event-only Top Pics and QR downloads. Current verification and
+  remaining production checks are recorded in the Customer Web Gallery and
+  Event Tracker milestones. See the Competition Release Communications ADR.
+
+- Event tracker now combines the existing Concert workflow and source-derived
+  Competition preparation/media progress, with eight compact outcomes and
+  informational GST-inclusive finance. Both types now share phase/task navigation, next actions and issue links, with
+  crew tabs, photo progress/gallery links and audited competition batch completion.
+  Concert studio-file approval and delivery names/order remain separate linked steps.
+  The full competition setup-to-delivery process has been audited, including
+  automatic completion/reopening, task controls and existing customer/revenue rules. Verification is recorded in the
+  [Event tracker milestone](milestones/Concert-Tracker.md).
+
+- Recommended competition media in My Media uses All/My dancers/My studio and
+  one competition event card per filter, opening a protected list of matching
+  ready routines. Code registration preserves the filter; All deduplicates
+  dancer/studio overlaps. See the Customer Web Gallery milestone for checks.
+
+
+- Admin navigation has five main sections with sliding submenus and Back,
+  Sales management/Customer management labels and Sales dashboard first.
+  Landing-page headings/browser titles now match menu labels in sentence case.
+  Current-section navigation, keyboard access and mobile layout are checked;
+  see the Admin Navigation Notifications handbook and active gallery milestone.
+
+- Family concert release emails show posted cutoff dates only. Actual concert
+  streaming/download access closes at 11:59pm seven days later in Perth; existing
+  automatic grants and unsent email deadline lines are migrated without sending
+  mail. Manual restrictions and family invitation durations remain unchanged.
+  See the Customer Web Gallery milestone and Concert Family Handover Emails ADR.
+
+- The 2 October website text/studio payment review is implemented locally:
+  current My Gallery Help and screenshots, concert review/release/file-order copy,
+  distinct family guidance and service pages, factual code-support disclosure,
+  and preferred bank transfer with audited unconfirmed customer reports. See the
+  completed review and Studio Invoices handbook; financial receipt/release gates
+  continue to use confirmed ledger payments.
+
+- Public About now includes the supplied 2026 crew biographies and decorative
+  circular camera photos, with missing text left blank. Website Management can
+  link each card to the matching real crew profile once it exists, preserving
+  the existing publishing/active-account rules. See the Website Management
+  handbook and Customer Web Gallery milestone for checks and linking steps.
+
+- Sales dashboard now includes calendar Overview columns and Competition/Concert
+  event revenue, separate photo/video/mixed cash, confirmed studio invoice shares,
+  audited expense entry and recorded crew cost estimates. See the Event Revenue
+  Reporting ADR and Concert Tracker milestone. Historical data import, bank
+  reconciliation and complete production cost capture remain separate work.
+
+- Concert follow-up: released studio photo album/thumbnail pages link the selected
+  event's stream/download page on the right. My Gallery uses the same placement
+  without an adjacent small download action. Reused studio video codes now grant
+  later available releases to customers who already entered that code for their
+  verified studio, preserving each release's deadlines and existing revocations.
+  See the Concert Tracker milestone and Customer Concert Code Registrations ADR.
 
 - Inspection: [Stage 1 implementation map](milestones/Integrated-Media-Stage-1-Inspection.md).
 - Publicity TV pilot: [Fire OS slideshows and screen pairing](milestones/Publicity-TV-Slideshows.md).
@@ -186,8 +291,8 @@ See [Concert Tracker](milestones/Concert-Tracker.md) for verification and next s
 
 Concert Tracker 3.2 now provides editing-source downloads; 3.3 supports automatic
 saving of 20 quality checks with admin-only Complete all; 3.4 tracks a laptop
-concert-video queue, verification, explicit upload completion and studio-media
-inclusions. The Mac uploader supports private MP4 exports up to 5 GiB each;
+concert-video queue, verification, explicit upload completion and separate studio-media
+videos with optional professional filenames and position prefixes. The Mac uploader supports private MP4 exports up to 5 GiB each;
 large-file multipart UI remains a follow-up. Director notification/publication
 remain separate actions.
 
@@ -240,3 +345,27 @@ The existing page editor, published text and automatic event rules are retained.
 ### Customer families (29 September 2026)
 
 Implemented the web My Family profile, dancer-to-account upgrades, explicit verified invitations, per-member media/purchase permissions and automatic eligible-purchase sharing. Individual carts, orders and payment details remain private. Native family management screens, multiple-family membership and manager transfer are future follow-ups. See [Customer family accounts](decisions/Customer-Family-Accounts.md).
+
+Concert tracker session, 1 October 2026: grouped ready-event 3.5 emails, shared customer/studio concert player with pinned approval requirements, successful initial-email access gate, and release-focused 3.6 wording are implemented; see the Concert Tracker milestone for verification status.
+
+Studio Hub follow-up, 1 October 2026: booking change requests close from the event date, and concert stream/download programme links resolve current event PDFs. Verification is tracked in the Concert Tracker milestone.
+
+Latest concert workflow follow-up (2 October 2026): automatic family handover after the frozen 3.5 review group is fully released, with actual codes/deadlines and Studio Hub message history; non-blocking 3.5 invoice warnings. Latest player/Studio Hub refinements connect native photos, consolidate resources, restore released video event-card codes, and mark fully completed tracker event names green. Verification is recorded in the active Concert Tracker milestone.
+
+
+- 8 October: approved photo variants now prepare in the native Mac uploader and
+  ingest as verified private packages. P1 Top Pics supply initial covers; P2
+  supplies previews/thumbnails. Backend regeneration/manual choices remain;
+  originals are retained and confirmed generated local packages are cleaned.
+  All 143 native and 1,350 Laravel checks pass; local migration/build verified.
+  See the uploader milestone and prepared-photo handbook. Paired video transport,
+  cloud/operator/large-event rehearsal remain separate launch work.
+
+
+- Photo delivery audit (8 October): original plus shared preview/thumbnail/logo
+  cover across purchased and unpurchased views. Fixed duplicate purchased cover
+  rendering, current watermark thumbnails, phone image versioning and exact
+  original reuse/viewing. Actual native synthetic packets traversed web/API/app
+  checks; 144 uploader, 1,353 Laravel and 152 Flutter tests passed. Historical
+  server-cache retention, browser original-byte reuse and physical/cloud operator
+  rehearsal remain documented follow-ups in the photo pipeline audit.

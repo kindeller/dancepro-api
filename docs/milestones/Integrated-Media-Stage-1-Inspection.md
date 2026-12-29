@@ -123,3 +123,21 @@ preparation without prematurely implementing commerce or replacing concert acces
 These gaps do not authorise changing settled pricing or stopping unrelated
 foundation planning. The legacy source was not inspected; that dependency was explicitly removed by
 the owner, not marked as verified.
+
+
+## Transferred native source inspection — 7 October 2026
+
+Both Photo Capture and Video Recorder source projects are now located under
+`/Users/davidmueller/Documents/Xcode Projects/`. Owner direction is to preserve
+separate independent operation and defer changes until ready for the new system.
+The originals remain untouched. Temporary imported copies/shared workspace and
+an experimental recorder handoff change were removed after this clarification.
+Both unmodified source copies built, including the camera worker; no camera,
+recording, permissions or live media operations were performed. Build success is
+not hardware/regression certification. The recorder's completed-file handoff,
+multi-day capture roots and duplicate filename handling are documented follow-ups.
+
+See [the suite map](../handbook/Capture-and-Recorder-Suite-Map-2026-10-07.md) for
+paths, responsibilities, current file/folder handoffs and the deferred test plan.
+Recorder source is now located, but event-day hardware/file-completion compatibility
+remains open. No implementation milestone is marked complete by this inventory.
