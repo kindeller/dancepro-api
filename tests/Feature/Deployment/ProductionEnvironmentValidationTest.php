@@ -210,7 +210,15 @@ class ProductionEnvironmentValidationTest extends TestCase
         $this->artisan('production:validate --private-test')
             ->expectsOutputToContain('Production launch checks are still required')
             ->assertSuccessful();
+
+        config([
+            'security.two_factor.enabled' => false,
+            'security.two_factor.enforced' => false,
+        ]);
+        $this->artisan('production:validate --private-test')->assertSuccessful();
         $this->artisan('production:validate')
+            ->expectsOutputToContain('TWO_FACTOR_ENABLED must be true.')
+            ->expectsOutputToContain('TWO_FACTOR_ENFORCED must be true.')
             ->expectsOutputToContain('GOOGLE_MAPS_SERVER_KEY')
             ->expectsOutputToContain('MOBILE_PUSH_GATEWAY_URL')
             ->expectsOutputToContain('MOBILE_PUSH_GATEWAY_TOKEN')
@@ -221,6 +229,17 @@ class ProductionEnvironmentValidationTest extends TestCase
         $this->artisan('production:validate --private-test')
             ->expectsOutputToContain('APP_DEBUG')
             ->assertFailed();
+
+        config(['app.debug' => false]);
+        foreach ([true, false] as $enabled) {
+            config([
+                'security.two_factor.enabled' => $enabled,
+                'security.two_factor.enforced' => ! $enabled,
+            ]);
+            $this->artisan('production:validate --private-test')
+                ->expectsOutputToContain('TWO_FACTOR_ENABLED and TWO_FACTOR_ENFORCED')
+                ->assertFailed();
+        }
     }
 
     public function test_private_test_refuses_live_integrations_and_cookie_placeholders(): void

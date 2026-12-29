@@ -44,8 +44,19 @@ final class ProductionEnvironmentValidator
             $errors,
         );
 
-        $this->require(config('security.two_factor.enabled') === true, 'TWO_FACTOR_ENABLED must be true.', $errors);
-        $this->require(config('security.two_factor.enforced') === true, 'TWO_FACTOR_ENFORCED must be true.', $errors);
+        $twoFactorEnabled = config('security.two_factor.enabled');
+        $twoFactorEnforced = config('security.two_factor.enforced');
+        if ($privateTest) {
+            $this->require(
+                is_bool($twoFactorEnabled) && $twoFactorEnabled === $twoFactorEnforced,
+                'TWO_FACTOR_ENABLED and TWO_FACTOR_ENFORCED must both be true or both be false for private testing.',
+                $errors,
+            );
+        } else {
+            $this->require($twoFactorEnabled === true, 'TWO_FACTOR_ENABLED must be true.', $errors);
+            $this->require($twoFactorEnforced === true, 'TWO_FACTOR_ENFORCED must be true.', $errors);
+        }
+
         $tokenExpiration = (int) config('sanctum.expiration');
         $this->require(
             $tokenExpiration > 0 && $tokenExpiration <= 43200,
