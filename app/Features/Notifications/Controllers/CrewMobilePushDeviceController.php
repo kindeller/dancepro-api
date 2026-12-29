@@ -21,7 +21,7 @@ class CrewMobilePushDeviceController extends Controller
 
     public function destroy(Request $request, MobilePushDevice $device): JsonResponse
     {
-        abort_unless($device->user_id === $request->user()->id, 404);
+        abort_unless($device->user_id === $request->user()->id && $device->audience === 'crew', 404);
         $device->delete();
 
         return ApiResponse::success('Push device removed.');

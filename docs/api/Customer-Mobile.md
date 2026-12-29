@@ -1,5 +1,9 @@
 # Customer mobile API v1
 
+Current screen contracts, gallery/profile parity fields and the agreed offline
+policy are documented in the [customer mobile API contract](../handbook/Customer-Mobile-API-Contract-2026-10-05.md).
+The foundation notes below remain relevant to authentication and delivery.
+
 The same JSON contract is intended for iPhone and Android. It is separate from
 the crew app API. All protected routes require a Sanctum Bearer token with the
 explicit `customer-mobile` ability; staff, crew and general API tokens cannot use

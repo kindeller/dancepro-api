@@ -3,16 +3,21 @@
 namespace App\Features\Customers\Controllers;
 
 use App\Features\Concerts\Models\Concert;
+use App\Features\Concerts\Services\ConcertProgrammes;
 use App\Features\Customers\Actions\AddCustomerConcertVideo;
 use App\Features\Customers\Actions\RegisterCustomerCompetition;
 use App\Features\Customers\Actions\SaveCustomerMediaProfile;
 use App\Features\Customers\Requests\AddConcertVideoRequest;
 use App\Features\Customers\Requests\CustomerCompetitionGalleryRequest;
 use App\Features\Customers\Requests\RegisterCustomerCompetitionRequest;
-use App\Features\Customers\Requests\SaveCustomerMediaProfileRequest;
+use App\Features\Customers\Requests\SaveCustomerMobileProfileRequest;
 use App\Features\Customers\Services\CustomerConcertAccess;
 use App\Features\Customers\Services\CustomerMobileCatalogue;
+use App\Features\Customers\Services\CustomerMobileEventCards;
+use App\Features\Customers\Services\CustomerMobileImprovisation;
+use App\Features\Customers\Services\CustomerMobileProducts;
 use App\Features\Customers\Services\CustomerRecommendedMedia;
+use App\Features\Customers\Services\PhotoDeliveryUrls;
 use App\Features\Programmes\Services\CompetitionCustomerPreview;
 use App\Features\Scheduling\Models\SchedulingEvent;
 use App\Http\Controllers\Controller;
@@ -28,7 +33,7 @@ class CustomerMobileMediaController extends Controller
         return ApiResponse::success('Customer media returned.', $catalogue->forUser($request->user()));
     }
 
-    public function profile(SaveCustomerMediaProfileRequest $request, SaveCustomerMediaProfile $save, CustomerMobileCatalogue $catalogue): JsonResponse
+    public function profile(SaveCustomerMobileProfileRequest $request, SaveCustomerMediaProfile $save, CustomerMobileCatalogue $catalogue): JsonResponse
     {
         $save->execute($request->user(), $request->validated());
 
@@ -49,29 +54,33 @@ class CustomerMobileMediaController extends Controller
         return ApiResponse::success('Concert video access added.', ['concerts_added' => $count]);
     }
 
-    public function gallery(CustomerCompetitionGalleryRequest $request, SchedulingEvent $schedulingEvent, CompetitionCustomerPreview $preview): JsonResponse
+    public function gallery(CustomerCompetitionGalleryRequest $request, SchedulingEvent $schedulingEvent, CompetitionCustomerPreview $preview, PhotoDeliveryUrls $images): JsonResponse
     {
         $data = $preview->browse($schedulingEvent, $request->validated('folder'), 'api.v1.customer.competitions.image');
         $photos = $data['photos'];
 
         return ApiResponse::success('Competition gallery returned.', [
             'event' => ['uuid' => $schedulingEvent->uuid, 'title' => $data['title'], 'code' => $data['eventCode']],
-            'selected' => $this->node($data['selected']),
-            'breadcrumbs' => collect($data['breadcrumbs'])->map($this->node(...))->all(),
-            'children' => collect($data['children'])->map($this->node(...))->all(),
+            'selected' => $this->node($data['selected'], $schedulingEvent),
+            'breadcrumbs' => collect($data['breadcrumbs'])->map(fn ($node) => $this->node($node, $schedulingEvent))->all(),
+            'children' => collect($data['children'])->map(fn ($node) => $this->node($node, $schedulingEvent))->all(),
             'photos' => $photos ? collect($photos->items())->map(fn ($photo) => ['uuid' => $photo->uuid,
-                'thumbnail_url' => route('api.v1.customer.competitions.image', ['schedulingEvent' => $schedulingEvent,
-                    'photo' => $photo->uuid, 'size' => 'thumbnail']),
-                'preview_url' => route('api.v1.customer.competitions.image', ['schedulingEvent' => $schedulingEvent,
-                    'photo' => $photo->uuid, 'size' => 'preview'])])->all() : [],
+                'thumbnail_url' => $images->competition($schedulingEvent, $photo->uuid, 'thumbnail'),
+                'preview_url' => $images->competition($schedulingEvent, $photo->uuid, 'preview')])->all() : [],
             'page' => $photos?->currentPage(), 'last_page' => $photos?->lastPage(),
             'cover_url' => $data['coverUrl'],
+            'commerce' => app(CustomerMobileProducts::class)->competition($request->user(), $schedulingEvent, $data),
         ]);
     }
 
     public function image(CustomerCompetitionGalleryRequest $request, SchedulingEvent $schedulingEvent, string $photo, CompetitionCustomerPreview $preview): StreamedResponse
     {
         return $preview->image($schedulingEvent, $photo, $request->validated('size', 'preview'));
+    }
+
+    public function improvisation(CustomerCompetitionGalleryRequest $request, SchedulingEvent $schedulingEvent, CustomerMobileImprovisation $improvisation): JsonResponse
+    {
+        return ApiResponse::success('Improvisation routines returned.', $improvisation->page($schedulingEvent));
     }
 
     public function recommendation(Request $request, SchedulingEvent $schedulingEvent, string $item, string $photo, CustomerRecommendedMedia $recommended, CompetitionCustomerPreview $preview): StreamedResponse
@@ -81,7 +90,7 @@ class CustomerMobileMediaController extends Controller
         return $preview->image($schedulingEvent, $photo, 'thumbnail');
     }
 
-    public function concert(Request $request, Concert $concert, CustomerConcertAccess $access): JsonResponse
+    public function concert(Request $request, Concert $concert, CustomerConcertAccess $access, CustomerMobileEventCards $cards): JsonResponse
     {
         abort_unless($access->allows($request->user(), $concert), 403);
         $concert->load(['mediaCollections' => fn ($query) => $query->where('status', 'published'),
@@ -89,8 +98,9 @@ class CustomerMobileMediaController extends Controller
         $canStream = $access->allowsStreaming($request->user(), $concert);
 
         return ApiResponse::success('Concert media returned.', [
-            'event' => ['uuid' => $concert->uuid, 'name' => $concert->name, 'date' => $concert->event_date?->toDateString()],
+            'event' => ['uuid' => $concert->uuid, 'name' => $concert->name, 'date' => $concert->event_date?->toDateString()] + $cards->studio($concert),
             'can_stream' => $canStream, 'can_download' => true,
+            'programme_url' => app(ConcertProgrammes::class)->source($concert) ? route('api.v1.customer.concerts.programme', $concert) : null,
             'download_behaviour' => [
                 'primary_destination' => 'encrypted_app_storage',
                 'offline_playback' => true,
@@ -102,13 +112,16 @@ class CustomerMobileMediaController extends Controller
                 ->map(fn ($asset) => ['uuid' => $asset->uuid, 'title' => $asset->display_name ?? $asset->original_filename,
                     'size_bytes' => $asset->size_bytes, 'offline_status' => 'not_downloaded',
                     'can_save_to_native_library' => true,
+                    'mobile_version_url' => route('api.v1.customer.concerts.mobile-version', [$concert, $asset]),
+                    'mobile_version_download_url' => route('api.v1.customer.concerts.mobile-version', [$concert, $asset, 'intent' => 'download']),
                     'playback_url' => $canStream ? route('api.v1.customer.concerts.playback', [$concert, $asset]) : null,
                     'download_url' => route('api.v1.customer.concerts.download', [$concert, $asset])])->values()->all(),
         ]);
     }
 
-    private function node(?array $node): ?array
+    private function node(?array $node, SchedulingEvent $event): ?array
     {
-        return $node ? ['uuid' => $node['uuid'], 'kind' => $node['kind'], 'label' => $node['label']] : null;
+        return $node ? ['uuid' => $node['uuid'], 'kind' => $node['kind'], 'label' => $node['label'],
+            'thumbnail_url' => ! empty($node['cover_uuid']) ? app(PhotoDeliveryUrls::class)->competition($event, $node['cover_uuid'], 'cover') : null] : null;
     }
 }

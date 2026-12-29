@@ -28,7 +28,7 @@ class MobilePushDelivery
             return;
         }
 
-        MobilePushDevice::query()->where('user_id', $notification->user_id)->whereNull('disabled_at')
+        MobilePushDevice::query()->where('audience', 'crew')->where('user_id', $notification->user_id)->whereNull('disabled_at')
             ->each(function (MobilePushDevice $device) use ($gateway, $notification): void {
                 $usesNotificationContent = in_array($notification->type, ['shift_arrival_reminder', 'action_digest', 'direct_message', 'event_cancelled'], true);
                 $response = Http::withToken((string) config('mobile.push.gateway_token'))
