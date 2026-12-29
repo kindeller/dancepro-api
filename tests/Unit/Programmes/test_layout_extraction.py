@@ -22,6 +22,27 @@ class LayoutExtractionTest(unittest.TestCase):
         with patch.object(extract, 'pages', return_value=pages):
             return extract.extract('unused', competition, 2026)
 
+    def test_undated_weekdays_and_numbered_days_group_sections_in_printed_order(self):
+        for labels in [('Friday', 'Saturday'), ('Day 1', 'Day 2')]:
+            with self.subTest(labels=labels):
+                pages = []
+                for index, label in enumerate(labels, 1):
+                    page = words(30,20,label) + words(30,50,f'Item {index}: Junior Jazz')
+                    page += words(35,80,'1. Example Dancer')
+                    pages.append((index,600,800,page,False))
+                result = self.parse(pages)
+                days = [n for n in result['nodes'] if n['kind']=='day']
+                sections = [n for n in result['nodes'] if n['kind']=='section']
+                self.assertEqual(list(labels), [n['title'] for n in days])
+                self.assertEqual([None, None], [n['date'] for n in days])
+                self.assertEqual([n['uuid'] for n in days], [n['parent_uuid'] for n in sections])
+                self.assertEqual(2, len([n for n in result['nodes'] if n['kind']=='item']))
+
+    def test_printed_date_formats_are_normalised_without_requiring_them(self):
+        for heading in ['Friday 4 September 2026', '04/09/26', '04-09-26', '4 Sep 2026']:
+            result = self.parse([(1,600,800,words(30,20,heading) + words(30,50,'Item 1: Junior Jazz') + words(35,80,'1. Example'),False)])
+            self.assertEqual('2026-09-04', result['nodes'][0]['date'])
+
     def test_competition_columns_duos_gaps_and_results(self):
         page = words(35,20,'Session 1 - 4 September 2026') + words(35,50,'Item 8: Junior Duo')
         page += words(45,80,'1. Dancer A & Dancer B') + words(320,80,'4. Dancer E & Dancer F')
@@ -32,6 +53,23 @@ class LayoutExtractionTest(unittest.TestCase):
         self.assertEqual('Dancer A & Dancer B',items[0]['title'])
         self.assertEqual('2026-09-04',result['nodes'][0]['date'])
 
+    def test_improvisation_sections_have_one_shared_album_not_competitors(self):
+        first = words(30,20,'4 April 2026') + words(30,50,'106. 7-9 Years Classical Improvisation')
+        # Even a printed entrant list is not split into individual albums.
+        first += words(35,80,'1. Example A') + words(320,80,'2. Example B')
+        second = words(35,20,'3. Example C')
+        second += words(30,50,'Item 108: 7-9 Years Tap IMPROVISATION')
+        second += words(30,100,'Item 109: Junior Jazz Solo') + words(35,130,'4. Example D')
+        for ocr in (False, True):
+            with self.subTest(ocr=ocr):
+                result = self.parse([(1,600,800,first,ocr),(2,600,800,second,ocr)])
+                sections = [n for n in result['nodes'] if n['kind']=='section']
+                items = [n for n in result['nodes'] if n['kind']=='item']
+                self.assertEqual(['106','108','109'],[n['number'] for n in sections])
+                self.assertEqual(['Improvisation','Improvisation','Example D'],[n['title'] for n in items])
+                self.assertEqual(['1','1','4'],[n['number'] for n in items])
+                self.assertEqual([n['uuid'] for n in sections],[n['parent_uuid'] for n in items])
+
     def test_table_continues_across_pages_and_unnumbered_awards_are_not_sections(self):
         first=words(30,20,'20.06.26')+words(30,50,'SECTION')+words(130,50,'COMPETITOR #')+words(250,50,'Junior Jazz')
         first+=words(30,80,'10')+words(130,80,'1')+words(250,80,'Dancer A')
@@ -41,6 +79,33 @@ class LayoutExtractionTest(unittest.TestCase):
         result=self.parse([(1,600,800,first,False),(2,600,800,second,False)])
         self.assertEqual(['10'],[n['number'] for n in result['nodes'] if n['kind']=='section'])
         self.assertEqual(['Dancer A','Dancer B'],[n['title'] for n in result['nodes'] if n['kind']=='item'])
+        self.assertTrue(any('no section number' in i for i in result['issues']))
+
+    def test_competitor_names_with_category_substrings_remain_items(self):
+        page = words(30,20,'4 April 2026') + words(30,50,'1. 8 Years & Under Jazz Solo')
+        page += words(35,80,'1. Example Clover') + words(320,80,'4. Example Savage')
+        page += words(35,100,'2. Example Underwood') + words(35,120,'3. Example Mastersmith')
+        page += words(30,150,'2. Open Age Tap Duo') + words(35,180,'1. Example A & Example B')
+        page += words(30,210,'3. Masters Jazz Solo') + words(35,240,'1. Example C')
+        for ocr in (False, True):
+            with self.subTest(ocr=ocr):
+                result = self.parse([(1,600,800,page,ocr)])
+                sections = [n for n in result['nodes'] if n['kind']=='section']
+                items = [n for n in result['nodes'] if n['kind']=='item']
+                self.assertEqual(['1','2','3'],[n['number'] for n in sections])
+                self.assertEqual(['1','2','3','4','1','1'],[n['number'] for n in items])
+                self.assertEqual([sections[0]['uuid']]*4,[n['parent_uuid'] for n in items[:4]])
+                self.assertEqual('Example Savage',items[3]['title'])
+
+    def test_narrow_table_competitor_column_is_not_a_section_number(self):
+        page = words(10,20,'4 April 2026')
+        page += words(10,50,'SECTION') + words(60,50,'COMPETITOR #') + words(200,50,'Junior Jazz')
+        page += words(10,80,'12') + words(60,80,'1') + words(200,80,'Example A')
+        page += words(10,110,'SECTION') + words(60,110,'COMPETITOR #') + words(200,110,'Champion awards')
+        page += words(60,140,'1') + words(200,140,'Example B')
+        result = self.parse([(1,600,800,page,False)])
+        self.assertEqual(['12'],[n['number'] for n in result['nodes'] if n['kind']=='section'])
+        self.assertEqual(['Example A'],[n['title'] for n in result['nodes'] if n['kind']=='item'])
         self.assertTrue(any('no section number' in i for i in result['issues']))
 
     def test_unnumbered_pairs_and_interval_are_in_order(self):

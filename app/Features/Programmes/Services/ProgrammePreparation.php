@@ -5,6 +5,7 @@ namespace App\Features\Programmes\Services;
 use App\Features\Programmes\Models\Programme;
 use App\Features\Programmes\Models\ProgrammeRevision;
 use App\Features\Programmes\Models\ProgrammeSource;
+use App\Features\Programmes\Models\ProgrammeUploadPlan;
 use App\Features\Scheduling\Models\SchedulingEvent;
 
 class ProgrammePreparation
@@ -18,8 +19,13 @@ class ProgrammePreparation
     {
         $programme = Programme::with('source.createdBy')->where('scheduling_event_id', $event->id)->first();
 
+        $planId = $programme ? ProgrammeUploadPlan::where('programme_id', $programme->id)->max('id') : null;
+        $uploadPlan = $planId ? ProgrammeUploadPlan::find($planId) : null;
+
         return [
-            'event' => $event, 'programme' => $programme, 'nodes' => $programme?->draftNodes() ?? [],
+            'uploadPlanVersion' => $uploadPlan ? ProgrammeRevision::find($uploadPlan->programme_revision_id)?->version : null,
+            'event' => $event, 'programme' => $programme, 'nodes' => $programme && $event->event_type->value === 'competition'
+                ? app(CompetitionProgrammeTitles::class)->apply($programme->id, $programme->draftNodes()) : ($programme?->draftNodes() ?? []),
             'source' => $programme?->source,
             'extraction' => app(ProgrammeExtractionProgress::class)->forProgramme($programme),
             'revisions' => $programme?->revisions()->with(['confirmedBy', 'source'])->orderByDesc('version')->get() ?? collect(),

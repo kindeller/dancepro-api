@@ -2,8 +2,10 @@
 
 namespace App\Features\Programmes\Actions;
 
+use App\Features\Programmes\Models\CompetitionProgrammeTitle;
 use App\Features\Programmes\Models\Programme;
 use App\Features\Programmes\Models\ProgrammeNode;
+use App\Features\Programmes\Services\CompetitionProgrammeTitles;
 use App\Features\Programmes\Services\ProgrammeStructure;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +36,11 @@ class SaveProgrammeDraft
             }
             $programme->nodes()->update(['is_active' => false]);
             foreach ($nodes as $index => $node) {
+                $shared = $programme->event->event_type->value === 'competition'
+                    ? CompetitionProgrammeTitle::where('programme_id', $programme->id)->where('node_uuid', $node['uuid'])->first() : null;
+                if ($shared && $shared->title !== $node['title']) {
+                    app(CompetitionProgrammeTitles::class)->accept($programme, $user, array_replace($node, ['title' => $shared->title]), $node['title']);
+                }
                 $programme->nodes()->updateOrCreate(['uuid' => $node['uuid']], [
                     'kind' => $node['kind'], 'data' => $node, 'sort_order' => $index, 'is_active' => true,
                 ]);

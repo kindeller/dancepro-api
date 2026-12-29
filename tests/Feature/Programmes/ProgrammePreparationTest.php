@@ -75,6 +75,18 @@ class ProgrammePreparationTest extends TestCase
         $this->get($this->url($event))->assertOk()->assertSee('No source PDF retained');
     }
 
+    public function test_competition_days_can_be_confirmed_without_calendar_dates(): void
+    {
+        $event = $this->event();
+        $programme = $this->start($event);
+        $nodes = $this->competitionNodes();
+        unset($nodes[0]['date']);
+        $nodes[0]['title'] = 'Day 1';
+        $this->putJson($this->url($event, '/draft'), ['version' => 1, 'nodes' => $nodes])->assertOk();
+        $this->postJson($this->url($event, '/confirm'), ['version' => 2])->assertOk();
+        $this->assertSame('Day 1', $programme->revisions()->firstOrFail()->snapshot['nodes'][0]['title']);
+    }
+
     public function test_draft_confirmation_and_future_edits_preserve_identity_and_snapshot(): void
     {
         $event = $this->event();

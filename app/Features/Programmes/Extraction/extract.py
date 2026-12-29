@@ -104,7 +104,7 @@ def text(words):
 def date_in(value, year=None):
     value = re.sub(r'(\d)\s*(st|nd|rd|th)\b', r'\1', value, flags=re.I)
     for pattern, formats in [
-        (r'\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\b', ['%d.%m.%y', '%d.%m.%Y', '%d/%m/%Y', '%d/%m/%y', '%d-%m-%Y']),
+        (r'\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\b', ['%d.%m.%y', '%d.%m.%Y', '%d/%m/%Y', '%d/%m/%y', '%d-%m-%Y', '%d-%m-%y']),
         (r'\b\d{1,2}\s+[A-Za-z]+\s+20\d{2}\b', ['%d %B %Y', '%d %b %Y']),
     ]:
         match = re.search(pattern, value)
@@ -281,6 +281,7 @@ def unnumbered_concert(lines, width, page, nodes, group):
 def extract(path, competition, year=None):
     nodes, issues, read_pages, skipped, ocr_pages = [], [], [], [], []
     day, section, group, pending, session = None, None, None, None, None
+    table_boundary = None
     known_days = {}
     session_times = {}
     for page, width, height, words, ocr in reading_panels(path, competition):
@@ -367,45 +368,68 @@ def extract(path, competition, year=None):
                         known_days[found_date] = node('day', found_date, page, date=found_date)
                         nodes.append(known_days[found_date])
                     day = known_days[found_date]
+                else:
+                    # Only standalone headings count as days, never performer names.
+                    label = re.fullmatch(r'(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Day\s+(?:\d+|One|Two|Three|Four|Five|Six|Seven))\s*[:.]?', value, re.I)
+                    if label:
+                        title = re.sub(r'[:.]$', '', value).strip()
+                        key = 'label:' + title.lower()
+                        if key not in known_days:
+                            known_days[key] = node('day', title, page, date=None)
+                            nodes.append(known_days[key])
+                        day = known_days[key]
+                        section = None
+                        continue
                 if re.search(r'\bSESSION\b', value, re.I):
                     session = value[:150]
                     label = re.search(r'SESSION\s+(\d+|ONE|TWO|THREE|FOUR|FIVE|SIX)', value, re.I)
                     clock = re.search(r'\d{1,2}[.:]\d{2}\s*[ap]m', value, re.I)
                     if label and clock and day:
-                        key = (day.get('date'), label.group(1).lower())
+                        key = (day['uuid'], label.group(1).lower())
                         time = clock.group().lower().replace(' ', '').replace(':','.')
                         previous = session_times.get(key)
                         if previous and previous != time:
                             issues.append(f'PDF page {page}: Session {label.group(1)} on {day.get("date")} has conflicting printed times ({previous} and {time}). Crew times were not changed.')
                         session_times[key] = time
                 heading = re.match(r'^(?:Item|Section)\s+(\d+[A-Za-z]?)\s*[:.\-]?\s+(.+)', value, re.I)
-                if not heading and row[0][0] < width*.10 and re.search(r'Years|Under|Over|Age|Masters', value, re.I):
+                # Category words must stand alone: Clover, Underwood and Savage
+                # are competitor names, not evidence of an age-category heading.
+                if not heading and row[0][0] < width*.10 and re.search(r'\b(?:Years|Under|Over|Age|Masters)\b', value, re.I):
                     heading = re.match(r'^(\d+[A-Za-z]?)\s*[.)]\s*(.+)', value)
                 table_heading = re.match(r'^SECTION\s+COMPETITOR\s*#?\s*(.+)', value, re.I)
                 if table_heading:
-                    pending = table_heading.group(1)
+                    competitor = next(w for w in row if re.fullmatch(r'COMPETITOR#?', w[4], re.I))
+                    table_boundary = (row[0][2]+competitor[0])/2
+                    pending = (table_heading.group(1), table_boundary)
                     continue
-                if pending and re.match(r'^\d+\b', value) and row[0][0] >= width*.15:
+                if pending and re.match(r'^\d+\b', value) and row[0][0] >= pending[1]:
                     issues.append(f'PDF page {page}: category has no section number; its award/competitor rows were not imported.')
                     pending, section = None, None
                     continue
                 if pending and re.match(r'^\d+\b', value):
                     m = re.match(r'^(\d+)\b', value)
-                    heading = (m.group(1), pending)
+                    heading = (m.group(1), pending[0])
                     row = row[1:]
                     value = text(row)
                     pending = None
                 if heading:
                     number, title = heading if isinstance(heading, tuple) else heading.groups()
                     if not day:
-                        day = node('day', 'Check programme date', page, date=None)
+                        day = node('day', 'Day 1', page, date=None)
                         nodes.append(day)
-                        issues.append('A programme day has no readable date. Set its date before approval.')
+                        issues.append('No day heading was readable. Sections are grouped as Day 1; check the day grouping before approval.')
                     section = node('section', title, page, day['uuid'], number, session=session)
                     nodes.append(section)
+                    if re.search(r'\bimprovisation\b', title, re.I):
+                        # This is one shared capture album, not a numbered entrant
+                        # list. The uploader creates 01 Improvisation under the section.
+                        nodes.append(node('item', 'Improvisation', page, section['uuid'], '1', item_kind='dance'))
                     if not isinstance(heading, tuple):
+                        table_boundary = None
                         continue
                 if not section:
+                    continue
+                if re.search(r'\bimprovisation\b', section['title'], re.I):
                     continue
                 if re.search(r'ADJUDICATION|PRESENTATIONS|AWARDS', value, re.I):
                     section = None
@@ -413,9 +437,10 @@ def extract(path, competition, year=None):
                 anchors = [i for i,w in enumerate(row) if re.fullmatch(r'\d{1,3}[A-Za-z]?[.)]', w[4])]
                 # Tabular competitor number separated from the label.
                 if not anchors and row and re.fullmatch(r'\d{1,3}[A-Za-z]?', row[0][4]) and len(row)>1:
-                    if row[0][0] < width*.18 and len(row)>2 and re.fullmatch(r'\d+',row[1][4]):
+                    boundary = table_boundary if table_boundary is not None else width*.15
+                    if row[0][0] < (table_boundary if table_boundary is not None else width*.18) and len(row)>2 and re.fullmatch(r'\d+',row[1][4]):
                         row = row[1:]  # section continuation column
-                    if row[0][0] >= width*.15:
+                    if row[0][0] >= boundary:
                         anchors = [0]
                 for pos, start in enumerate(anchors):
                     end = anchors[pos+1] if pos+1<len(anchors) else len(row)

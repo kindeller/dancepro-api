@@ -25,7 +25,7 @@ class NotifySharedProgramme
         if (count($changes) > 20) {
             $summary .= "\nPlus ".(count($changes) - 20).' more changes.';
         }
-        $this->messages->execute($event, $actor, 'programme_update', $heading." (automatic)\n".$summary."\nP1/P2/V: check folder differences in the uploader. Local folders have not been renamed.", null);
+        $this->messages->execute($event, $actor, 'programme_update', $heading." (automatic)\n".$summary."\nP1/P2/V: shared names update in the gallery and connected uploaders. Open Programme → Check folders for any conflicts.", null);
     }
 
     public function send(SchedulingEvent $event, User $actor, array $before, array $after): void
