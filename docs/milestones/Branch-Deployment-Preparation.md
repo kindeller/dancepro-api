@@ -578,3 +578,24 @@ restricted ingress, migration profile and V3-only AWS targets. Follow the
 [adoption procedure](../handbook/Branch-Deployment.md#manual-adoption-and-normal-updates)
 before enabling delivery. Verify the installed document version, rehearse
 recovery and prove a manual private release. No live deployment was run.
+
+## V3 GuardDuty results consumer, 29 December 2026
+
+Added the systemd service for the existing SQS consumer, included it in the
+updater and host checks, and aligned the exact sudoers grants. The release
+still requires the consumer and existing dependency checks. No host changes
+were made. All 16 deployment tests and 1,187 Sail tests passed (12,545
+assertions). Shell syntax, sudoers parsing and systemd verification in Sail
+passed. Live acceptance remains pending.
+
+Next confirm GitHub delivery is disabled before the CI-only push. Verify the
+installed scanner settings, active protection plan and any existing consumer.
+Follow the [host upgrade procedure](../handbook/Amazon-Linux-2023.md#existing-host-guardduty-consumer)
+and provision migration access under the commissioning plan. Verify the new
+SSM document and a controlled private deployment before enabling delivery.
+
+Deferred resilience change: distinguish scanner availability failures from
+invalid deployment configuration. After a healthy release, report a degraded
+scanner as a failed GitHub run with the deployed SHA and site status while
+leaving the site online. Keep unverified uploads blocked. Test that this path
+cannot trigger the maintenance failure handler or hide critical failures.

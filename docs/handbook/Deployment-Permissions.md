@@ -67,7 +67,7 @@ documented in [the runtime guide](Amazon-Linux-2023.md#first-checkout).
 
 Install [the scoped sudoers example](../../deploy/production/dancepro.sudoers)
 only after `visudo -cf` validation. It permits runtime-user Artisan and the exact
-CLI checker invocation, plus root stop/start of the two named queue services and
+CLI checker invocation, plus root stop/start of the three named worker services and
 reload of the named FPM service. It grants no arbitrary root shell/PHP or chmod.
 
 ## Host overrides and checks
@@ -87,7 +87,7 @@ The updater keeps the supplied `DANCEPRO_*` override pattern:
 | `DANCEPRO_ORIGIN_SCHEME` / `DANCEPRO_ORIGIN_PORT` | `https` / `443`; use `http` / `80` only for the intended local listener |
 
 The current lockfile/build is tested with PHP 8.5 and Node 24. Service names for
-the two V3 queues are fixed in the updater and unit/sudoers examples. On a host
+the Laravel workers and GuardDuty consumer are fixed in the updater and unit/sudoers examples. On a host
 with other identities, paths or services, configure/translate the matching FPM,
 the systemd scheduler, units, sudoers and SSM document together; changing an environment override
 alone does not update those files. The deployment branch is deliberately fixed.
@@ -99,7 +99,7 @@ must match the deployed bytes. It proves maintenance returns 503 before checkout
 changes and during pre-open checks. Failure closure uses the supplied atomic
 maintenance fallback and rechecks HTTP 503 even if Laravel cannot boot.
 
-V3 additionally drains both workers before activation and starts them only after
+V3 additionally stops all three workers before activation and starts them only after
 the origin/application checks pass. RDS replaces the supplied script's logical
 backup section. Neither change relaxes its permission boundaries.
 

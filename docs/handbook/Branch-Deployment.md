@@ -108,7 +108,7 @@ Before enabling delivery:
    Verify the network restriction separately. Keep scanning, TLS, staff 2FA,
    signing and recovery checks enabled. Private validation requires in-memory
    mail and the specified empty Maps, push and cookie settings.
-6. Prove both workers consume jobs, minute scheduling, reboot recovery,
+6. Verify both Laravel queues and GuardDuty result consumption, minute scheduling, reboot recovery,
    upload finalisation, signed media delivery and database/object recovery.
    Before public launch, restore real providers, verify email and cookie
    delivery, and run both production checks without `--private-test`.
@@ -129,6 +129,10 @@ The running updater snapshots itself before the checkout changes. The first
 push cannot upgrade an older installed updater and use the new flags in the
 same invocation. Adopt the reviewed code under lock first, including the
 [migration profile and scripts](Amazon-Linux-2023.md#migration-access).
+
+On an existing Amazon Linux host, follow the [worker upgrade procedure](Amazon-Linux-2023.md#existing-host-guardduty-consumer)
+before the first dry run. Verify the new SSM document accepts
+`ValidationMode` before enabling GitHub delivery.
 
 For the restricted trial run these as `dancepro-deploy` with the tested SHA:
 
@@ -169,8 +173,8 @@ staging. Composer installs locked production packages after activation.
 
 Before maintenance, it repairs tracked code/vendor access and only deploy-owned
 cache/view/maintenance leftovers using the supplied permission scopes. It enters
-maintenance **as the runtime user**, verifies origin HTTP 503 and drains both
-workers. It tags the old code locally, updates Git, repairs code, installs locked
+maintenance **as the runtime user**, verifies origin HTTP 503 and stops the two Laravel workers
+and the GuardDuty results consumer. It tags the old code locally, updates Git, repairs code, installs locked
 Composer dependencies with scripts disabled, repairs source access, runs package discovery as the runtime user, then repairs generated
 leftovers again. The runtime account cannot overwrite source.
 
@@ -183,7 +187,7 @@ migrations and rebuilds caches.
 It reloads FPM, checks dependencies, runs the CLI route/player checker under that
 same runtime identity, verifies the served player bytes and confirms maintenance
 remains active. It then reopens, verifies `/up`, home, login and the public API
-against this instance's loopback origin, and starts/checks both workers. Finally
+against this instance's loopback origin, and starts/checks all three workers. Finally
 it writes the private current-deployment record. No deployment PHP runs as root.
 
 Deployment performs no logical dump, S3 backup upload/pruning or automatic
@@ -194,7 +198,7 @@ previous assets for recovery; operators should remove reviewed obsolete local
 staging directories after the recovery retention period to avoid disk exhaustion.
 
 If the build fails before maintenance, the old release stays online. Failure
-after maintenance requests closure and stops both workers, including failures
+after maintenance requests closure and stops all three workers, including failures
 after reopening. A bootstrap-independent maintenance fallback handles broken
 Composer/application bootstrap, preserving the supplied atomic maintenance-file
 replacement and verifying HTTP 503. Inspect warnings and block ingress if closure

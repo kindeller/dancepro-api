@@ -23,7 +23,7 @@ with (root / 'calls').open('a') as out:
     out.write(json.dumps([name, *args]) + '\n')
 state_path = root / 'state.json'
 state = json.loads(state_path.read_text())
-workers = ['dancepro-queue.service', 'dancepro-programmes.service']
+workers = ['dancepro-queue.service', 'dancepro-programmes.service', 'dancepro-guardduty-results.service']
 def save(): state_path.write_text(json.dumps(state))
 def emit(value): print(value)
 if name == 'id':
@@ -112,16 +112,19 @@ elif name == 'sudo':
     os.execv(command[0], command)
 elif name == 'systemctl':
     if args[:1] == ['show']:
-        if '--property=LoadState' in args: emit('loaded')
+        if '--property=LoadState' in args:
+            emit('not-found' if scenario == 'missing-consumer' and args[1] == 'dancepro-guardduty-results.service' else 'loaded')
         elif '--property=ActiveState' in args: emit('active' if state.get(args[1]) else 'inactive')
         elif '--property=Result' in args: emit('timeout' if scenario == 'stop-timeout' else 'success')
     elif args[:1] == ['stop']:
+        assert args[1:] == workers
         for worker in workers: state[worker] = False
         save()
     elif args[:1] == ['start']:
         assert not (root / 'storage/framework/down').exists()
         assert state.get('activated')
         if scenario == 'worker-start': sys.exit(1)
+        assert args[1:] == workers
         for worker in workers: state[worker] = True
         save()
     elif args[:1] == ['is-active'] and args[-1] in workers: sys.exit(0 if state.get(args[-1]) else 1)
@@ -158,6 +161,11 @@ class HostConfigurationTest(unittest.TestCase):
         for unit in (deploy / 'systemd').glob('*.service'):
             self.assertIn('User=dancepro\n', unit.read_text())
             self.assertIn('/usr/bin/php artisan ', unit.read_text())
+        consumer = (deploy / 'systemd/dancepro-guardduty-results.service').read_text()
+        self.assertIn('ExecStart=/usr/bin/php artisan uploads:guardduty-results\n', consumer)
+        self.assertIn('ConditionPathExists=!/var/www/dancepro-api/storage/framework/down', consumer)
+        for action in ['stop', 'start']:
+            self.assertIn(f'systemctl {action} dancepro-queue.service dancepro-programmes.service dancepro-guardduty-results.service\n', sudoers)
         scheduler = (deploy / 'systemd/dancepro-scheduler.service').read_text()
         self.assertIn('--shared --nonblock', scheduler)
         self.assertIn('/var/lock/dancepro-deploy.lock', scheduler)
@@ -203,7 +211,7 @@ class DeploymentLifecycleTest(unittest.TestCase):
         script = script.replace('export PATH="/usr/local/sbin:', f'export PATH="{self.app}/bin:/usr/local/sbin:')
         self.script = self.app / 'scripts/dancepro-deploy.sh'
         self.script.write_text(script)
-        self.workers = ['dancepro-queue.service', 'dancepro-programmes.service']
+        self.workers = ['dancepro-queue.service', 'dancepro-programmes.service', 'dancepro-guardduty-results.service']
         (self.app / 'state.json').write_text(json.dumps(dict.fromkeys(self.workers, True)))
         self.env = {**os.environ, 'FAKE_APP': str(self.app), 'DANCEPRO_APP_DIR': str(self.app),
                     'DANCEPRO_DEPLOY_USER': 'fixture-deployer', 'DANCEPRO_RUNTIME_USER': 'fixture-runtime',
@@ -313,7 +321,7 @@ class DeploymentLifecycleTest(unittest.TestCase):
         self.assertEqual(self.script.read_text(), 'exit 99\n')
 
     def test_rejected_targets_and_builds_leave_old_release_online(self):
-        for scenario in ['migration-profile', 'status-error', 'wrong-branch', 'off-branch', 'diverged', 'build', 'invalid-build']:
+        for scenario in ['missing-consumer', 'migration-profile', 'status-error', 'wrong-branch', 'off-branch', 'diverged', 'build', 'invalid-build']:
             with self.subTest(scenario=scenario):
                 (self.app / 'calls').unlink(missing_ok=True)
                 result = self.run_deploy(scenario)

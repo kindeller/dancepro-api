@@ -31,7 +31,7 @@ check 'Node >=24' node -e 'process.exit(Number(process.versions.node.split(".")[
 check 'npm >=10' test "$(npm --version | cut -d. -f1)" -ge 10
 /usr/bin/php scripts/check-production-runtime.php || errors=$((errors + 1))
 if [[ "${1:-}" == --live ]]; then
-    for unit in nginx php-fpm dancepro-queue dancepro-programmes dancepro-scheduler.timer; do
+    for unit in nginx php-fpm dancepro-queue dancepro-programmes dancepro-guardduty-results dancepro-scheduler.timer; do
         check "$unit enabled" systemctl is-enabled --quiet "$unit"
         check "$unit active" systemctl is-active --quiet "$unit"
     done

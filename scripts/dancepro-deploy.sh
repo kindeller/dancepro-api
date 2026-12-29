@@ -28,7 +28,7 @@ readonly EXPECTED_REMOTE_URL="${DANCEPRO_EXPECTED_REMOTE_URL:-https://github.com
 readonly LOCK_FILE="${DANCEPRO_DEPLOY_LOCK_FILE:-/var/lock/dancepro-deploy.lock}"
 readonly LOG_DIR="${DANCEPRO_DEPLOY_LOG_DIR:-/var/log/dancepro-deploy}"
 readonly BRANCH=management-hub-mobile-api
-readonly WORKER_SERVICES=(dancepro-queue.service dancepro-programmes.service)
+readonly WORKER_SERVICES=(dancepro-queue.service dancepro-programmes.service dancepro-guardduty-results.service)
 VALIDATION_OPTIONS=()
 DRY_RUN=false
 FIRST=false
@@ -329,7 +329,7 @@ permissions code
 permissions generated
 artisan down --render=errors.503
 http_check / closed || fail 'Maintenance response not verified; checkout was not changed.'
-log 'Drain both queue workers before activation'
+log 'Stop queue workers and GuardDuty consumer before activation'
 sudo -n /usr/bin/systemctl stop "${WORKER_SERVICES[@]}"
 for service in "${WORKER_SERVICES[@]}"; do
     [[ "$(/usr/bin/systemctl show "$service" --property=ActiveState --value)" == inactive ]] || fail "Worker did not stop: $service"

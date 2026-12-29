@@ -2,6 +2,6 @@
 # with scripts/dancepro-deploy.sh. No wildcard or arbitrary service privileges.
 dancepro-deploy ALL=(dancepro) NOPASSWD: /usr/bin/php /var/www/dancepro-api/artisan *
 dancepro-deploy ALL=(dancepro) NOPASSWD: /usr/bin/php /var/www/dancepro-api/scripts/check-deployment.php /var/www/dancepro-api
-dancepro-deploy ALL=(root) NOPASSWD: /usr/bin/systemctl stop dancepro-queue.service dancepro-programmes.service
-dancepro-deploy ALL=(root) NOPASSWD: /usr/bin/systemctl start dancepro-queue.service dancepro-programmes.service
+dancepro-deploy ALL=(root) NOPASSWD: /usr/bin/systemctl stop dancepro-queue.service dancepro-programmes.service dancepro-guardduty-results.service
+dancepro-deploy ALL=(root) NOPASSWD: /usr/bin/systemctl start dancepro-queue.service dancepro-programmes.service dancepro-guardduty-results.service
 dancepro-deploy ALL=(root) NOPASSWD: /usr/bin/systemctl reload php-fpm.service

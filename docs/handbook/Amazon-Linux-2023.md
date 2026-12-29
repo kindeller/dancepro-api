@@ -3,7 +3,7 @@
 Use this procedure for the dedicated x86_64 host. The earlier Ubuntu installation
 commands do not apply. Keep public ingress and GitHub delivery closed throughout
 commissioning. Run each block separately and stop on any failure. The V3 host has
-913 MiB RAM, 4 GiB swap and a 40 GiB root disk. Allow for two PHP workers, FPM,
+913 MiB RAM, 4 GiB swap and a 40 GiB root disk. Allow for three PHP workers, FPM,
 the Vite build and retained staging directories. Check available memory and disk
 before each build and load-test OCR and ZIP jobs before launch. Resize or move
 builds off-host if necessary. These scripts do not resize storage, create swap,
@@ -205,6 +205,31 @@ release on an isolated host and database first. Keep both rehearsal profiles
 pointed at the same isolated instance. Review failures before retrying as
 MySQL can commit DDL even when a later step fails.
 
+## Existing host GuardDuty consumer
+
+The two Laravel queue workers cannot process the raw EventBridge messages
+on the GuardDuty SQS queue. Use exactly one supervised results consumer on
+the V3 host. Check for an existing supervisor or manually started instance
+before adding the unit. Do not rerun the first-install bootstrap.
+
+During a controlled upgrade, keep GitHub delivery disabled and hold the
+deployment lock. Stop any existing consumer before changing the checkout.
+After adopting the reviewed release, verify the plan, intake prefix, queue,
+database schema and application configuration against the
+[upload procedure](V3-S3-Uploads.md#guardduty-intake-and-release).
+
+As administrator, compare the installed sudoers file with the reviewed
+template. Preserve any unrelated local rules. Verify the unit using
+`systemd-analyze verify deploy/production/systemd/dancepro-guardduty-results.service`
+and validate the sudoers candidate with `visudo -cf`. Install the reviewed
+unit in `/etc/systemd/system/` as root with mode 0644. Update the exact
+start and stop grants in `/etc/sudoers.d/dancepro` using `visudo` and
+verify the complete policy with `visudo -c`. Run `systemctl daemon-reload`
+and enable the unit. Start it only after maintenance clears, alongside
+the two application workers. Confirm the private test can process a real
+scan result before enabling automated delivery. An active process alone
+does not confirm the scan plan or EventBridge delivery.
+
 ## Commissioning
 
 Keep services stopped. As dancepro-deploy in the checkout, after approval of
@@ -239,7 +264,7 @@ curl --fail --noproxy '*' --resolve YOUR_V3_HOSTNAME:443:127.0.0.1 \
 After successful checks, as administrator run
 
 ```bash
-sudo systemctl enable --now dancepro-queue dancepro-programmes dancepro-scheduler.timer
+sudo systemctl enable --now dancepro-queue dancepro-programmes dancepro-guardduty-results dancepro-scheduler.timer
 sudo -Hu dancepro-deploy bash /var/www/dancepro-api/scripts/dancepro-doctor.sh --live
 sudo journalctl -u dancepro-scheduler.service --since '5 minutes ago'
 ```
@@ -252,7 +277,7 @@ those checks and the [launch checklist](Production-Launch-Checklist.md) pass.
 ## Recovery
 
 Keep traffic closed after a failed first install. For a failed live update,
-verify maintenance returns 503, stop the timer and both workers, and ensure no
+verify maintenance returns 503, stop the timer and all three workers, and ensure no
 scheduler invocation or deployment is running. Inspect the private deploy log,
 recorded previous commit, retained assets and migration status. Take the
 exclusive deploy lock during manual repair. The local tag references code only.

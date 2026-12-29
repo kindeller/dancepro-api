@@ -35,7 +35,7 @@ esac
 source /etc/os-release
 [[ "$ID" == amzn && "$VERSION_ID" == 2023 && "$(uname -m)" == x86_64 ]] || fail 'Requires Amazon Linux 2023 x86_64.'
 cd "$(dirname "$(realpath "$0")")/../deploy/production"
-for unit in nginx php-fpm dancepro-queue dancepro-programmes dancepro-scheduler.timer dancepro-scheduler.service; do
+for unit in nginx php-fpm dancepro-queue dancepro-programmes dancepro-guardduty-results dancepro-scheduler.timer dancepro-scheduler.service; do
     if systemctl is-active --quiet "$unit"; then fail "First installation only. $unit is active."; fi
 done
 
