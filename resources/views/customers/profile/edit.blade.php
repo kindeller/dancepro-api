@@ -57,7 +57,7 @@
                 </div></fieldset>
                 <fieldset class="profile-fieldset"><legend>Contact details</legend><div class="profile-fields">
                 <label>Phone<input name="phone" required type="tel" maxlength="40" autocomplete="tel" value="{{ old('action') === 'details' ? old('phone') : $profilePhone }}"></label>
-                <label>Account email<input name="email" type="email" required maxlength="255" autocomplete="email" value="{{ old('action') === 'details' ? old('email') : $account->email }}" data-account-email data-current-email="{{ $account->email }}"></label>
+                <label>Account email<input name="email" type="email" required maxlength="255" autocomplete="email" value="{{ old('action') === 'details' ? old('email') : $account->email }}" @readonly(request()->attributes->has('support_session')) data-account-email data-current-email="{{ $account->email }}"></label>
                 <div class="profile-full-row" data-email-confirmation hidden>
                     <label>Current password<input type="password" name="current_password" autocomplete="current-password" data-email-password></label>
                     <p class="meta">Confirm your password to change your email. We'll email the new address a confirmation link. Keep signing in with your current address until you confirm the change.</p>

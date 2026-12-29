@@ -16,6 +16,7 @@ class CustomerMedia
         $data = $this->competitions->events($user);
         $profile = $this->profile->forUser($user);
         $purchases = $this->purchases->forUser($user);
+        $recommendations = $this->recommendations->forUser($user);
         $examples = $this->reviewExamples->forUser($user);
         $mediaLibrary = [];
         foreach (['photos', 'videos'] as $type) {
@@ -27,8 +28,9 @@ class CustomerMedia
             ->map(fn ($concert) => $concert->event_date->year)->unique()->sortDesc()->values();
 
         return $profile + ['availableEvents' => $data['availableEvents'], 'videoYears' => $videoYears,
-            'recommendations' => $this->recommendations->forUser($user), 'purchases' => $purchases,
+            'recommendationUnread' => app(RecommendationUnread::class)->counts($user), 'recommendations' => $recommendations, 'recommendedEvents' => $this->recommendations->eventCards($recommendations), 'purchases' => $purchases,
             'mediaLibrary' => $mediaLibrary,
+            'galleryGroups' => app(CustomerGallery::class)->groups($user, $purchases, $examples),
             'creditBalance' => $this->credits->balance($user),
             'events' => $this->events->forUser($user, $profile['studios'], $purchases)];
     }

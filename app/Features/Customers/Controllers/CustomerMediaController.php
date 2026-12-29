@@ -22,10 +22,12 @@ class CustomerMediaController extends Controller
     public function index(CustomerMediaIndexRequest $request, CustomerMedia $media, CustomerAccountMediaSelections $selections): Response
     {
         $notifications = $request->user()->notifications()->latest()->limit(10)->get();
-        $request->user()->unreadNotifications->markAsRead();
+        if (! $request->attributes->has('support_session')) {
+            $request->user()->unreadNotifications->markAsRead();
+        }
         $selectionCounts = $selections->counts($request->user());
 
-        $mediaTab = $request->validated('tab') ?? 'events';
+        $mediaTab = $request->validated('tab') === 'purchases' ? 'gallery' : ($request->validated('tab') ?? 'events');
 
         return response()->view('customers.media.index', $media->forUser($request->user()) + compact('notifications', 'selectionCounts', 'mediaTab'))
             ->header('Cache-Control', 'private, no-store');
@@ -51,7 +53,7 @@ class CustomerMediaController extends Controller
     {
         $count = $add->execute($request->user(), $request->validated('concert_code'), (int) $request->validated('year'));
 
-        return to_route('customer.media.index')->with('status', $count === 1 ? 'Concert video added to My Media.' : "$count concerts added to My Media.");
+        return to_route('customer.media.index', ['tab' => 'gallery'])->with('status', $count === 1 ? 'Concert video added to My Gallery.' : "$count concert videos added to My Gallery.");
     }
 
     public function recommendationThumbnail(CustomerCompetitionsRequest $request, SchedulingEvent $schedulingEvent, string $item, string $photo, CustomerRecommendedMedia $recommendations, CompetitionCustomerPreview $preview): StreamedResponse

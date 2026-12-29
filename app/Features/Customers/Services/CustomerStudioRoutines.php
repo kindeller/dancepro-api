@@ -17,9 +17,9 @@ class CustomerStudioRoutines
         private readonly CustomerDancerNameMatcher $nameMatcher,
     ) {}
 
-    public function forEvent(User $user, SchedulingEvent $event): array
+    public function forEvent(User $user, SchedulingEvent $event, bool $withCovers = true, ?array $galleryData = null): array
     {
-        $data = $this->gallery->browse($event, null);
+        $data = $galleryData ?? $this->gallery->browse($event, null, withFolderCovers: false);
         $studios = app(FamilyGalleryAccess::class)->studios($user)
             ->where(fn ($query) => $query->whereNotNull('access_verified_at')->orWhereNotNull('membership_confirmed_at'))->whereHas('studio', fn ($query) => $query->where('status', 'active'))
             ->with('studio')->get()->pluck('studio')->sortBy('name')->values();
@@ -55,7 +55,9 @@ class CustomerStudioRoutines
                     'day' => $day['label'] ?? null, 'studio' => $match['studio']->name];
             })->values()->all();
 
-        $routines = app(CompetitionFolderCovers::class)->apply(array_map(fn (array $routine) => $routine + ['kind' => 'item'], $routines), $nodes, $event);
+        if ($withCovers) {
+            $routines = app(CompetitionFolderCovers::class)->apply(array_map(fn (array $routine) => $routine + ['kind' => 'item'], $routines), $nodes, $event);
+        }
 
         return ['event' => $event, 'routines' => $routines, 'studios' => $studios,
             'title' => $data['presentation']['title']];

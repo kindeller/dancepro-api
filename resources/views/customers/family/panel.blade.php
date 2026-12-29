@@ -52,7 +52,15 @@
     document.querySelectorAll('.family-form').forEach(form => {
         const email = form.querySelector('[data-family-email]');
         const search = form.querySelector('[data-family-search]');
+        const save = form.querySelector('[data-family-save]');
+        const savedValues = JSON.parse(form.dataset.savedValues);
+        const editableFields = [...form.querySelectorAll('input[name]:not([type=hidden]), textarea[name], select[name]')]
+            .filter(field => !field.disabled && !field.readOnly);
         const update = () => {
+            save.disabled = !editableFields.some(field => {
+                const current = field.type === 'checkbox' ? field.checked : field.value;
+                return current !== savedValues[field.name];
+            });
             const accountAccess = ['can_view_media','can_purchase'].some(name => form.querySelector(`input[type=checkbox][name=${name}]`).checked);
             form.querySelector('[data-family-browse]').hidden = !accountAccess;
             const dancer = form.querySelector('input[type=checkbox][name=is_dancer]').checked;
@@ -68,13 +76,14 @@
                     || Number(form.querySelector('input[type=checkbox][name=can_purchase]').checked) !== Number(form.dataset.originalPurchase);
                 const invite = required && form.dataset.invitationState !== 'active'
                     && (form.dataset.invitationState !== 'pending' || changed);
-                const save = form.querySelector('[data-family-save]');
                 save.textContent = invite ? 'Save & send invite' : save.dataset.defaultLabel;
                 if (required && !input.value && email.closest('details')) email.closest('details').open = true;
             }
         };
         form.addEventListener('change', update);
         form.addEventListener('input', update);
+        form.addEventListener('reset', () => requestAnimationFrame(update));
+        form.addEventListener('submit', event => { if (save.disabled) event.preventDefault(); });
         form.addEventListener('invalid', event => { const details = event.target.closest('details'); if (details) details.open = true; }, true);
         update();
     });

@@ -12,6 +12,8 @@
 @endphp
 @section('headerParentUrl', $headerParentUrl)
 
+@include('components.gallery-image-loading')
+
 @push('styles')
 <style>
     .gallery-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-bottom: 24px; }
@@ -19,13 +21,19 @@
     .gallery-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; align-items: start; }
     .gallery-photo { display: block; overflow: hidden; padding: 0; cursor: zoom-in; }
     .gallery-photo img { display: block; width: 100%; height: auto; }
-    .gallery-products { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,270px)); gap:14px; margin:6px 0 32px; }
+    .gallery-products { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin:6px 0 32px; }
     .gallery-product { display:flex; flex-direction:column; align-items:center; min-height:220px; padding:22px 18px 17px; text-align:center; border-color:#d0e0e8; box-shadow:0 12px 28px #112c3a0a; }
+    .gallery-product-package { position:relative; border:2px solid #078bc4; background:#f0faff; box-shadow:0 12px 28px #078bc418; }
+    .gallery-product-badge { position:absolute; top:12px; right:14px; padding:4px 10px; border-radius:20px; background:#078bc4; color:#fff; font-size:12px; font-weight:800; line-height:1.25; }
+    .gallery-discount-tiers { width:100%; margin:0 0 12px; padding:0; list-style:none; text-align:left; }
+    .gallery-discount-tiers li { display:flex; justify-content:space-between; gap:10px; padding:6px 0; border-bottom:1px solid #e3ebef; font-size:13px; color:#53656e; }
+    .gallery-discount-tiers strong { color:#087bab; }
     .gallery-product-symbol { display:grid; place-items:center; width:52px; height:52px; margin-bottom:13px; border-radius:15px; background:#e5f6fd; color:#087bab; }
     .gallery-product-symbol svg { width:29px; height:29px; }
     .gallery-product h3 { max-width:220px; min-height:46px; margin:0 0 4px; font-size:17px; line-height:1.32; }
     .gallery-product-price { margin:0 0 3px; color:#087bab; font-size:22px; font-weight:850; }
-    .gallery-product-note { min-height:21px; margin:0 0 12px; color:var(--muted); font-size:12px; }
+    .gallery-product-note { min-height:21px; margin:0 0 12px; color:var(--muted); font-size:13px; line-height:1.55; }
+    .gallery-product-order { margin:0 0 16px; color:#285068; font-size:12px; line-height:1.5; }
     .gallery-product-actions { display:flex; gap:10px; margin-top:auto; }
     .gallery-product-actions form { margin:0; }
     .gallery-product-actions form[data-selection-kind="favourite"],.gallery-product-actions [data-start-selection="favourite"] { order:1; }
@@ -87,7 +95,8 @@
     .gallery-viewer-controls button { min-height: 40px; border: 1px solid #52636c; border-radius: 7px; background: #24323a; color: #fff; cursor: pointer; font: inherit; font-weight: 700; padding: 8px 12px; }
     .gallery-viewer-controls button:disabled { opacity: .4; cursor: default; }
     @media (hover:none) { .gallery-photo-actions { opacity:1; } }
-    @media (max-width: 650px) { .gallery-products { grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); } .gallery-photos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; } .gallery-individual-heading { display:block; } .gallery-viewer-bar { flex-wrap:wrap; } }
+    @media (max-width: 1000px) { .gallery-products { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media (max-width: 650px) { .gallery-products { grid-template-columns:1fr; } .gallery-photos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; } .gallery-individual-heading { display:block; } .gallery-viewer-bar { flex-wrap:wrap; } }
 </style>
 @endpush
 
@@ -107,6 +116,11 @@
     $pricingItemUuid = ($selected['kind'] ?? null) === 'item' ? $selected['uuid'] : null;
     $photoPrice = $mediaPricing->competitionPrice($event, 'competition_photo', $pricingItemUuid);
     $photoPriceText = '$'.number_format($photoPrice / 100, 2);
+    $commerceSettings = app(\App\Features\Media\Services\MediaCommerceSettings::class);
+    $bulkDiscountTiers = collect(range(1, 4))->map(fn (int $tier) => [
+        'threshold' => (int) $commerceSettings->get("bulk_{$tier}_threshold"),
+        'percent' => (int) $commerceSettings->get("bulk_{$tier}_percent"),
+    ])->filter(fn (array $tier) => $tier['percent'] > 0);
 @endphp
 <section class="hero"><div class="container">@include('customers._heading', ['headingImageUrl' => $event->logoUrl() ?? $event->crewLogoUrl(), 'eyebrow' => $eventCode ?: 'Competition media', 'heading' => $title, 'description' => 'Browse your event’s released photos and videos.'])</div></section>
 <section class="section" id="gallery-content"><div class="container">
@@ -119,10 +133,11 @@
     @endphp
     <x-gallery-breadcrumbs :items="$galleryBreadcrumbs" />
     @if(!$selected)<h2>Browse the event</h2>@elseif($selected['kind'] !== 'item')<h2>{{ $selected['label'] }}</h2>@endif
+    @if(($selected['kind'] ?? null) === 'item')<h2 @if(in_array($selected['uuid'], $unseenRoutines ?? [], true)) data-recommended-routine="{{ $selected['uuid'] }}" data-recommendation-mark-visible="true" @endif>{{ $selected['label'] }}</h2>@endif
     @if($children)
         <div class="gallery-navigation-grid">
             @foreach($children as $child)
-                <x-gallery-navigation-card class="gallery-folder" :title="$child['label']" :image="($child['cover_uuid'] ?? null) ? route($competitionRoutes['image'], ['schedulingEvent' => $event, 'photo' => $child['cover_uuid'], 'size' => 'cover']) : null" :subtitle="$child['kind'] === 'item' ? 'Routine' : ($child['kind'] === 'day' ? 'Day' : 'Section')" :href="route($competitionRoutes['show'], ['schedulingEvent' => $event, 'folder' => $child['uuid']]).'#gallery-content'" :action="'View '.($child['kind'] === 'item' ? 'routine' : strtolower($child['kind']))" />
+                <x-gallery-navigation-card class="gallery-folder" :unseen="in_array($child['uuid'], $unseenRoutines ?? [], true)" data-recommended-routine="{{ $child['uuid'] }}" :title="$child['label']" :image="($child['cover_uuid'] ?? null) ? route($competitionRoutes['image'], ['schedulingEvent' => $event, 'photo' => $child['cover_uuid'], 'size' => 'cover']) : null" :subtitle="$child['kind'] === 'item' ? 'Routine' : ($child['kind'] === 'day' ? 'Day' : 'Section')" :href="route($competitionRoutes['show'], ['schedulingEvent' => $event, 'folder' => $child['uuid']]).'#gallery-content'" :action="'View '.($child['kind'] === 'item' ? 'routine' : strtolower($child['kind']))" />
             @endforeach
         </div>
     @elseif($photos && $photos->isNotEmpty())
@@ -136,21 +151,22 @@
         </svg>
         @php
             $products = [
-                ['product' => 'individual_photos', 'icon' => 'single-photo', 'title' => 'Individual photos', 'price' => $photoPrice, 'note' => 'Choose your favourite shots'],
-                ['product' => 'routine_photos', 'icon' => 'camera', 'title' => 'All photos from this routine', 'price' => $mediaPricing->competitionPrice($event, 'competition_routine_photos', $selected['uuid']), 'note' => 'Every photo in this routine'],
-                ['product' => 'routine_package', 'icon' => 'package', 'title' => 'Photos + video package', 'price' => $packagePrice, 'note' => $videoAvailable ? 'Photos and the routine video' : 'Video included when ready'],
+                ['product' => 'individual_photos', 'icon' => 'single-photo', 'title' => 'Individual photos', 'price' => $photoPrice, 'note' => 'Big smiles, beautiful lines and moments to treasure. Choose your favourite photos from this routine and keep the memories.', 'order' => 'Click the cart icon below to select several photos, or add them one at a time from the gallery.'],
+                ['product' => 'routine_video', 'icon' => 'video', 'title' => 'Individual video', 'price' => $mediaPricing->competitionPrice($event, 'competition_routine_video', $selected['uuid']), 'note' => 'Relive the excitement from start to finish! Download the full video of this routine and enjoy the performance again and again.', 'order' => 'Click the cart icon below to add this routine’s video to your order.'],
+                ['product' => 'routine_package', 'icon' => 'package', 'title' => 'Photo & video package', 'price' => $packagePrice, 'note' => 'The complete keepsake! Take home every photo and the full video of this routine together in one package.', 'order' => 'Click the cart icon below to add the photo and video package for this routine.'],
             ];
-            $products[] = ['product' => 'routine_video', 'icon' => 'video', 'title' => 'Individual video from this routine', 'price' => $mediaPricing->competitionPrice($event, 'competition_routine_video', $selected['uuid']), 'note' => $videoAvailable ? 'The full routine video' : 'Available when the video is ready'];
         @endphp
         <div class="gallery-products" aria-label="Routine products">
             @foreach($products as $product)
                 @php($selection = $product['product'] === 'individual_photos' ? null : $shopping['selections']->first(fn ($item) => $item->item_uuid === $selected['uuid'] && $item->product === $product['product']))
                 @php($ownedProduct = $product['product'] === 'routine_photos' ? isset($shopping['owned']['routine_photos'][$selected['uuid']]) : ($product['product'] === 'routine_video' ? isset($shopping['owned']['routine_videos'][$selected['uuid']]) : ($product['product'] === 'routine_package' ? isset($shopping['owned']['packages'][$selected['uuid']]) : false)))
-                <article class="card gallery-product">
+                <article class="card gallery-product {{ $product['product'] === 'routine_package' ? 'gallery-product-package' : '' }}">
+                    @if($product['product'] === 'routine_package')<span class="gallery-product-badge">Best value</span>@endif
                     <span class="gallery-product-symbol" aria-hidden="true"><svg class="gallery-icon-button-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><use href="#gallery-{{ $product['icon'] }}"/></svg></span>
                     <h3>{{ $product['title'] }}</h3>
                     <p class="gallery-product-price">${{ number_format($product['price'] / 100) }}@if($product['product'] === 'individual_photos') <span style="font-size:14px;font-weight:700">each</span>@endif</p>
                     <p class="gallery-product-note">{{ $product['note'] }}</p>
+                    @if(!$ownedProduct)<p class="gallery-product-order">{{ $product['order'] }}</p>@endif
                     @if($ownedProduct)<p class="gallery-product-note"><strong>✓ Already owned</strong> · available in My Media</p>@endif
                     <div class="gallery-product-actions">
                         @if($product['product'] === 'individual_photos')
@@ -160,7 +176,7 @@
                         <form method="post" action="{{ route($competitionRoutes['selection'], $event) }}" data-selection-form data-selection-kind="cart" data-selection-label="{{ $product['title'] }}" data-selection-price="${{ number_format($product['price'] / 100) }}">@csrf
                             <input type="hidden" name="item_uuid" value="{{ $selected['uuid'] }}"><input type="hidden" name="product" value="{{ $product['product'] }}">
                             <input type="hidden" name="action" value="{{ $selection?->in_cart ? 'remove' : 'add' }}">
-                            <button class="gallery-icon-button {{ $selection?->in_cart ? 'is-selected' : '' }}" type="submit" data-tooltip="{{ $ownedProduct ? 'Already owned' : ($product['product'] === 'routine_video' && !$videoAvailable ? 'Available when video is ready' : ($selection?->in_cart ? 'Remove from cart' : 'Add to cart · $'.number_format($product['price'] / 100))) }}" aria-label="{{ $ownedProduct ? $product['title'].' already owned' : ($product['product'] === 'routine_video' && !$videoAvailable ? 'Video available for cart when ready' : ($selection?->in_cart ? 'Remove '.$product['title'].' from cart' : 'Add '.$product['title'].' to cart')) }}" aria-pressed="{{ $selection?->in_cart ? 'true' : 'false' }}" @disabled($ownedProduct || ($product['product'] === 'routine_video' && !$videoAvailable))><svg viewBox="0 0 24 24"><use href="#gallery-cart"/></svg></button>
+                            <button class="gallery-icon-button {{ $selection?->in_cart ? 'is-selected' : '' }}" type="submit" data-tooltip="{{ $ownedProduct ? 'Already owned' : ($selection?->in_cart ? 'Remove from cart' : 'Add to cart · $'.number_format($product['price'] / 100)) }}" aria-label="{{ $ownedProduct ? $product['title'].' already owned' : ($selection?->in_cart ? 'Remove '.$product['title'].' from cart' : 'Add '.$product['title'].' to cart') }}" aria-pressed="{{ $selection?->in_cart ? 'true' : 'false' }}" @disabled($ownedProduct)><svg viewBox="0 0 24 24"><use href="#gallery-cart"/></svg></button>
                         </form>
                         <form method="post" action="{{ route($competitionRoutes['selection'], $event) }}" data-selection-form data-selection-kind="favourite" data-selection-label="{{ $product['title'] }}">@csrf
                             <input type="hidden" name="item_uuid" value="{{ $selected['uuid'] }}"><input type="hidden" name="product" value="{{ $product['product'] }}">
@@ -171,8 +187,16 @@
                     </div>
                 </article>
             @endforeach
+            @if($bulkDiscountTiers->isNotEmpty())
+                <aside class="card gallery-product" aria-label="Bulk discounts">
+                    <span class="gallery-product-symbol" aria-hidden="true" style="font-size:25px;font-weight:850">%</span>
+                    <h3>Bulk discounts</h3>
+                    <ul class="gallery-discount-tiers">@foreach($bulkDiscountTiers as $tier)<li><span>Spend ${{ number_format($tier['threshold'] / 100, 0) }}</span><strong>Save {{ $tier['percent'] }}%</strong></li>@endforeach</ul>
+                    <p class="gallery-product-note">More memories, more savings! Your discount is applied automatically to photos, videos and packages from this event.</p>
+                </aside>
+            @endif
         </div>
-        <div class="gallery-individual-heading"><h2>Choose your photos</h2><p>Use the icons on a photo for one, or the Individual photos card above to select several.</p></div>
+        <div class="gallery-individual-heading"><h2>Choose your photos</h2><p>Click a photo for a closer look, or use its cart icon to add it to your order.</p></div>
         <form class="gallery-selection-bar" id="gallery-selection-bar" method="post" action="{{ route($competitionRoutes['batch'], $event) }}" hidden>@csrf
             <input type="hidden" name="item_uuid" value="{{ $selected['uuid'] }}"><input type="hidden" name="action" id="gallery-selection-action" value="add">
             <strong id="gallery-selection-count" role="status">0 photos selected on this page</strong>
@@ -187,12 +211,12 @@
                 @php($photoInCart = $shopping['selections']->first(fn ($selection) => $selection->photo_uuid === $photo->uuid && $selection->in_cart))
                 @php($photoOwned = isset($shopping['owned']['routine_photos'][$selected['uuid']]) || isset($shopping['owned']['keys']['photo:'.$photo->uuid]))
                 <div class="gallery-photo-tile" data-photo-uuid="{{ $photo->uuid }}">
-                    <div class="gallery-photo-frame">
+                    <div class="gallery-photo-frame" data-photo-load-frame>
                         <span class="gallery-photo-check" aria-hidden="true">✓</span>
                         <a class="card gallery-photo" href="{{ $previewUrl }}" target="_blank" rel="noopener" data-preview="{{ $previewUrl }}" data-cart="{{ $photoInCart ? 'true' : 'false' }}" data-favourite="{{ $photoFavourite ? 'true' : 'false' }}" aria-label="View watermarked photo from {{ $selected['label'] }}">
                             <img src="{{ route($competitionRoutes['image'], ['schedulingEvent' => $event, 'photo' => $photo->uuid, 'size' => 'thumbnail']) }}" alt="Photo from {{ $selected['label'] }}" loading="lazy">
                         </a>
-                        <div class="gallery-photo-actions">
+                        <div class="gallery-photo-actions" data-photo-load-actions>
                             <form method="post" action="{{ route($competitionRoutes['selection'], $event) }}" data-selection-form data-selection-kind="cart" data-selection-label="this photo" data-selection-price="{{ $photoPriceText }}">@csrf
                                 <input type="hidden" name="item_uuid" value="{{ $selected['uuid'] }}"><input type="hidden" name="photo_uuid" value="{{ $photo->uuid }}"><input type="hidden" name="product" value="photo"><input type="hidden" name="action" value="{{ $photoInCart ? 'remove' : 'add' }}">
                                 <button class="gallery-icon-button {{ $photoInCart ? 'is-selected' : '' }}" type="submit" data-tooltip="{{ $photoOwned ? 'Already owned' : ($photoInCart ? 'Remove from cart' : 'Add to cart · '.$photoPriceText) }}" aria-label="{{ $photoOwned ? 'This photo is already owned' : ($photoInCart ? 'Remove this photo from cart' : 'Add this photo to cart for '.$photoPriceText) }}" aria-pressed="{{ $photoInCart ? 'true' : 'false' }}" @disabled($photoOwned)><svg viewBox="0 0 24 24"><use href="#gallery-cart"/></svg></button>
@@ -210,15 +234,15 @@
             @if($photos->previousPageUrl())<a class="button secondary" href="{{ $photos->previousPageUrl() }}">← Previous photos</a>@endif
             @if($photos->nextPageUrl())<a class="button secondary" href="{{ $photos->nextPageUrl() }}">Next photos →</a>@endif
         </nav>
-        <dialog class="gallery-photo-viewer" id="gallery-photo-viewer" aria-label="Photo preview">
+        <dialog class="gallery-photo-viewer" id="gallery-photo-viewer" aria-label="Photo preview" tabindex="-1">
             <div class="gallery-viewer-inner">
                 <div class="gallery-viewer-bar">
                     <p>Watermarked preview</p>
                     <button class="gallery-viewer-close" type="button" data-close>Close ✕</button>
                 </div>
-                <div class="gallery-viewer-photo-frame">
+                <div class="gallery-viewer-photo-frame" data-photo-load-frame>
                     <img class="gallery-viewer-image" id="gallery-viewer-image" alt="Watermarked photo preview">
-                    <div class="gallery-photo-actions gallery-viewer-actions">
+                    <div class="gallery-photo-actions gallery-viewer-actions" data-photo-load-actions>
                         <form method="post" action="{{ route($competitionRoutes['selection'], $event) }}" data-selection-form data-selection-kind="cart" data-selection-label="this photo" data-selection-price="{{ $photoPriceText }}">@csrf
                             <input type="hidden" name="item_uuid" value="{{ $selected['uuid'] }}"><input type="hidden" name="photo_uuid" data-viewer-photo><input type="hidden" name="product" value="photo"><input type="hidden" name="action" data-viewer-action value="add">
                             <button class="gallery-icon-button" type="submit" data-viewer-cart data-tooltip="Add to cart · {{ $photoPriceText }}" aria-label="Add this photo to cart for {{ $photoPriceText }}"><svg viewBox="0 0 24 24"><use href="#gallery-cart"/></svg></button>
@@ -229,7 +253,7 @@
                         </form>
                     </div>
                 </div>
-                <div class="gallery-viewer-controls"><button type="button" data-previous>← Previous photo</button><button type="button" data-next>Next photo →</button></div>
+                <div class="gallery-viewer-controls"><button type="button" data-previous>← Previous photo</button><span data-photo-position aria-live="polite"></span><button type="button" data-next>Next photo →</button></div>
             </div>
             <div class="gallery-feedback" id="gallery-viewer-feedback" role="status" aria-live="polite" hidden></div>
         </dialog>
@@ -266,6 +290,7 @@
         feedbackTimer = setTimeout(() => { target.hidden = true; }, 4000);
     };
     const syncSelection = data => {
+        if ({{ Illuminate\Support\Js::from(request()->routeIs('customer.*')) }}) window.dispatchEvent(new CustomEvent('dancepro:selection-counts', {detail:data}));
         selectionForms.forEach(form => {
             if (form.elements.product.value !== data.product || (form.elements.photo_uuid?.value || null) !== data.photo_uuid) return;
             const cart = form.dataset.selectionKind === 'cart';
@@ -331,6 +356,7 @@
         } finally {
             button.disabled = false;
             delete form.dataset.saving;
+            if (viewer?.open && viewer.contains(button)) button.focus({preventScroll:true});
         }
     }));
     const picked = new Set();
@@ -395,7 +421,9 @@
     const show = index => {
         current = index;
         const link = links[index];
+        image.closest('[data-photo-load-frame]').classList.remove('is-image-ready');
         image.src = link.dataset.preview;
+        viewer.querySelector('[data-photo-position]').textContent = `${index + 1} / ${links.length}`;
         const photoUuid = link.closest('[data-photo-uuid]').dataset.photoUuid;
         viewer.querySelectorAll('[data-viewer-photo]').forEach(input => { input.value = photoUuid; });
         const cartButton = viewer.querySelector('[data-viewer-cart]');
@@ -423,23 +451,28 @@
         }
         show(index);
         viewer.showModal();
+        viewer.focus({preventScroll:true});
     }));
     const focusPhoto = @json($focusPhoto);
     const focusIndex = links.findIndex(link => link.closest('[data-photo-uuid]').dataset.photoUuid === focusPhoto);
     if (focusIndex >= 0) {
         show(focusIndex);
         viewer.showModal();
+        viewer.focus({preventScroll:true});
     }
     previous.addEventListener('click', () => { if (current > 0) show(current - 1); });
     next.addEventListener('click', () => { if (current < links.length - 1) show(current + 1); });
     viewer.querySelector('[data-close]').addEventListener('click', () => viewer.close());
     viewer.addEventListener('close', () => { image.removeAttribute('src'); links[current]?.focus(); });
     viewer.addEventListener('click', event => { if (event.target === viewer) viewer.close(); });
-    viewer.addEventListener('keydown', event => {
+    document.addEventListener('keydown', event => {
+        if (!viewer.open || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.target.closest('input,textarea,select,[contenteditable="true"]')) return;
         if (event.key === 'Escape') { event.preventDefault(); viewer.close(); return; }
-        if (event.key === 'ArrowLeft' && current > 0) { event.preventDefault(); show(current - 1); }
-        if (event.key === 'ArrowRight' && current < links.length - 1) { event.preventDefault(); show(current + 1); }
-    });
+        if (event.key === 'ArrowLeft') { event.preventDefault(); if (current > 0) show(current - 1); }
+        if (event.key === 'ArrowRight') { event.preventDefault(); if (current < links.length - 1) show(current + 1); }
+    }, true);
 })();
 </script>
 @endpush
+
+@if(isset($unseenRoutines))@include('customers.competitions.partials.recommendation-seen')@endif

@@ -1,7 +1,12 @@
 @extends('layouts.public', ['title' => 'My Media', 'footerLabel' => 'DancePro Media'])
+@push('styles')
+@include('customers.media._gallery-styles')
+@endpush
+
 @section('content')
 <style>
     .media-section { margin: 0 0 34px; }
+    .media-success-notice { padding:12px 16px;border:1px solid #b9dfc7;border-radius:10px;background:#edf8f0;color:#146c43; }
     .media-section-head { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:18px; }
     .media-section-head h2 { margin:0; }
     .media-tabs { display:inline-flex; gap:4px; padding:4px; border:1px solid var(--line); border-radius:999px; background:#eef4f7; }
@@ -23,6 +28,7 @@
     .add-media-icon svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
     .add-media-studios { display:grid;justify-content:center;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),270px));gap:16px; }
     .add-media-option p { margin-bottom:14px; }
+    .add-media-option .add-media-note { margin:16px 0 0; color:var(--muted); font-size:13px; line-height:1.5; }
     .add-media-option .button { margin-top:8px; }
     .account-credit { display:flex; align-items:center; justify-content:space-between; gap:18px; margin-bottom:22px; padding:18px 20px; border:1px solid #9bdcf4; border-radius:12px; background:#eaf8fd; }
     .account-credit strong { font-size:24px; color:#0879a6; white-space:nowrap; }
@@ -41,8 +47,7 @@
 @include('customers.media._header')
 @include('customers.media._tabs')
 <section class="section"><div class="container">
-    @include('customers.media._actions')
-    @if(session('status'))<p role="status">{{ session('status') }}</p>@endif
+    @if(session('status'))<p class="media-success-notice" role="status">{{ session('status') }}</p>@endif
     @if($notifications->isNotEmpty())<div class="account-notifications" aria-label="Account notifications">@foreach($notifications as $notification)<a class="account-notification" href="{{ $notification->data['url'] ?? route('customer.media.index') }}"><span><strong>{{ $notification->data['title'] ?? 'DancePro update' }}</strong><span class="meta">{{ $notification->data['body'] ?? '' }}</span></span><span aria-hidden="true">→</span></a>@endforeach</div>@endif
     @if($creditBalance > 0)<div class="account-credit"><div><strong style="font-size:16px;color:inherit">Account credit</strong><div class="meta">Available to use on your next DancePro media order.</div></div><strong>${{ number_format($creditBalance / 100, 2) }}</strong></div>@endif
     @if($mediaTab === 'events')
@@ -63,6 +68,7 @@
                         <button class="button">Add competition media</button>
                     </form>
                 @endif
+                <p class="add-media-note">Added events will be available in My Events.</p>
             </section>
             <section class="add-media-option">
                 <div class="add-media-option-head"><span class="add-media-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16v12H4zM8 7l1-3h6l1 3"/><circle cx="12" cy="13" r="3"/></svg></span><h3>View &amp; order Concert photos</h3></div>
@@ -88,38 +94,27 @@
                         <button class="button">Download concert video</button>
                     </form>
                 @endif
+                <p class="add-media-note">Added events will be available in My Events.</p>
             </section>
         </div>
     </section>
+    @if(!empty($recommendedEvents['all']))
     <section class="media-section" aria-labelledby="recommended-heading" data-media-tabs>
-        <div class="media-section-head"><h2 id="recommended-heading">Recommended Media</h2>
-            <div class="media-tabs" role="tablist" aria-label="Recommended media">
-                <button type="button" role="tab" id="recommended-dancers-tab" aria-controls="recommended-dancers" aria-selected="true" data-media-tab="recommended-dancers">My Dancers</button>
-                <button type="button" role="tab" id="recommended-studios-tab" aria-controls="recommended-studios" aria-selected="false" tabindex="-1" data-media-tab="recommended-studios">My Studio</button>
+        <div class="media-section-head"><h2 id="recommended-heading">Recommended competition media</h2>
+            <div class="media-tabs" role="tablist" aria-label="Recommended competition media">
+                @foreach(['all' => 'All', 'dancers' => 'My dancers', 'studios' => 'My studio'] as $group => $label)
+                    <button type="button" role="tab" id="recommended-{{ $group }}-tab" aria-controls="recommended-{{ $group }}" aria-selected="{{ $group === 'all' ? 'true' : 'false' }}" @if($group !== 'all') tabindex="-1" @endif data-media-tab="recommended-{{ $group }}">{{ $label }}</button>
+                @endforeach
             </div>
         </div>
-        @foreach(['dancers' => 'My Dancers', 'studios' => 'My Studio'] as $group => $label)
-            <div id="recommended-{{ $group }}" role="tabpanel" aria-labelledby="recommended-{{ $group }}-tab" @if($group !== 'dancers') hidden @endif>
-                @if(empty($recommendations[$group]))
+        @foreach(['all' => 'All', 'dancers' => 'My dancers', 'studios' => 'My studio'] as $group => $label)
+            <div id="recommended-{{ $group }}" role="tabpanel" aria-labelledby="recommended-{{ $group }}-tab" @if($group !== 'all') hidden @endif>
+                @if(empty($recommendedEvents[$group]))
                     <div class="empty"><p>No ready routines to recommend yet.</p><a href="{{ route('customer.profile.edit', ['tab' => $group === 'dancers' ? 'family' : 'studios']) }}">Check your profile</a></div>
                 @else
                     <div class="compact-media-grid gallery-navigation-grid" data-collapsible-grid>
-                        @foreach($recommendations[$group] as $suggestion)
-                            @php($event = $suggestion['event'])
-                            @if($suggestion['registered'])
-                            <a class="card media-card compact-media-card gallery-navigation-card" href="{{ route('customer.competitions.show', ['schedulingEvent' => $event, 'folder' => $suggestion['routine']['uuid']]) }}">
-                            @else
-                            <button class="card media-card compact-media-card gallery-navigation-card" type="button" data-open-event-access data-event-uuid="{{ $event->uuid }}" data-event-title="{{ $event->name }}">
-                            @endif
-                                <div class="media-card-image gallery-nav-image {{ !$suggestion['photo'] ? 'is-logo' : '' }}">
-                                    @if($suggestion['photo'])<img loading="lazy" src="{{ route('customer.media.recommendations.thumbnail', ['schedulingEvent' => $event, 'item' => $suggestion['routine']['uuid'], 'photo' => $suggestion['photo'], 'size' => 'cover']) }}" alt="Watermarked preview of {{ $suggestion['routine']['label'] }}">
-                                    @elseif($event->crewLogoUrl())<img loading="lazy" src="{{ $event->crewLogoUrl() }}" alt="">
-                                    @else<span>Routine photo coming soon</span>@endif
-                                </div>
-                                <div class="media-card-body gallery-nav-body"><h3 class="gallery-nav-title">{{ $event->name }}</h3><p class="gallery-nav-subtitle" title="{{ $suggestion['routine']['section'] }}">{{ $suggestion['routine']['section'] }}</p><p class="gallery-nav-subtitle" title="{{ $suggestion['routine']['label'] }}">{{ $suggestion['routine']['label'] }}</p>
-                                    </div><div class="gallery-nav-footer"><span class="gallery-nav-action">{{ $suggestion['registered'] ? 'View routine →' : 'Add event login to view →' }}</span>
-                                </div>
-                            @if($suggestion['registered'])</a>@else</button>@endif
+                        @foreach($recommendedEvents[$group] as $suggestion)
+                            @include('customers.media._recommended-event', ['filter' => $group])
                         @endforeach
                     </div>
                     <div class="media-grid-more" data-grid-more hidden><button type="button" aria-expanded="false">View more ↓</button></div>
@@ -128,37 +123,9 @@
         @endforeach
     </section>
     @endif
-    @if($mediaTab === 'purchases')
-    <section class="media-section" aria-labelledby="purchased-heading" data-media-tabs>
-        <div class="media-section-head"><h2 id="purchased-heading">My Purchases</h2>
-            <div class="media-tabs" role="tablist" aria-label="Purchased media">
-                <button type="button" role="tab" id="purchased-photos-tab" aria-controls="purchased-photos" aria-selected="true" data-media-tab="purchased-photos">Photos</button>
-                <button type="button" role="tab" id="purchased-videos-tab" aria-controls="purchased-videos" aria-selected="false" tabindex="-1" data-media-tab="purchased-videos">Videos</button>
-            </div>
-        </div>
-        <p class="meta"><a href="{{ route('customer.media.help') }}#article-guide-download-history">Saving your purchases, download history and access dates</a></p>
-        @foreach(['photos' => 'Photos', 'videos' => 'Videos'] as $type => $label)
-            <div id="purchased-{{ $type }}" role="tabpanel" aria-labelledby="purchased-{{ $type }}-tab" @if($type !== 'photos') hidden @endif>
-                @if(empty($mediaLibrary[$type]))<div class="empty"><p>No purchased {{ strtolower($label) }} are linked to your account yet.</p></div>
-                @else<div class="compact-media-grid gallery-navigation-grid" data-collapsible-grid>
-                    @foreach($mediaLibrary[$type] as $purchase)
-                        @php($event = $purchase['event'])
-                        <a class="card media-card compact-media-card gallery-navigation-card" href="{{ $purchase['can_browse'] ? route('customer.media.library.show', ['kind' => $purchase['kind'], 'event' => $event->uuid]) : route('customer.media.index', ['event' => $event->uuid]).'#add-competition' }}">
-                            <div class="media-card-image gallery-nav-image {{ !($purchase['thumbnail_url'] ?? null) && !($purchase['kind'] === 'concert' && $event->coverImageForDisplay()) ? 'is-logo' : '' }}">
-                                @if($purchase['thumbnail_url'])<img loading="lazy" src="{{ $purchase['thumbnail_url'] }}" alt="">
-                                @elseif($purchase['kind'] === 'concert' && $event->coverImageForDisplay())<img loading="lazy" src="{{ $event->coverImageForDisplay() }}" alt="">
-                                @elseif($purchase['kind'] === 'concert' && $event->studio?->logoUrl())<img loading="lazy" src="{{ $event->studio->logoUrl() }}" alt="">
-                                @elseif($purchase['kind'] === 'competition' && $event->crewLogoUrl())<img loading="lazy" src="{{ $event->crewLogoUrl() }}" alt="">
-                                @else<span>{{ ucfirst($purchase['kind']) }}</span>@endif
-                                @if($purchase['is_preview'])<span class="media-review-badge">Sample</span>@endif
-                            </div>
-                            <div class="media-card-body gallery-nav-body"><h3 class="gallery-nav-title">{{ $purchase['title'] }}</h3><p class="gallery-nav-subtitle">{{ $event->event_date?->format('j M Y') ?? 'Date to be confirmed' }}</p></div><div class="gallery-nav-footer"><span class="gallery-nav-action">{{ $purchase['can_browse'] ? 'View media →' : 'Add event login to view →' }}</span></div>
-                        </a>
-                    @endforeach
-                </div><div class="media-grid-more" data-grid-more hidden><button type="button" aria-expanded="false">View more ↓</button></div>@endif
-            </div>
-        @endforeach
-    </section>
+    @endif
+    @if($mediaTab === 'gallery')
+        @include('customers.media._gallery')
     @endif
     @if($mediaTab === 'events')
     <section class="media-section" aria-labelledby="events-heading">
@@ -169,10 +136,11 @@
             <div class="compact-media-grid gallery-navigation-grid" data-collapsible-grid>
                 @foreach($events as $entry)
                     @php($event = $entry['event'])
-                    @php($externalGallery = $entry['kind'] === 'concert' && $entry['photos'] && !$entry['video'] && !$entry['native_photos'])
-                    @php($eventUrl = $entry['kind'] === 'competition' ? ($entry['gallery'] ? route('customer.competitions.show', $event) : route('customer.media.index', ['event' => $event->uuid]).'#add-competition') : (($entry['native_photos'] ?? false) && !$entry['video'] ? route('customer.concerts.photos.show', $event) : ($externalGallery ? $event->galleryForDisplay() : route('concerts.show', $event))))
+                    @php($externalGallery = $entry['kind'] === 'concert' && $entry['photos'] && !$entry['native_photos'])
+                    @php($eventUrl = $entry['kind'] === 'competition' ? ($entry['gallery'] ? route('customer.competitions.show', $event) : route('customer.media.index', ['event' => $event->uuid]).'#add-competition') : (($entry['native_photos'] ?? false) ? route('customer.concerts.photos.show', $event) : ($externalGallery ? $event->galleryForDisplay() : route('concerts.show', $event))))
                     <a class="card media-card compact-media-card gallery-navigation-card" href="{{ $eventUrl }}" @if($externalGallery) target="_blank" rel="noopener" @endif>
                         <div class="media-card-image gallery-nav-image {{ !($entry['thumbnail_url'] ?? null) && !($entry['kind'] === 'concert' && $event->coverImageForDisplay()) ? 'is-logo' : '' }}">
+                            @if($entry['kind'] === 'competition')<x-recommendation-badge :count="count($recommendationUnread['events'][$event->uuid] ?? [])" :event="$event->uuid" :overlay="true" />@endif
                             @if($entry['kind'] === 'concert' && ($entry['thumbnail_url'] ?? null))<img loading="lazy" src="{{ $entry['thumbnail_url'] }}" alt="">
                             @elseif($entry['kind'] === 'concert' && $event->coverImageForDisplay())<img loading="lazy" src="{{ $event->coverImageForDisplay() }}" alt="">
                             @elseif($entry['kind'] === 'concert' && $event->studio?->logoUrl())<img loading="lazy" src="{{ $event->studio->logoUrl() }}" alt="">
@@ -199,6 +167,7 @@
             <p class="media-access-event" id="media-access-event-name">{{ $accessEvent?->name ?? 'Competition event' }}</p>
             <form method="POST" action="{{ route('customer.competitions.store') }}">@csrf
                 <input type="hidden" name="event_uuid" id="media-access-event-uuid" value="{{ $accessEventUuid }}">
+                <input type="hidden" name="recommendation_filter" id="media-access-recommendation-filter" value="{{ old('recommendation_filter') }}">
                 <label>Event media access code<input type="password" name="login_code" required maxlength="64" autocomplete="off" autofocus></label>
                 @error('event_uuid')<p class="error" role="alert">{{ $message }}</p>@enderror
                 @error('login_code')<p class="error" role="alert">{{ $message }}</p>@enderror
@@ -217,6 +186,7 @@ const accessEventName = document.getElementById('media-access-event-name');
 document.querySelectorAll('[data-open-event-access]').forEach(button => button.addEventListener('click', () => {
     accessEventUuid.value = button.dataset.eventUuid;
     accessEventName.textContent = button.dataset.eventTitle;
+    document.getElementById('media-access-recommendation-filter').value = button.dataset.recommendationFilter || '';
     accessDialog.showModal();
 }));
 document.querySelectorAll('[data-close-event-access]').forEach(button => button.addEventListener('click', () => accessDialog.close()));

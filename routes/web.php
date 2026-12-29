@@ -52,6 +52,7 @@ use App\Features\Customers\Controllers\CustomerMessagesController;
 use App\Features\Customers\Controllers\CustomerOnboardingController;
 use App\Features\Customers\Controllers\CustomerOrderController;
 use App\Features\Customers\Controllers\CustomerProfileController;
+use App\Features\Customers\Controllers\CustomerPurchasedPhotoPreviewController;
 use App\Features\Customers\Controllers\CustomerStudioCommunicationController;
 use App\Features\Customers\Controllers\GuestCompetitionGalleryController;
 use App\Features\Customers\Controllers\GuestConcertGalleryController;
@@ -60,6 +61,7 @@ use App\Features\Customers\Controllers\GuestGalleryController;
 use App\Features\Customers\Controllers\GuestGalleryRegistrationController;
 use App\Features\Customers\Controllers\GuestGallerySelectionController;
 use App\Features\Customers\Controllers\GuestStudioSubscriptionController;
+use App\Features\Customers\Controllers\SeenRecommendedRoutinesController;
 use App\Features\Downloads\Controllers\PublicDownloadController;
 use App\Features\Exceptions\Controllers\AdminExceptionController;
 use App\Features\Families\Controllers\CustomerFamilyController;
@@ -390,6 +392,9 @@ Route::middleware(['auth', 'two-factor.required', 'customer.onboarded'])->prefix
     Route::post('{order}/pay', [CustomerCheckoutController::class, 'pay'])->middleware('throttle:10,1,customer-order-payment')->name('pay');
 });
 Route::middleware(['auth', 'two-factor.required', 'customer.onboarded'])
+    ->get('my/gallery/{entitlement}/assets/{asset}/preview', CustomerPurchasedPhotoPreviewController::class)
+    ->middleware('throttle:120,1')->name('customer.purchases.preview');
+Route::middleware(['auth', 'two-factor.required', 'customer.onboarded'])
     ->get('my/purchases/{entitlement}/assets/{asset}/download', CustomerPurchasedMediaDownloadController::class)
     ->middleware('throttle:30,1')->name('customer.purchases.download');
 
@@ -403,6 +408,8 @@ Route::middleware(['auth', 'two-factor.required', 'customer.onboarded'])->prefix
     Route::post('{schedulingEvent}/selections/photos', [CustomerCompetitionSelectionController::class, 'storePhotos'])->middleware('throttle:30,1')->name('selections.photos.store');
     Route::get('{schedulingEvent}', [CustomerCompetitionController::class, 'show'])->name('show');
     Route::get('{schedulingEvent}/my-dancers', [CustomerCompetitionController::class, 'dancers'])->name('dancers');
+    Route::post('{schedulingEvent}/recommended/seen', SeenRecommendedRoutinesController::class)->name('recommended.seen');
+    Route::get('{schedulingEvent}/recommended', [CustomerCompetitionController::class, 'recommended'])->name('recommended');
     Route::get('{schedulingEvent}/my-studios', [CustomerCompetitionController::class, 'studios'])->name('studios');
     Route::get('{schedulingEvent}/improvisation', [CustomerCompetitionController::class, 'improvisation'])->name('improvisation');
     Route::get('{schedulingEvent}/photos/{photo}', [CustomerCompetitionController::class, 'image'])->whereUuid('photo')->name('image');

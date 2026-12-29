@@ -66,10 +66,32 @@ class CustomerPurchasedMedia
             }
         }
 
+        $folders = [];
+        foreach (['photos', 'videos'] as $type) {
+            foreach ($result[$type] as $key => &$card) {
+                $event = $card['event'];
+                $eventItems = $items->filter(function (OrderItem $item) use ($card, $event): bool {
+                    $collection = $item->mediaCollection ?? $item->mediaAsset?->collection;
+
+                    return $collection && ($card['kind'] === 'concert' ? $collection->concert_id : $collection->competition_id) === $event->id;
+                });
+                $folders[$key] ??= $this->routineFolders($eventItems, $card['kind'], $event);
+                $card['folders'] = $folders[$key];
+            }
+            unset($card);
+        }
+
         return ['photos' => array_values($result['photos']), 'videos' => array_values($result['videos'])];
     }
 
-    public function albumForUser(User $user, string $kind, string $uuid, ?string $routineUuid = null): array
+    public function hasAddedVideo(User $user, string $uuid): bool
+    {
+        $concert = Concert::where('uuid', $uuid)->first();
+
+        return $concert && app(CustomerConcertAccess::class)->allows($user, $concert);
+    }
+
+    public function albumForUser(User $user, string $kind, string $uuid, ?string $routineUuid = null, string $mediaFilter = 'all'): array
     {
         $event = $kind === 'competition'
             ? SchedulingEvent::where('uuid', $uuid)->where('event_type', 'competition')->whereNull('cancelled_at')->firstOrFail()
@@ -79,7 +101,11 @@ class CustomerPurchasedMedia
 
             return $collection && ($kind === 'competition' ? $collection->competition_id : $collection->concert_id) === $event->id;
         });
-        abort_if($items->isEmpty(), 404);
+        $concertVideoUrl = $kind === 'concert' && $event->hasReleasedVideo() && app(CustomerConcertAccess::class)->allows($user, $event)
+            ? route('concerts.show', $event) : null;
+        abort_if($items->isEmpty() && ! $concertVideoUrl, 404);
+        // Concert purchases are one event album, including links from older routine URLs.
+        $routineUuid = $kind === 'concert' ? null : $routineUuid;
 
         $folders = $this->routineFolders($items, $kind, $event);
         $selectedFolder = $routineUuid ? $folders->firstWhere('uuid', $routineUuid) : null;
@@ -87,8 +113,12 @@ class CustomerPurchasedMedia
         $assets = $selectedFolder
             ? $selectedFolder['assets']
             : $folders->flatMap(fn (array $folder) => $folder['assets'])->unique('uuid')->values();
+        if ($mediaFilter !== 'all') {
+            $assets = $assets->filter(fn (MediaAsset $asset) => $asset->media_type->value === ($mediaFilter === 'photos' ? 'photo' : 'video'))->values();
+        }
         $entitlements = $items->flatMap(fn (OrderItem $item) => $item->mediaEntitlements)
-            ->filter(fn ($entitlement) => $entitlement->ready_at !== null && $entitlement->revoked_at === null);
+            ->filter(fn ($entitlement) => $entitlement->ready_at !== null && $entitlement->revoked_at === null)
+            ->sortBy(fn ($entitlement) => $entitlement->expires_at?->timestamp ?? 0);
         $entitlementByAsset = collect();
         foreach ($entitlements as $entitlement) {
             foreach ($entitlement->assets as $asset) {
@@ -102,7 +132,8 @@ class CustomerPurchasedMedia
 
         return ['event' => $event, 'kind' => $kind, 'title' => $title, 'folders' => $folders,
             'selectedFolder' => $selectedFolder, 'assets' => $assets,
-            'entitlementByAsset' => $entitlementByAsset, 'downloads' => $downloads, 'is_preview' => false];
+            'entitlementByAsset' => $entitlementByAsset, 'downloads' => $downloads, 'is_preview' => false,
+            'mediaFilter' => $mediaFilter, 'concertVideoUrl' => $concertVideoUrl];
     }
 
     private function routineFolders(Collection $items, string $kind, SchedulingEvent|Concert $event): Collection
@@ -129,6 +160,11 @@ class CustomerPurchasedMedia
                     ? ($sectionNode['label'] ?? $sectionNode['title'] ?? $collection?->metadata['section_name'] ?? 'Competition routine')
                     : $event->name,
                 'assets' => $assets,
+                'types' => $routineItems->map(fn (OrderItem $item) => $item->item_type === 'video' ? 'videos' : 'photos')->unique()->values()->all(),
+                'downloadable' => $routineItems->flatMap(fn (OrderItem $item) => $item->mediaEntitlements)
+                    ->filter(fn ($entitlement) => $entitlement->ready_at && ! $entitlement->revoked_at && $entitlement->expires_at?->isFuture())
+                    ->flatMap(fn ($entitlement) => $entitlement->assets->map(fn ($asset) => ['asset' => $asset, 'entitlement' => $entitlement]))
+                    ->filter(fn (array $entry) => $assets->contains('id', $entry['asset']->id))->unique('asset.id')->values(),
                 'cover' => $cover,
             ];
         })->sortBy(fn (array $folder) => strtolower($folder['context'].' '.$folder['title']))->values();

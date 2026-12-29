@@ -1,5 +1,305 @@
 # Customer web gallery
 
+## Competition release communications — 3 October 2026
+
+Implemented the owner's guest-only first-section welcome email, visibility-based
+recommended-routine unread hierarchy, full My Events access regression, earlier
+incomplete-section cautions with missing role counts, and **4.3 Media-ready
+messages** with three previews and readiness-gated manual send. Recipient snapshots,
+failed-delivery retries, account preferences/inbox notification and private
+organiser event-only Top Pics/QR/downloads are included. Added the delivery table;
+the local migration passed and rollback removes only that new table.
+
+Verification: 52 focused tests / 710 assertions passed, including navigation,
+preferences, added competitors, empty waivers, changed codes, chronological section
+ordering and 100-photo requests. Desktop/mobile browser checks at 1440px/390px
+passed for three message previews, recipient review, private Top Pics, counted
+badges, visible/off-screen routines and direct routine links, with no page overflow.
+The frontend build, scoped Pint, 750 registered routes and diff checks passed.
+Final full suite passed: **1,265 tests / 14,015 assertions**. Empty unread badges
+were corrected to preserve navigation labels; both menu regressions passed. Browser
+fixtures use fictional data in a rolled-back transaction with mail/queue fakes.
+No real emails were sent. Promo artwork remains deferred; real S3/provider,
+scheduler and default-queue worker checks remain production setup.
+
+Next: review the local 4.3 previews and event wording. Local Mailpit sends only the
+newly requested final messages after commit; production needs the configured
+default-queue worker and the existing minute-by-minute scheduler.
+No branch, commit, push or deployment was requested.
+
+
+## Event tracker extension — 2 October 2026
+
+Competition tracker implementation and verification are recorded in the
+[Event tracker milestone](Concert-Tracker.md). The customer photo/video readiness,
+HOLD, access and delivery rules continue to use their existing sources. Final
+full-suite verification passed: 1,231 tests / 13,529 assertions.
+
+
+## Competition pre-start checks — 2 October 2026
+
+- Only the first competition shift of an event/day requires pre-start checks.
+  Afternoon checks are suppressed when the same event has a morning shift that
+  day, including when the crew member was not assigned to the morning. An
+  afternoon-only day keeps its checks; other days/events and concerts are unchanged.
+- The shared applicability service covers Upcoming shifts, shift details, checklist
+  progress, mobile checklist items and server-side updates. Skipped checks have no
+  panel/dialog or checklist update access; the Clock out step renumbers to 2.
+  Existing completion records are retained.
+- Verification: 44 focused tests / 512 assertions passed. Desktop/mobile browser
+  checks at 1440px/390px confirmed two correctly numbered steps, no checklist
+  dialog and no overflow. Scoped Pint and diff checks passed. The final full
+  suite passed (1,222 tests / 13,465 assertions).
+- Next: review locally. No schema/routes changed for the checklist rule; no
+  commit/push requested.
+
+## Save all schedule times — 2 October 2026
+
+- Schedule inputs now submit together using Save all times at the top/bottom.
+  Both blank fields leave a shift unchanged. Errors are shown beside each row's
+  fields, with entered values retained. The schedule is a readable shared partial.
+- Added a validated event-scoped endpoint/action. Every row is validated before
+  applying changes in a transaction. Arrival/set-down calculations are reused;
+  acknowledgement resets/change summaries run once after all edits. Unchanged
+  saves do not resend reminders. The single-shift endpoint remains compatible.
+- Focused checks passed (18 tests, 210 assertions); final schedule view checks
+  passed (3 tests, 32 assertions). Browser checks at 1440px/390px verified all
+  shift inputs submit together, including a blank pair. Scoped Pint/diff checks
+  passed. Full route list passed. Final edge-case checks passed (4 tests,
+  37 assertions), including custom arrival overrides and unchanged overnight
+  rows. The final full suite passed (1,217 tests, 13,422 assertions). No schema
+  changed.
+- Next: review locally. No commit/push requested.
+
+
+## Crew acknowledgement change summaries — 2 October 2026
+
+- Added a compact blue Changes to review box on crew shift cards/details, with
+  captured old→new material values. Repeated field edits merge, reverted fields
+  drop out, and acknowledgement clears the list. Media handovers stay excluded.
+- Direct time/date/venue/role/leader/setup/equipment edits and booking sync capture
+  values before mutation. Event-wide reminders keep their current behaviour and
+  explain their reason where the crew member's own fields did not change; older
+  unrecorded changes retain the general explanation without invented history.
+- Nullable pending-review JSON migration applied successfully; down behaviour
+  reviewed (only this new column is removed). See the ADR for storage scope.
+- Focused scheduling checks passed (20 tests, 301 assertions); updated snapshot
+  and booking checks passed (12 tests, 105 assertions). Browser/visual checks
+  passed at 1440px/390px for old/new text, compact layout, no overflow and hiding
+  the box after acknowledgement. Scoped Pint/diff checks passed. Full-suite
+  verification is complete. An initial full run caught a Blade syntax error in the
+  prompt cleanup; the shift-action block is now multiline, and the scheduling/
+  timekeeping checks passed (26 tests, 245 assertions). Browser checks also pass
+  with the complete rendered shift card. The final full suite passed (1,213 tests,
+  13,384 assertions). No routes changed.
+- Next: review the completed local changes. No commit/push requested.
+
+
+## Media handover acknowledgement exception — 2 October 2026
+
+- Photos/Videos bring/take/notes changes and removals no longer reset crew
+  acknowledgement or trigger a shift-changed reminder. Existing acknowledgement
+  timestamps and roster status are retained.
+- Real video kit/backdrop changes retain acknowledgement resets. Identical saves
+  and empty removals no longer resend reminders. Other material-change rules
+  remain unchanged. Focused checks passed (22 tests, 324 assertions), including
+  media updates/removals, large-equipment updates/removals, unchanged saves and
+  the existing crew acknowledgement/shift-time workflow. Scoped Pint and diff
+  checks passed. The complete final suite passed (1,209 tests, 13,355 assertions).
+- No routes or schema changed. Next: review the completed local changes.
+  No commit/push requested.
+
+
+## Event Availability Focus bar — 2 October 2026
+
+- Added All events/Studio/Competitions focus, searchable studio selection and
+  competition multi-selection with dates, and an optional actual shift/request
+  day. Existing search, type and status filters remain under More filters.
+- Active chips, result counts and clear actions explain the applied selection.
+  GET URLs retain focus across pagination, full screen and assignment reloads.
+  Hidden selectors are disabled; server handling ignores incompatible selections.
+  Warning and equipment checks retain context outside the focused table.
+- Fixed the user's screenshot feedback: equal field sizes, visually hidden
+  accessibility legends, no duplicate optional label, and dropdowns that extend
+  beyond the card. A Done button closes the competition picker on mobile.
+- Focused scheduling checks passed (20 tests, 224 assertions). Browser checks
+  passed at 1440px and 390px for searchable selectors, multiple events, day,
+  query persistence, hidden selector exclusion, equal field sizing, dropdown
+  visibility and no page overflow. Scoped Pint/diff checks passed. The complete
+  final suite passed (1,206 tests, 13,273 assertions). No routes or database
+  schema changed.
+- Next: review the completed local changes. No commit/push requested.
+
+
+## Event Availability workload warnings and crowns — 2 October 2026
+
+- Draft competition assignments in adjoining half-day slots show an orange ⚠️
+  advisory across roles/events. Published assignments still count as workload
+  context; the indicator is hidden on them, per the user's clarified decision.
+  Concerts, cancelled events and gaps are excluded. Red warnings take priority.
+- Only approved, active Team Leader qualifications valid on the shift date get
+  a crown checkbox, for competitions and concerts. A selected leader hides other
+  candidates until unticked; saving validates eligibility and prevents replacing
+  another leader without clearing them first. Unticking another candidate does
+  not remove the current leader. Selection is serialised by locking the shift.
+- Focused warning/eligibility and existing roster tests passed (15 tests, 200
+  assertions). Browser checks passed for orange cell styling, crown selection,
+  hiding/restoring other candidates, and hiding published cautions. Scoped Pint
+  and diff checks passed. The complete final suite passed (1,201 tests, 13,241
+  assertions).
+- No routes or database schema changed. Next: review the completed local changes.
+  No commit/push requested.
+
+
+## Competition dates and chronological shifts — 2 October 2026
+
+- Competition day inputs show live weekday labels. Event details show the first
+  to last saved competition date, with a single-date/TBC fallback.
+- Removed alphabetical shift sorting. Event relations, admin availability
+  pagination, roster summaries, crew availability and upcoming assignment
+  display place Morning before Afternoon on the same day, even with TBC times.
+- Focused scheduling checks passed (17 tests, 229 assertions). Browser checks
+  passed for existing, added, changed and cleared dates in a negative UTC
+  timezone. Scoped Pint and diff checks passed. The full suite passed (1,197 tests,
+  13,190 assertions).
+- No routes or database schema changed. Next: finish full verification and
+  review locally; no commit or push requested.
+
+
+## Recommended competition event cards — 2 October 2026
+
+- My Media recommendations now use All/My dancers/My studio, with one card per
+  matching competition event. Routine titles are no longer listed on My Media.
+- Event cards open a protected recommendation page containing only the selected
+  source's ready routine cards. All merges both sources without duplicated
+  routines; customers can switch filters or browse the whole event.
+- Registration dialogs retain the selected filter through code verification;
+  unverified accounts still cannot open full media. Existing thumbnail access,
+  name matching, studio assignments and family permissions are preserved. The
+  flat recommendation data remains available to existing API consumers.
+- Focused checks passed (54 tests, 735 assertions); the updated grouping/access
+  fixture passed (1 test, 33 assertions). Browser checks and visual review passed
+  at 1440px/390px, including tab switches, routine cards and locked-event filter
+  persistence. The seeded event-to-routine walkthrough passed (2 tests, 61
+  assertions). Scoped Pint, full route:list and diff checks passed.
+- A photo-release audience test failed on the preceding full run; isolated and
+  combined focused runs passed (5 tests/75 assertions). A later full run passed
+  1,195 tests but still expected an inline routine in the seeded walkthrough;
+  that assertion now checks the event card and its routine page instead. The
+  complete final suite passed (1,196 tests, 13,175 assertions). Next: review the
+  completed local changes. No commit/push requested.
+
+
+## Invoice placement, complimentary email and photo-only events — 2 October 2026
+
+- Invoice list status tags sit at the top right, above the outstanding balance,
+  on desktop and mobile. Yellow invoice status tags retain their colours.
+- Complimentary grant/revocation emails use the existing DancePro branded email
+  shell, with an Open My Gallery action targeting `/my/media?tab=gallery` in both
+  HTML and plain text. Customer conversation replies keep Read and reply links.
+- Photo galleries, My Gallery and My Events only offer concert video actions
+  when the event has a published collection with a visible, available video.
+  Dress rehearsals and bookings without concert videography do not show them;
+  photo purchase access alone never creates a stream link. Read-only inspection
+  of Energy Dance Studio’s actual local Dress Rehearsal confirms no video action.
+- Shared foundation styles explicitly set keyboard focus, text selection and
+  checkbox/radio accents to DancePro blue. Existing warning/notification tags
+  remain yellow. Preview arrows still work during/after cart changes.
+- ZIP inspection: sources are streamed from their recorded storage disk,
+  including S3. Gallery ZIP preparation is currently synchronous and caches
+  archives locally; My Orders ZIPs use the media-archives queue. Live S3 speed,
+  worker/shared storage and large-gallery timeout testing remain rollout work.
+- Verification: focused Sail checks passed (62 tests, 716 assertions), including
+  ZIP content/cache/tracking checks through local and fake S3 disks; two browser
+  preview checks passed. Family-sharing checks passed (5 tests, 45 assertions)
+  after updating its fixture to contain a released video. Invoice tags and the
+  branded email passed desktop/mobile visual checks. Scoped Pint/diff checks
+  passed; the final full suite passed (1,196 tests, 13,175 assertions), including
+  the later recommendation changes. Next: review the completed local changes.
+  No mail sent.
+
+## Invoice tags and shortcut spacing — 2 October 2026
+
+- Studio invoices show Pending/Partial in yellow, Overdue in red and Paid in
+  green. A partial overdue balance shows both tags; processing transactions do
+  not count as paid. Draft/void/test/no-payment-due tags remain neutral.
+- Quick-access icons use equal-width slots, with each notification badge anchored
+  to its icon instead of the label/link. Desktop/mobile geometry checks passed
+  at 1440px, 390px and 320px.
+- Focused tests passed (44 tests, 614 assertions); the full Sail suite passed
+  (1,191 tests, 13,098 assertions). Scoped Pint and diff checks passed. Invoice
+  tags were also checked in the browser at desktop/mobile widths.
+  Next: review both completed local updates. No commit/push requested.
+
+## Admin menu navigation — 2 October 2026
+
+- Visual follow-up: larger cyan section headings/dividers, normal-case destination
+  links with a current-page edge marker, and a separate outlined Back control.
+  Desktop/mobile checks passed; full visual-change Sail suite passed (1,189
+  tests, 13,046 assertions).
+- Follow-up title audit: sentence case throughout the admin menus, matching
+  Crew management/Event management/Website pages/Website events/Messages headings
+  and browser titles; full shortcut names and corrected Add help article title.
+  Proper names, acronyms and entity/action qualifiers are preserved. The final
+  full suite passed (1,190 tests, 13,076 assertions); final targeted checks passed
+  (30 tests, 442 assertions). Browser checks passed at 1440px, 390px and 320px,
+  including longer quick-access labels. Scoped Pint and diff checks passed.
+
+- Renamed Sales & reports to Sales management and Customers to Customer management;
+  Sales dashboard is first in its section. The five main sections open sliding
+  submenus with a heading and Back to main menu, rather than expanding together.
+- Current section persists between its pages; Back/Escape, focus restoration,
+  offscreen-panel accessibility, reduced motion and native no-JavaScript fallback
+  are supported. Existing permissions and notification badges are retained.
+- Corrected the mobile grid so its header does not stretch vertically.
+- Desktop/mobile browser checks passed at 1440px/390px, including animated
+  positioning, Back/Escape, section persistence and no-JavaScript fallback.
+  Focused checks passed (10 tests, 152 assertions); the full Sail suite passed
+  (1,189 tests, 13,046 assertions). Scoped Pint, JS syntax and diff checks passed.
+  Next: review the completed menu locally. No commit/push requested.
+
+## Family release deadline buffer — 2 October 2026
+
+- Family release email deadlines show the advertised date only. Streaming,
+  downloads and concert availability close at 11:59pm seven days later in Perth.
+  The subject continues to use the actual studio name.
+- Existing automatically timed customer/Studio Hub grants receive the same
+  buffer through a reversible migration. Manual limits, revoked access and
+  family invitation durations are preserved; stored advertised dates are unchanged.
+- Verification: full Sail suite passed (1,189 tests, 13,043 assertions); final
+  access/email/migration checks passed (70 tests, 834 assertions). Scoped Pint
+  and diff checks passed. Migration applied locally; rollback and repeat-run
+  behavior checked, including preservation of sent email history.
+  Next: review future family release email wording on the local site. No emails
+  were resent, and no commit or push was requested.
+
+## Shared account shortcuts — 1 October 2026
+
+- Favourites and Cart now appear after the hub shortcuts in the website/My Media
+  header's second row. Each hides at zero, with the whole row hidden when empty.
+  Customer, studio, crew and admin accounts use their own aggregate counts across
+  concert and competition selections. Signed-in galleries update these live;
+  guest galleries retain their existing selection flow.
+- Removed duplicate shortcuts from My Media, My Orders, account selections and
+  signed-in galleries. The special buttons share a lighter blue selected fill
+  and cyan border, without the normal navigation underline; hover is retained.
+- Studio Hub's menu badge sums outstanding event actions, unread studio messages
+  and issued invoices with a remaining balance. It uses the same checklist as
+  the hub, caches counts only for the current request, and updates after reading
+  studio messages. Concert events also exposes the action count on its tab.
+- All navigation/notification count badges and crew notification dots share
+  `--notification-red` (`#EF4444`) across public, crew and admin layouts. Task
+  status colours remain separate.
+- Verification: focused navigation/support tests passed (30 tests, 356 assertions).
+  Follow-up gallery/profile/invoice checks passed (78 tests, 1,027 assertions).
+  Full Sail suite passed (1,134 tests, 12,258 assertions); route list (719 routes),
+  changed-file Pint and `git diff --check` passed. Older navigation assertions
+  were updated; invoice assertions no longer depend on database sequence resets.
+  The browser required sign-in; a standalone visual sample was supplied because
+  the browser tool blocks local preview files.
+- Next: review the new header on the signed-in local site, including empty and
+  populated Favourites/Cart. No commit or push requested.
+
 ## Completed locally
 
 - Booking drafts/acknowledgements verification (29 September 2026): full Sail suite passed 1,043 tests (10,876 assertions); desktop/mobile browser checks covered pending cards, collapsed estimates, matching buttons, receipt branding and saving incomplete drafts. Migrations and protected route checks passed. Next: rehearse a real studio draft → submission → approval using the local test inbox.
@@ -1692,3 +1992,683 @@ Management handbook. Existing account consent versions were not changed.
 Full Sail regression suite passed all 1,121 tests (12,088 assertions). Scoped
 Pint and `git diff --check` passed. No route definitions changed.
 Next: owner review of the new wording before production launch.
+
+### Order review, invoices and photo ZIPs (1 October 2026)
+
+Order review and completed orders now use the cart row styling, with studio/event
+and date context, product, original photo filename and protected in-place preview.
+Photo/video components of one routine package display together. New orders freeze
+these labels; older orders use existing records until their invoice is first issued.
+Item prices show the pre-discount amount, followed by one subtotal and the existing
+discount/credit/tax totals. Review includes Back to cart and a discount-code reminder.
+
+Completed orders explain that purchases are in My Media, link to My Purchases,
+and show actual entitlement download deadlines. Pending, expired and revoked media
+remain distinct. Order items and individual file links are paginated at 50.
+Paid owners can download a branded PDF tax invoice. Issuer identity comes from the
+existing billing settings and is frozen; missing business name/ABN/email shows an
+invoice-preparation message. Test payments produce a clearly marked sample invoice.
+Payment/tax calculations and Act as restrictions are unchanged.
+
+Orders with ten or fewer ready photos use individual downloads. Larger photo
+orders can be prepared as order-specific ZIP parts below 1 GB. Preparation
+uses a dedicated background worker, status polling without page jumps, duplicate
+request suppression and private two-day cached archives. Purchased bytes are copied
+unchanged using ZIP storage mode, not recompressed. Video downloads remain individual.
+Oversized/unknown-size photos remain available individually. Each download rechecks
+paid ownership, readiness, expiry, revocation and exact order assets and records
+per-file download requests. Preparation itself is not logged as a customer download.
+No ready-email is sent; customers can return to the order page to collect ready parts.
+See the [ZIP decision](../decisions/Order-Photo-ZIP-Downloads.md) for operation details.
+
+Verification: full Sail suite passed 1,140 tests (12,316 assertions). The final
+13 focused tests (99 assertions) also passed after the ten-photo threshold,
+expired-cache retry and copy-error refinements. Changed-file Pint, all 723 route
+registrations and `git diff --check` passed. A synthetic nine-page invoice was
+rendered and every page inspected, including long filenames and grouped totals.
+Configured local business details were confirmed and the dedicated local archive
+worker was started. Authenticated browser visual review remains pending because
+the available local browser is signed out.
+Next: owner review using a paid local test order, then production-scale storage/transfer
+benchmark and worker configuration before live rollout.
+
+### Simplified customer tax invoice items (1 October 2026)
+
+The invoice item table now contains only Item, Quantity and Price (AUD). It uses
+plain product names such as Individual concert photo, Individual competition
+photo, Competition photo package, Competition video and Competition package.
+Matching product types at the same unit price and tax treatment combine into one
+row. A package's photo/video components count as one package. Prices are line
+totals; the existing subtotal, discounts, credits, GST and paid total remain.
+Event, studio, routine and filename details remain on the order page and are
+omitted from the invoice item table.
+
+Focused verification passed 9 tests (70 assertions), including mixed unit prices,
+combined quantities, package components, subtotal reconciliation and omitted detail.
+The rendered one-page sample was visually checked. Full Sail regression passed
+1,143 tests (12,328 assertions); scoped Pint and `git diff --check` passed. No routes
+changed. Next: owner review of the simplified invoice download.
+
+### Studio director photo discount breakdown (1 October 2026)
+
+Eligible concert and dress rehearsal images now display $10 each with a separate
+$9-per-image Studio director discount in the selected cart, checkout, customer
+order history/details, admin order details and tax invoice. Selected-cart totals
+recalculate the director discount when a studio cart is included/excluded. The
+simple invoice item table groups matching products and shows their full prices.
+The unnecessary pre-payment invoice availability note was removed.
+
+The pricing quote and accounting amounts retain the effective $1 basis so codes,
+credits, GST, refunds and bulk exclusions are unchanged. New order items snapshot
+the director entitlement and per-image discount. Existing orders use their frozen
+principal flag or qualifying historical concert cart-group snapshot, never current
+studio membership or an arbitrary $1 price alone. No paid amounts are rewritten.
+
+Verification: full Sail regression passed 1,145 tests (12,370
+assertions), including director checkout through both entry points, discount-code
+basis, stable historical pricing and invoice reconciliation. Scoped Pint and
+`git diff --check` passed. A synthetic mixed invoice was rendered and visually
+checked. No routes or migrations changed. Authenticated browser visual review
+remains pending; customer/cart/order responses are covered by feature tests.
+Next: owner review of the studio director order in the local customer account.
+
+### Order-complete downloads placement (1 October 2026)
+
+The Downloads card now sits directly beneath Order documents in the right-hand
+column, alongside the media/order summary. Both cards remain stacked together
+when the layout collapses on mobile. Download links, ZIP preparation and the
+Download now anchor retain their existing behaviour. Full Sail regression passed
+1,145 tests (12,370 assertions); template Pint and `git diff --check`
+passed. No routes or pricing/download logic changed.
+
+### My Gallery audit and missing layout styles (1 October 2026)
+
+Inspected the current working implementation against the owner's gallery request.
+It contains My Gallery wording, All/Photos/Videos filters, collapsed studio and
+competition groups with logos, studio event albums across years, competition
+routine albums, concert streaming links, and purchased-media download controls.
+Purchased photo previews read the clean original without recording a download;
+existing watermarked thumbnails and branded album covers are retained.
+
+The My Media index omitted the gallery stylesheet, leaving group logos, chevrons
+and download icons without their intended layout and sizing. Added the existing
+stylesheet to the page's styles stack. No business logic or routes were changed
+in this audit/fix. Existing unrelated working-tree changes were preserved.
+
+Verification: template Pint and `git diff --check` passed; gallery and purchased
+preview routes are registered. Full Sail regression passed 1,149 tests (12,414
+assertions) on a sequential rerun. The initial run encountered shared test-database
+deadlocks/schema errors after briefly overlapping a focused test invocation;
+that invocation was stopped and the complete suite rerun alone. The local
+`2026_10_01_020000_rename_my_purchases_to_my_gallery` migration is pending, so
+saved website/help copy has not yet been confirmed updated. Browser review is
+pending because the local Chrome session is signed out. Next: visually check
+the signed-in gallery and album layouts, and apply the wording
+migration as part of completing the gallery rollout. No new product decisions.
+
+### My Gallery album presentation refinements (1 October 2026)
+
+Removed All/Photos/Videos controls inside purchased albums; the controls remain
+on My Gallery and the chosen media filter is retained when opening an album.
+Album breadcrumbs now use the shared customer-gallery component. Purchased
+photo preview links use the same zoom-in cursor as the customer gallery.
+
+Removed the separate album downloads box and repeated file list. Individual
+download icons remain on thumbnails and previews, with deadlines beneath each
+available file. Eligible larger photo albums retain the compact ZIP action and
+oversized albums retain the My Orders guidance. Album-card download links still
+target the album download area without an unused expand-box query parameter.
+Concert stream/download links are retained.
+
+Verification: scoped Sail Pint and `git diff --check` passed; full Sail regression
+passed 1,149 tests (12,414 assertions). No routes, migrations or backend delivery
+logic changed. Authenticated
+visual review remains pending because the available Chrome session is signed out.
+Next: review the simplified album on the signed-in site.
+
+### Separate payment attempts from media requests (1 October 2026)
+
+Investigated the owner's 429 response when approving a test payment. The numeric
+payment throttle used Laravel's unprefixed account counter, shared with purchased
+photo previews, downloads and other numeric throttles. Preview activity could
+therefore exhaust the ten-attempt payment limit before any payment was attempted.
+Added an operation-specific payment prefix using the existing ZIP-route pattern.
+The payment limit remains ten requests per account per minute, across all orders.
+
+The regression test reproduced a 429 before the fix. Focused verification now
+passes two tests (123 assertions): 100 photo previews followed by one payment for
+a 100-photo order; the eleventh genuine payment request is rejected before payment
+processing; another account is independent; and attempts recover after one minute.
+Scoped test Pint passed. Route-file Pint also proposed normalising an existing
+preview-controller import; that unrelated formatting was restored. Full Sail
+regression passed 1,151 tests (12,537 assertions); all 724 routes are registered,
+including the payment-specific throttle. `git diff --check` passed. No migrations
+or payment accounting changes. Next: retry the owner's test checkout.
+
+### Event destinations and released-video gallery actions (2 October 2026)
+
+Released studio photo album and thumbnail pages now have a right-aligned
+Stream & download this video button linking the selected album's actual concert.
+My Gallery uses the right-aligned action without the small adjacent download
+button. Album-card and individual media downloads remain available.
+
+My Events keeps opening available native or legacy photo galleries after video
+access is added. Video-only events open Stream & Download instead. Both requested
+Add media forms have the small note: Added events will be available in My Events.
+Recommended Competition Media uses My Dancers/My Studio tabs and is omitted when
+both tabs are empty.
+
+Studio codes can be reused for later independent release groups: verified studio
+customers who entered that code receive later available releases automatically,
+and new customers receive earlier available matches. Separate release clocks and
+revocations are preserved. See the Customer Concert Code Registrations ADR and
+Concert Tracker milestone for storage/migration and workflow details.
+
+Focused checks passed (25 tests, 316 assertions). The final full Sail regression
+passed all 1,166 tests (12,821 assertions); scoped Pint, route registration
+(727 routes) and diff checks passed. No commits or publishing were performed.
+Next: owner review of the updated customer pages in the signed-in browser;
+authenticated Chrome visual review remains unavailable in this session.
+
+## Support, photo preview and ZIP follow-up — 2 October 2026
+
+- Act as keeps authorised support edits, while customer/studio/crew notification
+  reads and customer conversation views do not mark the target's messages read.
+  The support banner states this behaviour and notification-read controls are
+  hidden during support access.
+- Competition/concert photo preview arrow handling is attached to the document
+  and scoped to the open viewer. It keeps working while the cart button is
+  disabled for a save and afterwards, without intercepting editable fields.
+- Requested order ZIP preparation records a ready notice per preparation request,
+  deduplicating repeated polls/retries. Newly prepared gallery ZIPs use their
+  archive identity. Notices remain in My Messages; email respects media-ready
+  preferences. Reusing an already ready archive does not trigger fresh preparation.
+- Media code comparison ignores case for new codes and recoverable existing
+  concert/group/studio codes. Hash-only legacy codes support upper/lower
+  candidates, but an arbitrary mixed-case historical hash cannot be case-folded
+  without its original code. Account passwords/verification codes are unchanged.
+- Account media-code failures are encrypted, admin-only, retained 90 days and
+  included in privacy export/redaction. Support simulations and anonymous entries
+  are excluded. The Sales dashboard report lists account, code, time and reason;
+  an unsuccessful entry can indicate a wrong year/studio as well as a wrong code.
+- The website copy/bank-transfer review is recorded in
+  `docs/handbook/Website-Text-and-Studio-Payment-Review-2026-10-02.md`; proposed
+  policy/public copy changes are not automatically published.
+
+Verification so far: focused support/code/order and financial/notification tests
+passed; Chromium tests exercise arrows during/after cart saves in both gallery
+scripts. The complete Laravel suite is running; final result will be recorded
+below. No live customer messages or financial records were sent/changed for QA.
+
+Final session verification: **1,176 Laravel tests / 12,908 assertions passed**;
+**111 Swift tests passed**. Both gallery keyboard regressions passed. Revenue
+rendering passed at 1440px and 390px without page overflow. All **732 routes**
+registered, scoped Pint and `git diff --check` passed, and the rebuilt app's
+code signature verified. No branch, commit, push or production deployment.
+
+Next: owner review of the local dashboard and rebuilt uploader, enter any
+historical costs/partial-day figures, and apply the reviewed published Help
+updates. Real provider payments and a real remote multi-video upload remain
+separate operational checks; this session did not send customer emails for QA.
+
+## Supplied staff biographies and follow-up audit — 2 October 2026
+
+- Rechecked the previous support/preview/ZIP/code/uploader implementations.
+  Their status and legacy mixed-case hash limitation remain as recorded above.
+- About now has fourteen editable crew cards from `Crew bios 2026.docx`,
+  eight edited biographies and six blank biographies. Supplied roles and Diana's
+  website link are retained; the director/story content is preserved.
+- Thirteen supplied generic AVIF images use circular CSS frames; one is reused.
+  Photos are decorative, not claimed staff portraits. Existing placeholder cards
+  are hidden. Public cards use the page editor without creating private accounts.
+- The content migration ran locally. Apply/rollback behavior preserves edited
+  cards and independent/hidden page state; images are never deleted.
+- Website checks: 34 feature tests passed; desktop/mobile Chromium confirmed
+  all fourteen photos load, six blank biographies and no horizontal overflow.
+  Scoped Pint, production asset build and `git diff --check` passed.
+
+Final verification: **1,182 Laravel tests / 12,976 assertions passed**.
+The asset build, scoped Pint and `git diff --check` passed; Chromium verified
+desktop/mobile crew cards. No branch, commit, push or production deployment.
+Next: owner review of `/about#our-crew`, supply the six missing biographies when
+ready, and replace generic photos with real staff portraits if desired.
+
+Owner clarification during this session: supplied biographies must link to real
+crew once those profiles exist. Added explicit administrator linking from Crew
+bios, preserving text/photo and private submissions without duplicate cards.
+Tests cover ownership/access restrictions, stale-source rejection, independent
+About drafts, blank bios, retained photos and hiding inactive linked crew.
+No matching real profiles exist locally yet; none were fabricated or linked.
+
+Final owner copy change: removed “Individual biographies are reviewed before
+they are published here.” from About's draft and published text and the supplied
+content source. The source import also removes that exact sentence on deployment.
+Final copy verification: **34 website tests / 514 assertions passed**;
+Chromium confirmed the sentence is absent at desktop/mobile widths and all
+fourteen circular photos still load.
+
+## Website text and studio payment review completion — 2 October 2026
+
+- Applied all non-conditional copy recommendations from the named review to
+  matching published/draft records and repository sources, including Privacy.
+  Targeted local fields had no unmatched custom edits. Sources preserve unrelated
+  drafts, hidden pages/articles, About cards and uploaded images.
+- Updated Help screenshot captions and three actual-screen captures using fictional
+  data. Existing help links and the account/gallery access rules remain intact.
+- Studio invoices now show preferred bank transfer, exact copyable payment fields,
+  optional Card and deferred card setup. The owner-confirmed account holder name
+  is DancePro Photo & Video. BSB/account numbers and financial totals are unchanged.
+- Added authorised, audited transfer reporting/withdrawal. Reports remain unpaid,
+  block duplicate card payment/token setup and retain the received-payment gate.
+  Partial receipts leave the report pending. PDFs/future invoice emails use the
+  same bank-transfer wording and exact invoice reference.
+- Focused checks: 66 tests passed; bank-control browser checks passed at desktop/
+  mobile, invoice PDF visually passed, 733 routes registered, scoped Pint and
+  whitespace checks passed. **1,187 full Laravel tests / 13,027 assertions passed**.
+
+Next: owner review of the local copy/payment panel, then the separately approved
+repository/deployment workflow. PayID was not supplied; no destination/provider
+was invented or activated. No real payments or customer emails were sent for QA.
+
+Final verification: all 29 reviewed page fields matched after aligning the last
+booking CTA. **1,187 full tests / 13,027 assertions passed**; the final copy-only
+follow-up also passed **36 website tests / 532 assertions**. Desktop/mobile bank
+controls, deferred card setup, Help captures and invoice PDF visual checks passed.
+No commit, push or production deployment.
+
+## Competition code distinction — 3 October 2026
+
+Owner clarified that every event of one franchise shares a media access code,
+regardless of date. Express uses EDC; internal references append month/year,
+including EDC1126 and EDC127. Registered access remains specific to each event.
+
+Added CompetitionMediaAccessCodes for account/guest entry and publicity/QR
+fingerprints. Franchise prefix supplies the initial code automatically, including
+future events. Replacements are hashed centrally on the competition contact;
+per-event legacy hashes cannot override the franchise. One-off events without
+a saved contact retain an independent hashed code. Media paths and confirmed
+programme snapshots remain unchanged. Gallery settings labels the shared scope
+and warns that an edit affects every event; web editors detect stale shared-code
+fingerprints. Existing verified registrations remain valid after code changes.
+
+The four local Express events were explicitly configured as EDC through the
+existing audited setting action. The nullable shared-hash migration ran locally;
+down drops only the added column and was reviewed without running a destructive
+rollback. See the Competition Franchise Media Codes decision for rollback effects.
+
+Focused verification: 53 tests / 727 assertions passed, scoped Pint passed and
+1440px/390px gallery settings browser checks accepted EDC, showed EDC1126 and had
+no page overflow. The full Laravel suite passed: **1,270 tests / 14,048
+assertions**. Routes did not change. Whitespace checks passed. Next: owner review
+of the local shared-code editor. No real email or deployment.
+
+## My Family save state — 5 October 2026
+
+Each member's Save button is grey/disabled until editable names, permissions,
+dancer status, email or programme search names differ from the stored values.
+Reverting every change disables it again. The same rule prevents blank unchanged
+new-member submission. Invitation wording and separate resend/remove controls
+are preserved. Validation-returned input is compared with persisted values so
+unsaved edits can be retried. Read-only account fields and locked permissions
+do not mark the form changed. Browser checks passed at 1440px and 390px,
+including unchanged, edited, reverted, per-member and validation-returned states.
+The full Sail suite passed: **1,270 tests / 14,048 assertions**; scoped Pint and
+whitespace checks passed. No real invitations were sent.
+
+
+## Competition gallery products — 5 October 2026
+
+All customer/guest competition routine galleries and admin customer previews use
+three product cards in order: Individual photos, Individual video, Photo & video
+package. The all-photos product card is hidden; existing ownership, saved carts
+and fulfilment remain supported. Product descriptions describe their contents,
+without “when ready”. A package without uploaded video separately says Photos
+available now. Video will follow; individual video stays unavailable until usable.
+The package has a DancePro blue outline, pale blue background and Best value badge.
+
+A Bulk discounts card appears on the right on desktop using current configured
+spend/percentage tiers. It accurately describes event-level photo/video/package
+discounts; checkout calculations are unchanged. Tablet uses two columns and phone
+one column, preserving product order. Account and guest gallery checks passed
+(2 tests / 93 assertions); scoped Pint passed. Browser checks cover 1440px, 900px,
+390px and 320px with ready/pending video, correct order, no page overflow and the
+package highlight. Full Laravel regression passed: **1,276 tests / 14,107 assertions**.
+
+Next: owner review of the shared gallery product layout. No routes, database
+migrations, price changes or messages sent.
+
+
+## Recommendation badge formatting — 5 October 2026
+
+Gallery image placeholder text styling now excludes recommendation badges, keeping
+unseen event counts small and white inside their red badge. Routine dots retain
+their dot format; fallback gallery labels retain their existing blue lettering.
+Browser verification passed for populated single/multi-digit counts, routine dots
+and hidden badges at 1440px, 390px and 320px. Counts use white 11px text within
+the red badge and no page overflow. Full Laravel regression passed: **1,276 tests /
+14,107 assertions**. Whitespace checks passed. No routes or migrations changed.
+
+
+## Competition product descriptions and ordering — 5 October 2026
+
+Product cards now have warmer descriptions and short ordering instructions.
+Individual photos invite customers to choose memorable shots and explain batch
+selection versus adding photos one at a time. Individual video explicitly offers
+the full video of this routine; its instruction uses the cart when available and
+the heart to save it for later when unavailable. The package explicitly includes
+every photo and the full video of this routine, with cart guidance and the existing
+separate video-delivery note. Owned products do not display purchase instructions.
+Bulk discount copy encourages savings while retaining actual configured rules.
+
+Card descriptions use readable 13px text with more line spacing. Ordering guidance
+is separate from product contents. Desktop/mobile browser checks passed at 1440px,
+900px, 390px and 320px for ready/pending video, clear routine scope, correct ordering
+instructions, visible badge, right-side desktop discounts and no overflow. Full
+Laravel regression passed: **1,276 tests / 14,107 assertions**. Whitespace checks
+passed. No prices, routes or ordering behaviour changed.
+
+## Competition videos ordered before upload — 5 October 2026
+
+Individual routine videos now use the same ordering capability as packages once
+photos are orderable, including guest carts and combined/account checkout. The
+server verifies orderable routine photos before accepting a pending video source.
+Paid pending videos retain their exact routine identity and are attached through
+the existing release action once available, with readiness-based expiry and the
+existing media-ready notification.
+
+The owner clarified that readiness must not be announced before checkout. Product
+cards retain normal descriptions and enabled carts; the former Photos available
+now / Video will follow note is removed. Successful checkout explains that videos
+still being prepared will appear automatically in My Gallery when ready. Draft
+review does not show a readiness notice, and pending lines use the routine name
+instead of Pending routine video.
+
+Focused account/guest cart, pending video checkout and release checks pass. Browser
+checks pass for ready/pending states at 1440px, 900px, 390px and 320px, including
+enabled video/package carts, absence of pre-checkout readiness copy and no overflow.
+Full regression and final checkout-copy checks are in progress.
+
+Final focused checks pass: shared naming/stale-station behaviour, administrator
+draft edits, customer/guest video ordering, paid-video release and absence of
+readiness messaging before payment with its presence after payment (4 tests /
+93 assertions). The first full run only retained the old disabled-video UI
+expectation; that test is updated and the final full suite is running.
+
+Final verification: full Sail regression passes **1,280 tests / 14,148
+assertions**. Final focused shared-name follower/baseline, P1/P2/V inventory,
+customer/guest ordering and paid-video release checks pass **4 tests / 56
+assertions**. All **119 Swift tests** pass; release app rebuilt and signature
+verified. Scoped Pint and whitespace checks pass. The new naming migration is
+applied locally; no routes changed. No commit, branch switch, push or deployment.
+
+## Web launch audit — 5 October 2026
+
+See [Web launch audit](../handbook/Web-Launch-Audit-2026-10-05.md) for the coverage
+matrix, corrections and remaining production gates. Compatible PHP dependency
+updates remove four published advisories. Native photo originals support the
+configured private event disks, remotely sourced previews use bounded private
+temporary staging, missing purchased thumbnails regenerate, and ZIP archives
+support durable private shared storage. Production disk validation and an
+original-to-album identity guard protect these paths. Existing local records
+are not relabelled or moved.
+
+The competition information/release copy matches the current three products;
+the exact-copy migration preserves staff edits and supports rollback. Crew role
+matrix overflow is fixed. Storage failure feedback does not flash codes,
+passwords or payment tokens. Literal view links/assets and controller actions
+have new integrity checks, alongside 66 page states at desktop and phone widths.
+
+Browser verification passes 28 checks after updating stale test controls and
+fixing the role-matrix overflow. Vite, view compilation, route-cache build/clear,
+local migration and dependency audits pass. The final full PHP regression run
+passes **1,292 tests / 16,710 assertions** (437 seconds), including the new
+storage, thumbnail, copy, security and interface-reference checks. Scoped Pint
+and whitespace checks pass. No production/provider checks are marked done.
+
+Next action: complete live customer checkout and production media/mail/recovery
+rehearsals from the launch checklist before public paid rollout. Mobile work
+should extend the existing API/entitlement services rather than duplicate them.
+
+## Local cleanup and mobile handover — 5 October 2026
+
+The owner has deferred live payment, mail and online storage setup until the
+mobile app is running. Those checks remain launch requirements, not blockers
+for isolated local client/API work.
+
+Completed locally: default fictional database seeding is rejected outside
+local/testing before creating records; production validation checks GD
+JPEG/PNG/WebP, EXIF and ZipArchive in the executing runtime. Existing demo
+records are not removed. The handover maps all 19 customer routes and the
+remaining web/API parity work in build order. No new API routes, deployment
+automation, client repository or provider changes were made.
+
+Verification: 9 focused tests / 31 assertions and scoped Sail Pint pass;
+handbook links and whitespace checks pass. Final full Sail regression passes
+**1,295 tests / 16,720 assertions** (425 seconds). Browser layouts/routes were
+unchanged; the preceding 28-check browser audit remains the interface baseline.
+Next: customer API parity and mobile client work using the
+[handover](../handbook/Customer-Mobile-Handover-2026-10-05.md); repeat live
+provider and web/worker runtime checks at the deferred integration stage.
+
+## Customer mobile API parity — 5 October 2026
+
+Implemented locally: 88 registered customer routes cover My Gallery, competition
+and concert products/selections, favourites/cart, checkout and order fulfilment,
+tracked individual and queued ZIP downloads, customer families and concert
+sharing, recommended event/routine unread counts, notifications/support/help,
+profile, Studio Hub, bookings, current concert review/release, programmes and
+studio invoice information/transfer reports. Thin native controllers reuse the
+website's business services and permission checks. Existing gallery work from
+the mobile project was retained and extended; backend work now belongs here.
+
+Released photos permit ordering the routine video/package before video upload.
+Preparation status appears only after payment; ready media is attached through
+existing fulfilment. Hundred-photo orders use paginated downloads and the shared
+queued ZIP workflow. Family-shared media does not expose another member's orders.
+A separate customer push audience prevents registrations interfering with crew
+notifications. Email changes validate the current bearer account's password.
+
+Two migrations ran locally: public entitlement UUIDs (website route keys remain
+unchanged), and per-app push registration uniqueness. Rollback behaviour was
+reviewed: UUID removal only removes the added field; push rollback refuses
+conflicting installations instead of deleting registrations. Index creation is
+ordered to preserve the MySQL foreign key, with partial retry supported.
+
+The [API contract](../handbook/Customer-Mobile-API-Contract-2026-10-05.md) records
+endpoints, request examples, amounts, pagination, browser handoffs and errors.
+Customer live payment/provider integration, production email/remote storage,
+customer push delivery and native device saving remain deferred. Local fake
+payments are restricted to local/testing with the fake driver.
+
+Verification: final full `sail artisan test` passes **1,321 tests / 17,042
+assertions** (417 seconds). The focused customer/gallery/crew-push checks pass
+**30 tests / 200 assertions**. `sail artisan route:list --path=api/v1/customer
+--json` succeeds with 88 unique named routes; all 81 onboarded routes have private
+API middleware. Scoped Sail Pint, handbook links and `git diff --check` pass.
+Both additive migrations ran successfully locally; down behaviour was reviewed.
+The working tree was reviewed on `management-hub-mobile-api`; unrelated changes
+remain untouched.
+
+Next connect the native screens to this contract, then perform the deferred
+provider/production rehearsals before public paid rollout. No branch, commit,
+push, PR or deployment was made.
+
+## Password-reset email branding — 5 October 2026
+
+Password-reset notifications now use the existing DancePro email shell, logo,
+blue action button, greeting, signature and business footer. HTML and plain-text
+versions explain the expiry, fallback link and unsolicited-request behaviour.
+The auth feature message service preserves the reset broker token, configured
+expiry and any custom reset URL callback. Applies to shared account reset mail,
+including requests made from the customer mobile API; previously delivered
+emails remain unchanged. No reset was completed and no email was resent.
+
+Verification: 7 focused reset/verification tests / 72 assertions pass, including
+real broker-token validity, HTML escaping, configured expiry and unchanged
+password until reset. Scoped Sail Pint passes. Browser rendering of a dummy-token
+email was visually checked. Final full regression passes **1,323 tests / 17,063 assertions** (615 seconds), including the My Events correction below.
+
+## My Events catalogue logo fix — 5 October 2026
+
+The mobile report identified an unhandled null event type in the logo lookup.
+The root cause was the available-competitions query selecting only id, UUID,
+name and date: valid competition types were omitted from hydrated models. It
+now selects event type, contact ID and own logo, and eager-loads the competition
+contact. The model also safely falls back to its own logo or null when a partial
+model has no event type. Existing logo precedence and access gates are preserved;
+no stored event types or registrations were changed.
+
+A regression covers the authorised catalogue with available competitions,
+missing/own-logo output, partial-model fallback and unchanged access denial.
+Read-only verification of Gustomer Accountford loads 4 My Events and 17 available
+competitions. Verification: final `sail artisan test` passes **1,323 tests / 17,063
+assertions** (615 seconds). Focused catalogue/mobile/reset/verification checks
+pass **18 tests / 157 assertions**; scoped Sail Pint, documentation links and
+`git diff --check` pass. No routes or migrations changed in these two fixes.
+The working tree was reviewed; unrelated changes remain untouched. No commit,
+push or deployment was made. Next the mobile client should retry My Events
+with its current token.
+
+## Native gallery/profile parity follow-up — 5 October 2026
+
+Added authorised event covers with logo fallbacks; concert album/group covers
+and visible released photo counts; native/external/none photo-gallery descriptors;
+direct purchased concert-photo state; explicit family editing capabilities and
+linked-account identity output; private AUD account credit in cents. Native
+Improvisation uses a thin dedicated route over the existing ready web routine
+service and opens albums through the existing folder query. Shared day/section
+UUIDs and positions preserve programme order. The API now has 89 customer routes.
+No additional commerce, order, invoice, programme, ZIP or Studio Hub APIs were
+created. No database migrations or offline lease were introduced.
+
+The [API contract](../handbook/Customer-Mobile-API-Contract-2026-10-05.md) documents
+all fields and the existing indefinite completed-download policy, per-request
+online expiry/revocation and limits of recalling downloaded files. Device-local
+storage/playback and production provider integration are still unverified.
+
+Verification: `sail artisan test` passes **1,328 tests / 17,132 assertions**
+(419 seconds). Focused mobile/gallery checks pass **66 tests / 703 assertions**.
+Scoped Sail Pint, all 89 customer routes (no duplicate names), documentation
+links and `git diff --check` pass. Read-only verification of Gustomer Accountford
+loads the new picture, gallery and AUD credit fields. The working tree was
+reviewed; unrelated changes remain untouched. No commit, push or deployment
+was made. Next wire the existing native screens to these fields and test
+device storage at its implementation stage.
+
+
+## Cached mobile video save authorisation — 6 October 2026
+
+Owner clarified that permanent cached saves use the smaller mobile version.
+Added protected verified fallback-MP4 descriptors/content and idempotent cached
+save authorisation for concert and purchased videos. Reuses current account,
+release, paid entitlement, family, expiry and revocation services. Save receipts
+are separate from original-download counters and return no media bytes.
+New receipt-table migration has a simple table-only down operation; legacy
+files without verified smaller outputs continue to use original downloads.
+The API contract and cached-save decision document app/server responsibilities.
+
+Verification: `sail artisan test` passes **1,333 tests / 17,196 assertions**
+(467 seconds); focused mobile/gallery checks pass **71 tests / 755 assertions**.
+Scoped Sail Pint, all 95 customer routes (no duplicate names), documentation
+links and `git diff --check` pass. The receipt migration ran successfully locally
+and its table-only down behaviour was reviewed. Working-tree status was reviewed;
+unrelated changes remain untouched. Next connect native cache hashing, receipt
+handling and permanent encrypted storage/export; test on devices. Production
+rendition generation/storage remains deferred. No commit or deployment.
+
+
+## Concert gallery root parity — 6 October 2026
+
+Reviewed the mobile album-mixup handover. The native mapper replaced own-event
+albums with release-group cards, causing the app's single-choice navigation to
+open a combined announcement batch. Changed only the mobile mapping: the root
+now uses shared web own-event collections, while explicit groups retain their
+combined view. Cards and selected albums now carry owning-concert UUID/title/date;
+root requested-event context stays explicit and video links identify the owner.
+Removed the unused automatic group-card mapper. No associations/media changed.
+
+A regression covers two concerts and a flat rehearsal sharing one release batch,
+explicit combined-group browsing, actual selected concert/video context and
+unrelated-account denial. Focused checks pass 32 tests / 280 assertions. Read-only
+Energy verification returns Junior 39 own albums/292 photos, Senior 33 own albums/
+202 photos and Dress Rehearsal 34 portraits directly. Full `sail artisan test`
+passes **1,334 tests / 17,233 assertions** (452 seconds). Scoped Sail Pint,
+documentation links and `git diff --check` pass. Working-tree status reviewed;
+unrelated changes remain untouched. Next retry the three galleries in the native
+simulator and check their preview/shopping/video links. No routes, migrations,
+commit or deployment.
+
+
+## Concert ownership, studio context and download-only mobile delivery — 6 October 2026
+
+Forwarded existing direct paid ownership into native concert cart/favourites
+`is_owned`/`can_add`, matching server duplicate-purchase rejection. Added studio
+UUID/name to concert cards, media/gallery/selected event and purchased-library
+resources. Added validated stream/download intent to mobile descriptors/content;
+explicit downloads can use the download window without reopening streaming.
+Registered rendition delivery now accepts the configured private competition disk.
+No photos/assignments, account verification/password-reset APIs or access periods
+changed. The mistaken account-auth additions were removed before verification.
+
+The video verification/reset contract records local integrity, receipt/retry and
+reset responsibilities. The owner-approved v3/v4 encoding profiles are recorded;
+the event-scoped paired transport is a documented proposal, **not implemented or
+owner-approved as a wire API**. Existing original-only event endpoints remain
+unchanged and the uploader must retain its waiting state. Provider/native-device
+and paired-event integration remain follow-up work. Focused checks pass **44
+tests / 451 assertions**. Full `sail artisan test` passes **1,338 tests / 17,321
+assertions** (493 seconds). Scoped Sail Pint, documentation links and
+`git diff --check` pass. Working-tree status reviewed; unrelated changes remain
+untouched. No routes or migrations were added, and no commit or deployment was
+made. Next wire metadata/download intent in the app and implement the reviewed
+paired transport through the existing event/ingest services.
+
+
+## Gallery image controls, empty personal tabs and preview keys — 8 October 2026
+
+Fixed the customer web competition gallery shown in the owner's screenshots:
+thumbnail heart/cart controls and multi-select marks now wait for their own
+successful image load. The same loading component handles concert gallery tiles
+and both large preview overlays, including cached images, failed requests and
+previous/next image changes. Scoped the shared purchased-gallery viewer's
+`gallery-photo-frame` sizing to its dialog so it cannot collapse competition
+thumbnail frames. Loaded photos keep their natural aspect ratio.
+
+Competition My Dancers’/My Studios’ tabs are shown only when that customer's
+canonical matching service finds released routines in this event. Name aliases,
+family access, confirmed/verified studio membership and manual studio assignment
+rules are reused. One internal gallery read feeds both checks; folder covers are
+disabled during availability checks. Direct-page authorisation stays server-side;
+guest/admin-preview defaults retain their existing behavior.
+
+Competition and concert preview dialogs explicitly take keyboard focus when
+opened. Their arrow handlers run in the capture phase, consume arrow presses at
+both ends of the current photo page, and continue working while a cart save is
+pending or its button is temporarily disabled. Competition previews also show
+`current / total` in the existing control row. Arrow navigation covers the photos
+on the loaded page; existing Previous/Next photos pagination remains separate.
+
+Focused Sail tests passed **55 tests / 827 assertions**. Isolated Playwright
+checks passed **8 checks** in installed Chrome, at desktop and Pixel 7 viewport
+sizes: delayed/cached/failed images, source changes, portrait ratio, frame sizing,
+arrow navigation during/after saving, boundaries, Escape and focus styling. The
+isolated fixture run uses synthetic photos and no database or live customer data.
+Scoped Sail Pint and `git diff --check` pass. Full `sail artisan test --compact`
+completed successfully: **1,352 passed / 17,527 assertions**, with two optional
+native-photo bridge tests skipped because their opt-in fixture flag was absent
+(1,354 tests discovered, 446 seconds).
+
+The owner's follow-up cart layout changes are also complete: studio/event
+subtotal, discount and total labels sit beside the right-aligned amounts; removed
+the requested paragraph about studio grouping, competition calculation, discount
+codes and credit; and both Cart/Favourites reuse the shared My Media heading
+image. Post-edit cart/favourites, competition-pricing, shortcut and asset-reference
+checks pass **14 tests / 2,860 assertions**. Pricing, grouping, the useful studio
+bulk-discount banner and checkout inputs retain their existing behavior.
+
+This session changes web surfaces; it does not produce a new native app binary.
+No media associations, image-processing profiles, provider settings, migrations
+or routes were changed. Next refresh the owner's authenticated embedded-browser
+page and confirm its keyboard shortcuts reach the gallery. Chrome's separate
+profile required sign-in, and the embedded browser was not an available automated
+surface; the actual signed-in owner session was not exercised.

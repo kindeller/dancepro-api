@@ -2,8 +2,12 @@
 
 namespace Tests\Feature\Customers;
 
+use App\Features\Bookings\Models\ConcertBooking;
+use App\Features\Bookings\Models\ConcertBookingItem;
 use App\Features\Concerts\Models\Concert;
+use App\Features\Concerts\Models\ConcertAccessGrant;
 use App\Features\Customers\Models\CustomerStudio;
+use App\Features\Customers\Services\CustomerConcertGallery;
 use App\Features\Customers\Services\CustomerConcertPhotoCart;
 use App\Features\Media\Models\MediaAsset;
 use App\Features\Media\Models\MediaCollection;
@@ -17,6 +21,47 @@ use Tests\TestCase;
 class CustomerConcertGalleryTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_released_concert_video_button_points_to_the_event_on_album_and_thumbnail_pages(): void
+    {
+        $concert = Concert::factory()->published()->create();
+        $customer = User::factory()->customer()->create();
+        CustomerStudio::create(['user_id' => $customer->id, 'studio_id' => $concert->studio_id, 'access_verified_at' => now()]);
+        $album = MediaCollection::factory()->for($concert)->create(['media_type' => 'photo', 'name' => 'Photos',
+            'status' => 'published', 'visibility' => 'customer', 'published_at' => now()]);
+        $video = MediaCollection::factory()->for($concert)->create(['media_type' => 'video', 'status' => 'published']);
+        MediaAsset::factory()->for($video, 'collection')->create(['media_type' => 'video']);
+        ConcertAccessGrant::create(['user_id' => $customer->id, 'concert_id' => $concert->id,
+            'source' => 'order', 'status' => 'active', 'claimed_at' => now()]);
+        $this->actingAs($customer)->get(route('customer.media.index', ['tab' => 'events']))->assertOk()
+            ->assertSee('href="'.route('customer.concerts.photos.show', $concert).'"', false)
+            ->assertSee('Added events will be available in My Events.');
+        foreach ([[], ['folder' => $album->uuid]] as $query) {
+            $this->actingAs($customer)->get(route('customer.concerts.photos.show', ['concert' => $concert, ...$query]))
+                ->assertOk()->assertSee('Stream &amp; download this video', false)->assertSee(route('concerts.show', $concert), false)
+                ->assertSee('concert-video-action', false);
+        }
+        $video->update(['status' => 'draft']);
+        $this->get(route('customer.concerts.photos.show', $concert))->assertDontSee('Stream &amp; download this video', false);
+    }
+
+    public function test_booking_service_and_dress_rehearsal_hide_video_even_with_a_leftover_video_collection(): void
+    {
+        $concert = Concert::factory()->published()->create();
+        $videos = MediaCollection::factory()->for($concert)->create(['media_type' => 'video', 'status' => 'published']);
+        MediaAsset::factory()->for($videos, 'collection')->create(['media_type' => 'video']);
+        $booking = new ConcertBooking(['wants_concert_videography' => false]);
+        $item = new ConcertBookingItem(['item_type' => 'concert']);
+        $item->setRelation('booking', $booking);
+        $concert->setRelation('bookingItem', $item);
+        $this->assertFalse($concert->hasReleasedVideo());
+        $booking->wants_concert_videography = true;
+        $this->assertTrue($concert->hasReleasedVideo());
+        $item->item_type = 'dress_rehearsal';
+        $this->assertFalse($concert->hasReleasedVideo());
+        $this->assertNull(app(CustomerConcertGallery::class)
+            ->browseReleased($concert, null)['concertVideoUrl']);
+    }
 
     public function test_verified_studio_customer_sees_only_released_albums_and_watermarked_previews(): void
     {
@@ -43,8 +88,8 @@ class CustomerConcertGalleryTest extends TestCase
         $album = route('customer.concerts.photos.show', ['concert' => $concert, 'folder' => $ready->uuid]);
         $preview = route('customer.concerts.photos.image', ['concert' => $concert, 'asset' => $asset->uuid]);
         $this->actingAs($customer)->get($root)->assertOk()->assertSee('01 Dance')->assertDontSee('02 Unreleased')
-            ->assertSee(route('customer.media.favourites', ['focus_kind' => 'concert', 'focus_event' => $concert->uuid]))
-            ->assertSee(route('customer.media.cart', ['focus_kind' => 'concert', 'focus_event' => $concert->uuid]));
+            ->assertSee(route('customer.media.favourites'))
+            ->assertSee(route('customer.media.cart'));
         $this->get($album)->assertOk()->assertSee($preview, false)->assertDontSee('photo.jpg')
             ->assertSee('Bulk photo discounts')->assertSee('Spend $100')->assertSee('Save 5%')
             ->assertDontSee('studio principal images are excluded');
@@ -125,7 +170,9 @@ class CustomerConcertGalleryTest extends TestCase
         }
 
         $this->get(route('customer.media.cart', ['focus_kind' => 'concert', 'focus_event' => $concert->uuid]))->assertOk()
-            ->assertDontSee('Studio bulk discount')->assertDontSee('Photos from these events count together')->assertSee('$12.00');
+            ->assertDontSee('Studio bulk discount')->assertDontSee('Photos from these events count together')->assertSee('$12.00')
+            ->assertSee('$120.00')->assertSee('Studio director discount')->assertSee('−$108.00')
+            ->assertSee('data-director-discount="10800"', false)->assertSee('$10.00');
         $this->get(route('customer.concerts.photos.show', ['concert' => $concert, 'folder' => $collection->uuid]))
             ->assertOk()->assertSee('$1.00')->assertDontSee('Bulk photo discounts')
             ->assertDontSee('studio principal images are excluded');

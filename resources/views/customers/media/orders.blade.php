@@ -14,7 +14,6 @@
 @include('customers.media._header')
 @include('customers.media._tabs', ['mediaTab' => 'orders'])
 <section class="section"><div class="container">
-    @include('customers.media._actions')
     <h2>My Orders</h2><p class="muted">Your order history, receipts and download availability.</p>
     <p class="meta"><a href="{{ route('customer.media.help') }}#article-guide-media-account-guide">Help with orders, receipts and expired downloads</a></p>
     @if($orders->count() === 0)<div class="empty"><p>You have no orders yet.</p></div>
@@ -24,6 +23,8 @@
                 <div class="order-heading"><div><h2 style="font-size:24px;margin-bottom:4px">Order {{ $order->displayNumber() }}</h2>
                     <p class="meta">{{ $order->placed_at?->format('j M Y') ?? $order->created_at->format('j M Y') }} · {{ ucfirst($order->status->value) }}</p></div>
                     <div style="text-align:right"><strong>${{ number_format($order->total_amount / 100, 2) }} AUD</strong>@if(($order->metadata['account_credit_amount'] ?? 0) > 0)<div class="meta">After ${{ number_format($order->metadata['account_credit_amount'] / 100, 2) }} account credit</div>@endif</div></div>
+                @php($priceBreakdown = app(\App\Features\Orders\Services\CustomerOrderPresentation::class)->totals($order))
+                @if($priceBreakdown['director_discount'] > 0)<p class="meta">Subtotal ${{ number_format($priceBreakdown['subtotal']/100, 2) }} · Studio director discount −${{ number_format($priceBreakdown['director_discount']/100, 2) }}</p>@endif
                 <ul class="order-items">
                     @foreach($order->items as $item)
                         @php($collection = $item->mediaCollection ?? $item->mediaAsset?->collection)
@@ -48,7 +49,7 @@
                 @if(in_array($order->status->value, ['paid', 'fulfilled'], true))<p><a class="button secondary" href="{{ route('customer.checkout.show', $order) }}">View receipt</a></p>@endif
                 @if($order->status->value === 'pending')<p>Payment is pending. Media will appear after the order is paid and fulfilled.</p>
                 @elseif($order->status->value === 'paid')<p>Payment received. Some media may still be preparing.</p>
-                @else<p>Media is ready in <a href="{{ route('customer.media.index', ['tab' => 'purchases']) }}">My Purchases</a>.</p>@endif
+                @else<p>Media is ready in <a href="{{ route('customer.media.index', ['tab' => 'gallery']) }}">My Gallery</a>.</p>@endif
             </article>
         @endforeach
     </div>

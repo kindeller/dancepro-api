@@ -25,6 +25,7 @@ class CustomerImprovisationRoutines
             $day = $nodes->get($section['parent_uuid'] ?? '');
 
             return ['uuid' => $item['uuid'], 'label' => $item['label'],
+                'section_uuid' => $section['uuid'] ?? null, 'day_uuid' => $day['uuid'] ?? null,
                 'section' => $section['label'] ?? null, 'day' => $day['label'] ?? null];
         })->values()->all();
 

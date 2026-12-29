@@ -8,6 +8,7 @@ use App\Features\Customers\Models\CustomerStudioRequest;
 use App\Features\Customers\Models\CustomerSupportRequest;
 use App\Features\Customers\Services\CustomerFollowUps;
 use App\Features\Customers\Services\CustomerInbox;
+use App\Features\Customers\Services\RecommendationUnread;
 use App\Features\Exceptions\Services\AdminExceptionOverview;
 use App\Features\Tracking\Models\StudioConversationMessage;
 use App\Features\Website\Services\WebsiteContent;
@@ -48,7 +49,7 @@ class AdminNavigationIndicators
         $crew = $user->crewProfile ? $this->crew->for($user) : ['shifts' => 0, 'timesheets' => 0, 'chat' => 0];
         $counts['my_hub'] = $crew['shifts'] + $crew['timesheets'];
         $counts['crew_messages'] = CustomerSupportRequest::forMessageAudience('crew')->where('status', 'pending')->count();
-        $counts['my_media'] = $user->canAccessCustomer() ? app(CustomerInbox::class)->counts($user)['total'] : 0;
+        $counts['my_media'] = $user->canAccessCustomer() ? app(CustomerInbox::class)->counts($user)['total'] + app(RecommendationUnread::class)->counts($user)['total'] : 0;
         $counts['support_pending'] = CustomerSupportRequest::forMessageAudience('customer')->where('status', 'pending')->count();
         $counts['follow_ups_due'] = $this->followUps->dueCount();
         // Roll up leaf queues once, never both a child total and its parent total.

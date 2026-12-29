@@ -39,7 +39,7 @@ class CustomerWelcomeTest extends TestCase
         $this->assertSame('notifications@dancepro.com.au', $message->getFrom()[0]->getAddress());
         $this->assertStringContainsString('Hi Jess,', $message->getHtmlBody());
         $this->assertStringContainsString('dancepro-logo-inverse-landscape.png', $message->getHtmlBody());
-        foreach (['My Family', 'My studio', 'My Purchases', 'My Orders', 'Notifications', 'Save & send invite'] as $text) {
+        foreach (['My Family', 'My studio', 'My Gallery', 'My Orders', 'Notifications', 'Save & send invite'] as $text) {
             $this->assertStringContainsString($text, $entry->body);
         }
         $this->assertStringNotContainsString('DancePro on your phone', $message->getHtmlBody());
