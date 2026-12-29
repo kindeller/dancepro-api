@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Features\Admin\Services\AdminNavigationIndicators;
 use App\Features\Auth\Services\LocalAccountSwitcher;
+use App\Features\Auth\Services\PasswordResetMessage;
 use App\Features\Crew\Services\CrewNavigationIndicators;
 use App\Features\Customers\Models\CustomerAccountEmail;
 use App\Features\Customers\Models\CustomerSupportRequest;
@@ -32,6 +33,7 @@ use App\Features\Tracking\Models\ConcertTrackerEmailDelivery;
 use App\Features\Tracking\Services\ConcertTracker;
 use App\Models\User;
 use App\Shared\Support\LocalDevelopmentSafety;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -64,6 +66,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        ResetPassword::toMailUsing(fn (object $user, string $token) => app(PasswordResetMessage::class)->for($user, $token));
         VerifyEmail::toMailUsing(fn (object $user, string $url) => app(EmailVerificationMessage::class)->for($user, $url));
 
         CustomerSupportRequest::observe(CustomerSupportRequestObserver::class);
