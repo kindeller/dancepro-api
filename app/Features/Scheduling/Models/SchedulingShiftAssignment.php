@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['uuid', 'scheduling_shift_id', 'crew_role_id', 'crew_profile_id', 'is_team_leader', 'status', 'acknowledgement_status', 'published_at', 'notified_at', 'acknowledged_at'])]
+#[Fillable(['uuid', 'scheduling_shift_id', 'crew_role_id', 'crew_profile_id', 'is_team_leader', 'status', 'acknowledgement_status', 'published_at', 'notified_at', 'acknowledged_at', 'acknowledgement_changes'])]
 class SchedulingShiftAssignment extends Model
 {
     use HasPublicUuid;
@@ -71,6 +71,6 @@ class SchedulingShiftAssignment extends Model
 
     protected function casts(): array
     {
-        return ['is_team_leader' => 'boolean', 'published_at' => 'datetime', 'notified_at' => 'datetime', 'acknowledged_at' => 'datetime'];
+        return ['acknowledgement_changes' => 'array', 'is_team_leader' => 'boolean', 'published_at' => 'datetime', 'notified_at' => 'datetime', 'acknowledged_at' => 'datetime'];
     }
 }

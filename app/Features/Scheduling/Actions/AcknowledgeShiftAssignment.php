@@ -18,6 +18,6 @@ class AcknowledgeShiftAssignment
         if ($assignment->crew_profile_id !== $crewProfile->id || $assignment->status !== 'published') {
             throw ValidationException::withMessages(['assignment' => 'This shift is not allocated to you.']);
         }
-        $assignment->update(['acknowledgement_status' => 'acknowledged', 'acknowledged_at' => now()]);
+        $assignment->update(['acknowledgement_status' => 'acknowledged', 'acknowledgement_changes' => null, 'acknowledged_at' => now()]);
     }
 }

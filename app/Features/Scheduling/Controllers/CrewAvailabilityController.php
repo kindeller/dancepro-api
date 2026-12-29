@@ -66,11 +66,7 @@ class CrewAvailabilityController extends Controller
                 'shift.schedulingEvent.concertBookingItem.booking',
             ])
             ->get()
-            ->sortBy(function (SchedulingShiftAssignment $assignment): string {
-                $shiftDate = $assignment->shift->shift_date ?? $assignment->shift->schedulingEvent->event_date;
-
-                return sprintf('%s %s', $shiftDate?->format('Y-m-d') ?? '9999-12-31', $assignment->shift->posted_arrival_at?->format('H:i:s') ?? '23:59:59');
-            })
+            ->sortBy(fn (SchedulingShiftAssignment $assignment): string => $assignment->shift->chronologicalKey())
             ->values();
         $cancelledAssignments = SchedulingShiftAssignment::query()
             ->where('crew_profile_id', $crewProfile->id)
@@ -109,7 +105,7 @@ class CrewAvailabilityController extends Controller
             return $shiftDate !== null && ($shiftDate->isToday() || $shiftDate->isFuture()) && ! $assignment->hasFinishedForUpcomingCard();
         });
         $nextChecklistTemplates = collect();
-        if ($nextAssignment !== null) {
+        if ($nextAssignment !== null && ($checklistProgress[$nextAssignment->id]['required'] ?? true)) {
             $roleCodes = OperationalRoleCodes::forAssignment($nextAssignment->role->code);
             $nextChecklistTemplates = ChecklistTemplate::query()
                 ->where('is_active', true)

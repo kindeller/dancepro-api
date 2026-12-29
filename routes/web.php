@@ -661,6 +661,7 @@ Route::middleware(['auth', 'admin.required', 'two-factor.required'])
         Route::post('payment-settings/rates', [AdminPaymentController::class, 'storeRate'])->name('payments.rates.store');
         Route::post('payment-settings/rate-matrix', [AdminPaymentController::class, 'storeMatrix'])->name('payments.matrix.store');
         Route::patch('scheduling-events-bulk', [AdminSchedulingEventController::class, 'bulkUpdate'])->name('scheduling-events.bulk');
+        Route::patch('scheduling-events/{schedulingEvent}/times', [AdminSchedulingEventController::class, 'updateEventShiftTimes'])->name('scheduling-events.times');
         Route::patch('scheduling-events/{schedulingEvent}/shifts/{schedulingShift}/times', [AdminSchedulingEventController::class, 'updateShiftTimes'])->name('scheduling-events.shifts.times');
         Route::post('scheduling-events/{schedulingEvent}/roles', [AdminEventWorkflowController::class, 'addRole'])->name('scheduling-events.roles.store');
         Route::patch('scheduling-events/{schedulingEvent}/workflow', [AdminEventWorkflowController::class, 'changeStatus'])->name('scheduling-events.workflow');

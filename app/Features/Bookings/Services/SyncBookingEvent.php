@@ -21,6 +21,7 @@ class SyncBookingEvent
         if (! $event) {
             return;
         }
+        $before = $this->acknowledgements->captureEvent($event);
         $event->update(['name' => $booking->studio_name, 'venue_id' => $item->venue_id, 'event_type_definition_id' => $item->event_type_definition_id, 'event_date' => $item->event_date]);
         $changed = $event->wasChanged(['name', 'venue_id', 'event_type_definition_id', 'event_date']);
         $oldStart = Carbon::parse($previous['date'].' '.$previous['start']);
@@ -67,7 +68,7 @@ class SyncBookingEvent
             $item->concert->update(['requires_approval' => true]);
         }
         if ($changed) {
-            $this->acknowledgements->execute($event, 'Booking details or services changed. Review crew assignments and timings.');
+            $this->acknowledgements->execute($event, 'Booking details or services changed. Review crew assignments and timings.', $before);
         }
     }
 }

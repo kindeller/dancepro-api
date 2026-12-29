@@ -52,9 +52,41 @@ class SchedulingEvent extends Model
         return $this->belongsTo(EventTypeDefinition::class);
     }
 
+    public function displayDateRange(): string
+    {
+        [$first, $last] = $this->scheduledDateBounds();
+
+        if ($first === null) {
+            return 'TBC';
+        }
+
+        return $first->format('D j M Y').($last->isSameDay($first) ? '' : ' – '.$last->format('D j M Y'));
+    }
+
+    public function dateRange(): array
+    {
+        [$first, $last] = $this->scheduledDateBounds();
+
+        return ['start' => $first?->toDateString(), 'end' => $last?->toDateString()];
+    }
+
+    private function scheduledDateBounds(): array
+    {
+        $dates = $this->event_type === SchedulingEventType::Competition
+            ? $this->shifts->pluck('shift_date')->filter()->sort()->values()
+            : collect();
+        $first = $dates->first() ?? $this->event_date;
+        $last = $dates->last() ?? $first;
+
+        return [$first, $last];
+    }
+
     public function shifts(): HasMany
     {
-        return $this->hasMany(SchedulingShift::class);
+        return $this->hasMany(SchedulingShift::class)
+            ->orderBy('shift_date')
+            ->orderByRaw("CASE period WHEN 'morning' THEN 0 WHEN 'afternoon' THEN 1 ELSE 2 END")
+            ->orderBy('starts_at')->orderBy('id');
     }
 
     public function roleRequirements(): HasMany
@@ -125,6 +157,7 @@ class SchedulingEvent extends Model
         $logoUrl = match ($this->event_type) {
             SchedulingEventType::Concert => $this->studio?->logoUrl(),
             SchedulingEventType::Competition => $this->competitionContact?->logoUrl(),
+            default => null,
         } ?? $this->logoUrl();
 
         return $logoUrl !== null ? url($logoUrl) : null;
@@ -137,17 +170,18 @@ class SchedulingEvent extends Model
 
     public function rosterIsReady(): bool
     {
-        $this->loadMissing(['roleRequirements', 'shifts.assignments']);
-        if ($this->shifts->isEmpty() || $this->roleRequirements->isEmpty()) {
+        $this->loadMissing(['roleRequirements', 'shifts.roleRequirements', 'shifts.assignments']);
+        if ($this->shifts->isEmpty()) {
             return false;
         }
 
-        $requiredRoleIds = $this->roleRequirements->pluck('crew_role_id');
-
-        return $this->shifts->every(function (SchedulingShift $shift) use ($requiredRoleIds): bool {
+        return $this->shifts->every(function (SchedulingShift $shift): bool {
+            $requirements = $this->roleRequirements->keyBy('crew_role_id')
+                ->replace($shift->roleRequirements->keyBy('crew_role_id'))->where('quantity', '>', 0);
             $assignments = $shift->assignments;
 
-            return $requiredRoleIds->diff($assignments->pluck('crew_role_id'))->isEmpty()
+            return $requirements->isNotEmpty()
+                && $requirements->every(fn ($requirement): bool => $assignments->where('crew_role_id', $requirement->crew_role_id)->count() >= $requirement->quantity)
                 && $assignments->isNotEmpty()
                 && $assignments->every(fn (SchedulingShiftAssignment $assignment): bool => $assignment->status === 'published' && $assignment->acknowledgement_status === 'acknowledged');
         });

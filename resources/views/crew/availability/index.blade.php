@@ -29,7 +29,7 @@
         <div><h2>{{ $nextEvent->name }}</h2>@if($nextEvent->concertBookingItem?->title)<div class="muted">{{ $nextEvent->concertBookingItem->title }}</div>@endif<div class="shift-meta"><strong>{{ $nextAssignment->role->name }}</strong>@if($nextAssignment->is_team_leader)<span>👑 Team Leader</span>@endif<span>Arrive {{ $nextShift->posted_arrival_at?->format('g:i a') ?? 'TBC' }}</span></div></div>
         <span class="status-pill {{ $nextAssignment->acknowledgement_status === 'acknowledged' ? 'done' : 'attention' }}">{{ $nextAssignment->acknowledgement_status === 'acknowledged' ? '✓ Acknowledged' : 'Acknowledgement needed' }}</span>
     </div>
-    <div class="next-shift-workflow">
+    <div class="next-shift-workflow {{ ($nextChecklist['required'] ?? true) ? '' : 'without-prestart' }}">
         <section class="workflow-step {{ $nextTimeEntry?->actual_clock_in_at ? 'complete' : '' }}">
             <span class="workflow-number">1</span><h3>Clock in</h3>
             @if($nextTimeEntry?->actual_clock_in_at)
@@ -42,6 +42,7 @@
             @endif
         </section>
 
+        @if($nextChecklist['required'] ?? true)
         <section class="workflow-step {{ $nextChecklist['completed_at'] ? 'complete' : '' }}">
             <span class="workflow-number">2</span><h3>Pre-start checks</h3>
             @if($nextChecklist['total'] > 0)
@@ -53,8 +54,10 @@
             @endif
         </section>
 
+        @endif
+
         <section class="workflow-step {{ $nextTimeEntry?->actual_finish_at ? 'complete' : '' }}">
-            <span class="workflow-number">3</span><h3>Clock out</h3>
+            <span class="workflow-number">{{ ($nextChecklist['required'] ?? true) ? 3 : 2 }}</span><h3>Clock out</h3>
             @if($nextTimeEntry?->actual_finish_at)
                 <strong>✓ Clocked out {{ $nextTimeEntry->actual_finish_at->format('g:i a') }}</strong>
             @elseif($clockOutAvailable)

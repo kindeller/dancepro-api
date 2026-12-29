@@ -8,11 +8,16 @@ use Illuminate\Support\Collection;
 
 class ChecklistProgressForAssignments
 {
+    public function __construct(private readonly PreStartChecksRequired $checksRequired) {}
+
     public function execute(Collection $assignments): array
     {
         $templates = ChecklistTemplate::query()->where('is_active', true)->with('items')->get();
 
         return $assignments->mapWithKeys(function ($assignment) use ($templates): array {
+            if (! $this->checksRequired->forAssignment($assignment)) {
+                return [$assignment->id => ['done' => 0, 'total' => 0, 'completed_at' => null, 'required' => false]];
+            }
             $roleCode = $assignment->role->code;
             $applicable = $templates->filter(fn ($template): bool => ($template->event_type === null || ($template->event_type_definition_id !== null
                 ? $template->event_type_definition_id === $assignment->shift->schedulingEvent->event_type_definition_id
@@ -25,7 +30,7 @@ class ChecklistProgressForAssignments
                 ? $completed->sortByDesc('completed_at')->first()?->completed_at
                 : null;
 
-            return [$assignment->id => ['done' => $done, 'total' => $itemIds->count(), 'completed_at' => $completedAt]];
+            return [$assignment->id => ['done' => $done, 'total' => $itemIds->count(), 'completed_at' => $completedAt, 'required' => true]];
         })->all();
     }
 }

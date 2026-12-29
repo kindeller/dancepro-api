@@ -15,7 +15,7 @@ class EventRosterStatus
         $crew = collect();
         if ($ready) {
             $event->loadMissing(['shifts.assignments.role', 'shifts.assignments.crewProfile.user']);
-            $crew = $event->shifts->sortBy('starts_at')->flatMap->assignments
+            $crew = $event->shifts->sortBy(fn ($shift) => $shift->chronologicalKey())->flatMap->assignments
                 ->map(fn ($assignment) => $this->roleLabel($assignment->role->code, $assignment->role->name).': '.($assignment->crewProfile->preferred_name ?: $assignment->crewProfile->user->name))->unique()->values();
         }
 

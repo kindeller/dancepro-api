@@ -7,6 +7,7 @@ use App\Features\Operations\Models\ChecklistTemplate;
 use App\Features\Operations\Models\ChecklistTemplateItem;
 use App\Features\Operations\Models\OperationalResource;
 use App\Features\Operations\Requests\ToggleChecklistItemRequest;
+use App\Features\Operations\Services\PreStartChecksRequired;
 use App\Features\Operations\Support\OperationalRoleCodes;
 use App\Features\Scheduling\Models\SchedulingShiftAssignment;
 use App\Http\Controllers\Controller;
@@ -22,23 +23,24 @@ class CrewOperationsController extends Controller
         return view('crew.help.index', ['resources' => OperationalResource::query()->where('is_active', true)->orderBy('sort_order')->orderBy('title')->get()]);
     }
 
-    public function assignment(Request $request, SchedulingShiftAssignment $assignment): View
+    public function assignment(Request $request, SchedulingShiftAssignment $assignment, PreStartChecksRequired $checksRequired): View
     {
         $this->authoriseAssignment($request, $assignment);
         $assignment->load(['role', 'equipmentResponsibilities', 'checklistCompletions', 'coverRequests', 'timeEntry.audits', 'shift.assignments.crewProfile.user', 'shift.assignments.timeEntry', 'shift.schedulingEvent.venue', 'shift.schedulingEvent.messages.author', 'shift.schedulingEvent.messages.reads']);
         $event = $assignment->shift->schedulingEvent;
         $roleCode = $assignment->role->code;
         $roleCodes = OperationalRoleCodes::forAssignment($roleCode);
-        $templates = ChecklistTemplate::query()->where('is_active', true)
+        $preStartRequired = $checksRequired->forAssignment($assignment);
+        $templates = $preStartRequired ? ChecklistTemplate::query()->where('is_active', true)
             ->where(fn ($query) => $query->whereNull('event_type')->orWhere('event_type_definition_id', $event->event_type_definition_id)->orWhere(fn ($query) => $query->whereNull('event_type_definition_id')->where('event_type', $event->event_type->value)))
             ->where(fn ($query) => $query->whereNull('role_code')->orWhereIn('role_code', $roleCodes))
-            ->with('items')->get();
+            ->with('items')->get() : collect();
         $resources = OperationalResource::query()->where('is_active', true)
             ->where(fn ($query) => $query->whereNull('event_type')->orWhere('event_type_definition_id', $event->event_type_definition_id)->orWhere(fn ($query) => $query->whereNull('event_type_definition_id')->where('event_type', $event->event_type->value)))
             ->where(fn ($query) => $query->whereNull('role_code')->orWhereIn('role_code', $roleCodes))
             ->orderBy('sort_order')->get();
 
-        return view('crew.operations.assignment', compact('assignment', 'event', 'templates', 'resources'));
+        return view('crew.operations.assignment', compact('assignment', 'event', 'templates', 'resources', 'preStartRequired'));
     }
 
     public function toggle(ToggleChecklistItemRequest $request, SchedulingShiftAssignment $assignment, ChecklistTemplateItem $item, UpdateAssignmentChecklistItem $updateItem): JsonResponse|RedirectResponse

@@ -9,8 +9,14 @@ use Illuminate\Support\Collection;
 
 class ChecklistItemsForAssignment
 {
+    public function __construct(private readonly PreStartChecksRequired $checksRequired) {}
+
     public function get(SchedulingShiftAssignment $assignment): Collection
     {
+        if (! $this->checksRequired->forAssignment($assignment)) {
+            return collect();
+        }
+
         $assignment->loadMissing(['role', 'shift.schedulingEvent', 'checklistCompletions']);
         $event = $assignment->shift->schedulingEvent;
         $roleCodes = OperationalRoleCodes::forAssignment($assignment->role->code);

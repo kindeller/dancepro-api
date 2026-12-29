@@ -281,6 +281,8 @@ class EventAvailabilityTest extends TestCase
         $profile = CrewProfile::factory()->for($crewUser)->create();
         $role = CrewRole::factory()->create(['code' => 'roster-p1']);
         $profile->roles()->attach($role->id, ['status' => 'approved']);
+        $leaderRole = CrewRole::firstOrCreate(['code' => 'team-leader'], ['name' => 'Team Leader', 'is_active' => true]);
+        $profile->roles()->attach($leaderRole->id, ['status' => 'approved']);
         $event = SchedulingEvent::query()->create(['name' => 'Published Roster', 'event_type' => 'competition', 'event_date' => now()->addMonth(), 'availability_status' => 'closed']);
         $event->roleRequirements()->create(['crew_role_id' => $role->id]);
         $shift = $event->shifts()->create(['period' => 'morning', 'shift_date' => $event->event_date]);
@@ -323,8 +325,8 @@ class EventAvailabilityTest extends TestCase
         $this->assertTrue($event->refresh()->rosterIsReady());
 
         $this->actingAs($staff)->putJson(route('admin.scheduling-assignments.equipment', $assignment), ['item_code' => 'photos', 'is_bringing' => true, 'is_taking' => false])->assertOk();
-        $this->assertSame('reset_by_material_change', $assignment->refresh()->acknowledgement_status);
-        $this->assertFalse($event->refresh()->rosterIsReady());
+        $this->assertSame('acknowledged', $assignment->refresh()->acknowledgement_status);
+        $this->assertTrue($event->refresh()->rosterIsReady());
 
         $this->actingAs($staff)->patch(route('admin.scheduling-events.shifts.times', [$event, $shift]), ['start_time' => '08:00', 'finish_time' => '12:00'])->assertRedirect();
         $this->assertSame('reset_by_material_change', $assignment->refresh()->acknowledgement_status);

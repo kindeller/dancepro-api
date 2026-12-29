@@ -24,5 +24,20 @@
     </div>
     @endif
     <div class="resource-actions" style="margin-top:11px"><a class="button secondary" href="{{ route('crew.assignments.show',$assignment) }}">Details</a>@unless($isCancelled)@if(!$shiftDate->lt(today()))<a class="button secondary" href="{{ $assignment->coverRequests->where('status','open')->isNotEmpty()?route('crew.availability.index',['view'=>'cover']):route('crew.cover.create',$assignment) }}">Cover</a>@else<span class="button secondary" aria-disabled="true" style="opacity:.45;cursor:not-allowed">Cover</span>@endif<a class="button secondary" href="{{ route('crew.help.index') }}">Handbook</a>@endunless</div>
-    @if(!$isCancelled && $assignment->acknowledgement_status !== 'acknowledged')<div class="shift-action">@if($assignment->acknowledgement_status === 'reset_by_material_change')<p>Important details changed. Please check them again.</p>@else<p>An assignment is not an offer to accept or decline. Please confirm that you have seen it.</p>@endif<form method="POST" action="{{ route('crew.assignments.acknowledge', $assignment) }}">@csrf<button>Acknowledge shift</button></form></div>@endif
+    @if(!$isCancelled && $assignment->acknowledgement_status !== 'acknowledged')
+        <div class="shift-action">
+            @include('crew.availability._changes-review')
+            @if(!filled($assignment->acknowledgement_changes))
+                @if($assignment->acknowledgement_status === 'reset_by_material_change')
+                    <p>Important details changed. Please check them again.</p>
+                @else
+                    <p>An assignment is not an offer to accept or decline. Please confirm that you have seen it.</p>
+                @endif
+            @endif
+            <form method="POST" action="{{ route('crew.assignments.acknowledge', $assignment) }}">
+                @csrf
+                <button>Acknowledge shift</button>
+            </form>
+        </div>
+    @endif
 </article>

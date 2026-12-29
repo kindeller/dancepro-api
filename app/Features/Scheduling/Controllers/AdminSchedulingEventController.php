@@ -14,6 +14,7 @@ use App\Features\Scheduling\Actions\UpdateAdminAvailabilityResponse;
 use App\Features\Scheduling\Actions\UpdateAssignmentEquipment;
 use App\Features\Scheduling\Actions\UpdateAvailabilityRound;
 use App\Features\Scheduling\Actions\UpdateEventCrewAssignment;
+use App\Features\Scheduling\Actions\UpdateEventShiftTimes;
 use App\Features\Scheduling\Actions\UpdateSchedulingShiftTimes;
 use App\Features\Scheduling\Actions\UpdateShiftRequirements;
 use App\Features\Scheduling\Actions\UpdateTeamLeader;
@@ -28,6 +29,7 @@ use App\Features\Scheduling\Requests\UpdateAdminAvailabilityResponseRequest;
 use App\Features\Scheduling\Requests\UpdateAssignmentEquipmentRequest;
 use App\Features\Scheduling\Requests\UpdateAvailabilityRoundRequest;
 use App\Features\Scheduling\Requests\UpdateEventCrewAssignmentRequest;
+use App\Features\Scheduling\Requests\UpdateEventShiftTimesRequest;
 use App\Features\Scheduling\Requests\UpdateSchedulingShiftTimesRequest;
 use App\Features\Scheduling\Requests\UpdateShiftRequirementsRequest;
 use App\Features\Scheduling\Requests\UpdateTeamLeaderRequest;
@@ -109,6 +111,13 @@ class AdminSchedulingEventController extends Controller
         $saveEvent->execute($request->validated(), $schedulingEvent);
 
         return redirect()->route('admin.scheduling-events.show', $schedulingEvent)->with('status', 'Event updated.');
+    }
+
+    public function updateEventShiftTimes(UpdateEventShiftTimesRequest $request, SchedulingEvent $schedulingEvent, UpdateEventShiftTimes $updateTimes): RedirectResponse
+    {
+        $updateTimes->execute($schedulingEvent, $request->validated('shifts'));
+
+        return back()->with('status', 'Schedule times updated.');
     }
 
     public function updateShiftTimes(UpdateSchedulingShiftTimesRequest $request, SchedulingEvent $schedulingEvent, SchedulingShift $schedulingShift, UpdateSchedulingShiftTimes $updateTimes): RedirectResponse

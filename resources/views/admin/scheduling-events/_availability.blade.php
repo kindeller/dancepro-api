@@ -3,21 +3,11 @@
     @php
         $equipmentItems = \App\Features\Scheduling\Support\AssignmentEquipmentItems::all();
     @endphp
-    <details class="card card-pad availability-advanced" style="margin-bottom:16px">
-    <summary style="font-weight:800;cursor:pointer">Advanced options</summary>
     @unless($isolated ?? false)
-    <div class="toolbar">
-        <form class="filters" method="GET">
-            <label>Search<input name="search" value="{{ $filters['search'] ?? '' }}" placeholder="Event name"></label>
-            <label>Type<select name="type"><option value="">All</option>@foreach($filterEventTypes as $eventType)<option value="{{ $eventType->uuid }}" @selected(($filters['type'] ?? '') === $eventType->uuid)>{{ $eventType->name }}</option>@endforeach</select></label>
-            <label>Studio<select name="studio"><option value="">All studios</option>@foreach($filterStudios as $studio)<option value="{{ $studio->uuid }}" @selected(($filters['studio'] ?? '') === $studio->uuid)>{{ $studio->name }}</option>@endforeach</select></label>
-            <label>Status<select name="status"><option value="">All</option><option value="pending" @selected(($filters['status'] ?? '') === 'pending')>Pending approval</option><option value="draft" @selected(($filters['status'] ?? '') === 'draft')>Draft</option><option value="open" @selected(($filters['status'] ?? '') === 'open')>Open</option><option value="closed" @selected(($filters['status'] ?? '') === 'closed')>Closed</option></select></label>
-            <button>Filter</button>
-        </form>
-        <a class="button" href="{{ route('admin.scheduling-events.create') }}">Add event</a>
-    </div>
-
+        @include('admin.scheduling-events._focus')
     @endunless
+    <details class="card card-pad availability-advanced" style="margin-bottom:16px">
+    <summary style="font-weight:800;cursor:pointer">Keys and bulk actions</summary>
     <div class="availability-key">
         <span><i class="key-dot available"></i> Available</span>
         <span><i class="key-dot unavailable"></i> Unavailable</span>
@@ -31,6 +21,7 @@
         <span title="Published and sent to the crew member. Acknowledgement is still needed.">💌 Sent</span>
         <span title="The crew member has acknowledged the current shift details.">✅ Acknowledged</span>
         <span title="Check recommended: unavailable response or scheduling clash.">🚩 Issue</span>
+        <span title="Crew pencilled into consecutive competition shifts. Advisory only; hidden after publishing.">⚠️ Consecutive shifts</span>
     </div>
     <div class="equipment-key" aria-label="Equipment and media key">
         <strong>Equipment</strong>
@@ -84,6 +75,7 @@
                         $responses = $shift->availabilityResponses->keyBy('crew_profile_id');
                         $requiredRoles = app(\App\Features\Scheduling\Services\EventRoleOptions::class)->slots($event);
                         $assignments = $shift->assignments->keyBy('crew_role_id');
+                        $selectedTeamLeader = $shift->assignments->firstWhere('is_team_leader', true);
                         $rosterState = $eventReadiness->get($event->uuid);
                         $isReady = $rosterState['ready'];
                         $displayStatus = $rosterState['label'];
@@ -130,7 +122,8 @@
                             @php($assigned = $assignments->get($role->id))
                             @php($assignedResponse = $assigned ? $responses->get($assigned->crew_profile_id) : null)
                             @php($hasEquipmentWarning = $assigned?->equipmentResponsibilities->contains(fn($responsibility) => ($equipmentJourneyDetails[$responsibility->id]['warnings'] ?? collect())->isNotEmpty()) ?? false)
-                            <td class="assignment-cell {{ ($assigned && (isset($assignmentConflicts[$assigned->id]) || $assignedResponse?->status->value === 'unavailable' || $hasEquipmentWarning)) ? 'assignment-conflict' : '' }}" @if($assigned && isset($assignmentConflicts[$assigned->id])) title="Scheduling clash: this crew member has an overlapping assignment." @elseif($assignedResponse?->status->value === 'unavailable') title="Check recommended: this crew member responded unavailable." @elseif($hasEquipmentWarning) title="Check the flagged equipment journey." @endif>
+                            @php($hasConsecutiveWarning = $assigned && $assigned->status === 'draft' && isset($consecutiveAssignmentWarnings[$assigned->id]))
+                            <td class="assignment-cell {{ $hasConsecutiveWarning ? 'assignment-caution' : '' }} {{ ($assigned && (isset($assignmentConflicts[$assigned->id]) || $assignedResponse?->status->value === 'unavailable' || $hasEquipmentWarning)) ? 'assignment-conflict' : '' }}" @if($assigned && isset($assignmentConflicts[$assigned->id])) title="Scheduling clash: this crew member has an overlapping assignment." @elseif($assignedResponse?->status->value === 'unavailable') title="Check recommended: this crew member responded unavailable." @elseif($hasEquipmentWarning) title="Check the flagged equipment journey." @elseif($hasConsecutiveWarning) title="Consecutive competition shifts: check this crew member’s workload before publishing." @endif>
                                     <div class="role-title" title="Role {{ $slotIndex + 1 }} for this event">{{ $role->name }}</div>
                                     <select class="instant-save assignment-select" data-shift="{{ $shift->uuid }}" data-role="{{ $role->id }}" data-url="{{ route('admin.scheduling-shifts.roles.assignment', [$shift, $role]) }}" aria-label="Pencil {{ $role->name }} for {{ $event->name }} {{ $shift->period?->value ?? 'concert' }}">
                                         <option value="">Unassigned</option>
@@ -153,7 +146,7 @@
                                     @if($assigned)
                                         @php($responsibilities = $assigned->equipmentResponsibilities->keyBy('item_code'))
                                         <div class="assignment-state {{ $assigned->acknowledgement_status }}" aria-label="Assignment status">
-                                            @if($role->code === 'team-leader')<span title="Team Leader responsibility">👑</span>@endif
+                                            @if($hasConsecutiveWarning)<span title="Consecutive competition shifts: check this crew member’s workload before publishing.">⚠️</span>@endif
                                             @if(isset($assignmentConflicts[$assigned->id]) || $assignedResponse?->status->value === 'unavailable')
                                                 <span title="@if(isset($assignmentConflicts[$assigned->id])) Scheduling clash: this crew member has an overlapping assignment. @else Check recommended: this crew member responded unavailable. @endif">🚩</span>
                                             @elseif($assigned->status === 'draft')
@@ -163,7 +156,7 @@
                                             @else
                                                 <span title="@if($assigned->acknowledgement_status === 'reset_by_material_change') Important shift details changed and were sent again. Acknowledgement is needed. @else Published and sent to the crew member. Acknowledgement is still needed. @endif">💌</span>
                                             @endif
-                                            @if($event->event_type->value === 'competition')
+                                            @if($assigned->crewProfile->canLeadShift($shift->shift_date) && (!$selectedTeamLeader || $selectedTeamLeader->id === $assigned->id))
                                                 <label class="team-leader-control" title="@if($assigned->is_team_leader && $assigned->status === 'published') Published Team Leader responsibility. @else Privately pencil this assigned crew member as Team Leader. @endif">
                                                     <input class="team-leader-checkbox" type="checkbox" data-url="{{ route('admin.scheduling-shifts.crew.team-leader', [$shift, $assigned->crewProfile]) }}" @checked($assigned->is_team_leader)><span>👑</span>
                                                 </label>
@@ -312,6 +305,7 @@
                 method, headers: {'Content-Type':'application/json', 'Accept':'application/json', 'X-CSRF-TOKEN':'{{ csrf_token() }}'}, body: JSON.stringify(body)
             });
             const data = await response.json();
+            if (response.ok) document.dispatchEvent(new Event('tracker-source-updated'));
             if (!response.ok) throw new Error(Object.values(data.errors || {}).flat().join(' ') || data.message || 'Could not save. Please try again.');
             reloadSpreadsheetInPlace();
         } catch (error) {
@@ -371,7 +365,8 @@
                     headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}'},
                     body: JSON.stringify(body),
                 });
-                if (!response.ok) throw new Error((await response.json()).message || 'Could not save');
+                if (response.ok) document.dispatchEvent(new Event('tracker-source-updated'));
+            if (!response.ok) throw new Error((await response.json()).message || 'Could not save');
                 select.dataset.previous = select.value;
                 if (isAvailability) {
                     select.closest('td').className = `availability-cell ${select.value}`;
@@ -426,6 +421,7 @@
         checkbox.disabled = true;
         try {
             const response = await fetch(checkbox.dataset.url, {method:'PUT', headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'}, body:JSON.stringify({is_team_leader:checkbox.checked})});
+            if (response.ok) document.dispatchEvent(new Event('tracker-source-updated'));
             if (!response.ok) throw new Error((await response.json()).message || 'Could not save Team Leader');
             reloadSpreadsheetInPlace();
         } catch (error) {
@@ -505,6 +501,7 @@
     .crew-heading { min-width:58px; max-width:72px; overflow:hidden; text-overflow:ellipsis; }
     .assignment-cell { position:relative; border-right:1px solid #b7c8d0; }
     .assignment-cell:has(.equipment-picker[open]) { z-index:100; }
+    .assignment-cell.assignment-caution { background:#ffedd5; box-shadow:inset 0 0 0 2px #ea580c; }
     .assignment-cell.assignment-conflict { background:#fee2e2; box-shadow:inset 0 0 0 2px #b42318; }
     .badge.ready { background:#dcfce7; color:#147a52; }
     .assignment-cell select { min-width:110px; min-height:25px; padding:2px 3px; font-size:10px; }

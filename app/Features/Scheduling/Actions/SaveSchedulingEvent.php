@@ -15,6 +15,7 @@ class SaveSchedulingEvent
     {
         return DB::transaction(function () use ($data, $event): SchedulingEvent {
             $event ??= new SchedulingEvent;
+            $before = $event->exists ? $this->resetAcknowledgements->captureEvent($event) : [];
             $wasExisting = $event->exists;
             $event->fill(collect($data)->except(['days', 'shifts', 'roles', 'logo'])->all());
             $event->save();
@@ -61,7 +62,7 @@ class SaveSchedulingEvent
             $event->shifts()->whereNotIn('id', $keptIds)->delete();
 
             if ($materialChanged) {
-                $this->resetAcknowledgements->execute($event, 'The date, venue or role details changed');
+                $this->resetAcknowledgements->execute($event, 'The date, venue or role details changed', $before);
             }
 
             return $event->refresh();
