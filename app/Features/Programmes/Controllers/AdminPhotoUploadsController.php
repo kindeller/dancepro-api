@@ -8,6 +8,7 @@ use App\Features\Programmes\Requests\PhotoContributionExceptionRequest;
 use App\Features\Programmes\Services\AdminPhotoUploads;
 use App\Features\Scheduling\Models\SchedulingEvent;
 use App\Features\Tracking\Services\BookingTrackerBar;
+use App\Features\Tracking\Services\CompetitionTrackerBar;
 use App\Features\Tracking\Services\ConcertTracker;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
@@ -18,9 +19,9 @@ class AdminPhotoUploadsController extends Controller
     public function show(AdminPhotoUploadsRequest $request, SchedulingEvent $schedulingEvent, AdminPhotoUploads $uploads, ConcertTracker $tracker, BookingTrackerBar $bar): Response
     {
         $trackerBar = $schedulingEvent->event_type->value === 'concert'
-            ? $bar->sourcePage($tracker->detail($schedulingEvent, 'photos_uploaded'), $request->session()->get('concert_tracker_context', [])) : null;
+            ? $bar->sourcePage($tracker->detail($schedulingEvent, 'photos_uploaded'), $request->session()->get('concert_tracker_context', [])) : app(CompetitionTrackerBar::class)->forSourcePage($schedulingEvent);
 
-        return response()->view('admin.programmes.photo-uploads', $uploads->forEvent($schedulingEvent, $request->validated('plan_uuid')) + compact('trackerBar'))
+        return response()->view('admin.programmes.photo-uploads', $uploads->forEvent($schedulingEvent, $request->validated('plan_uuid'), $request->safe()->only(['day', 'section'])) + compact('trackerBar'))
             ->header('Cache-Control', 'private, no-store');
     }
 

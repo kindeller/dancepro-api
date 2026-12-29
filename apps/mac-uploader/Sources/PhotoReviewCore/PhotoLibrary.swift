@@ -269,6 +269,73 @@ public actor PhotoLibrary {
       canUndoMove: !(state.moves ?? []).isEmpty, queuedIDs: queuedIDs, lockedItemIDs: lockedItemIDs, competition: competition)
   }
 
+  /// Shared competition names change paths, never routine or photo identities.
+  public func applyCompetitionTitles(_ titles: [String: String], expectedLocalTitles: [String: String]? = nil) throws -> ReviewSnapshot {
+    guard baseManifest.programme.eventType == "competition" else {
+      throw PreparationError.invalid("Shared competition names need a competition event.")
+    }
+    let discovery = try CompetitionFolders.discover(root: root, base: baseManifest)
+    guard discovery.issues.isEmpty else {
+      throw PreparationError.invalid("Check duplicate or unmatched folders before applying shared names.")
+    }
+    var moves: [(old: String, new: String)] = []
+    let observed = Dictionary(uniqueKeysWithValues: discovery.observed.map { ($0.nodeUuid, $0.title) })
+    for (id, path) in discovery.paths {
+      guard let title = titles[id] else { continue }
+      // A Finder rename made while the request was in flight is a new local edit.
+      if let expectedLocalTitles, observed[id] != expectedLocalTitles[id] { continue }
+      let clean = CompetitionFolders.captureTitle(title)
+      let name = (path as NSString).lastPathComponent
+      let parts = name.split(whereSeparator: { $0.isWhitespace })
+      let prefix = name.hasPrefix("Section ") ? parts.prefix(2).joined(separator: " ") : String(parts.first ?? "")
+      let renamed = prefix + " " + clean
+      guard !clean.isEmpty, renamed.utf8.count <= 240 else {
+        throw PreparationError.invalid("A shared folder name is too long or empty.")
+      }
+      if name == renamed { continue }
+      let parent = (path as NSString).deletingLastPathComponent
+      let target = parent.isEmpty ? renamed : parent + "/" + renamed
+      _ = try safeURL(path, directory: true)
+      if (try? FileManager.default.attributesOfItem(atPath: root.appendingPathComponent(target).path)) != nil {
+        throw PreparationError.invalid("Shared name conflicts with an existing folder: \(renamed). Your folders are kept.")
+      }
+      moves.append((path, target))
+    }
+    moves.sort { $0.old.split(separator: "/").count > $1.old.split(separator: "/").count }
+    let pathChanges = moves
+    let previous = state
+    var completed: [(old: String, new: String)] = []
+    func updatedPath(_ path: String) -> String {
+      pathChanges.reduce(path) { value, move in
+        value == move.old ? move.new : (value.hasPrefix(move.old + "/") ? move.new + value.dropFirst(move.old.count) : value)
+      }
+    }
+    do {
+      for move in moves {
+        try FileManager.default.moveItem(at: root.appendingPathComponent(move.old), to: root.appendingPathComponent(move.new))
+        completed.append(move)
+      }
+      for id in Array(state.records.keys) {
+        if let path = state.records[id]?.relativePath { state.records[id]?.relativePath = updatedPath(path) }
+      }
+      for (id, queued) in state.queued ?? [:] {
+        state.queued?[id] = QueuedPhoto(signature: queued.signature, itemID: queued.itemID, relativePath: updatedPath(queued.relativePath))
+      }
+      state.trash = state.trash.map { TrashRecord(photoID: $0.photoID, originalPath: updatedPath($0.originalPath), trashPath: $0.trashPath, identity: $0.identity) }
+      if !moves.isEmpty { try save() }
+    } catch {
+      state = previous
+      var recovered = true
+      for move in completed.reversed() {
+        do { try FileManager.default.moveItem(at: root.appendingPathComponent(move.new), to: root.appendingPathComponent(move.old)) }
+        catch { recovered = false }
+      }
+      if !recovered { layoutBlocked = true }
+      throw error
+    }
+    return try scan()
+  }
+
   /// Hash only explicitly queued, unchanged JPEGs, without loading full files into memory.
   public func queuedUploadPhotos() throws -> [QueuedUploadPhoto] {
     let snapshot = try scan()

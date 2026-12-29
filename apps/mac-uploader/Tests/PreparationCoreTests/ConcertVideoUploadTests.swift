@@ -4,7 +4,7 @@ import XCTest
 
 @MainActor
 final class ConcertVideoUploadTests: XCTestCase {
-  func testResumeVerifiedQueueRequiresExplicitFinishAndRemembersCompletion() async throws {
+  func testResumeVerifiedQueueAutomaticallyCompletesAfterVerification() async throws {
     let context = try fixture()
     defer { clean(context) }
     let base = "/api/staff/events/\(context.event)/concert-videos/batches"
@@ -16,11 +16,11 @@ final class ConcertVideoUploadTests: XCTestCase {
     ])
     let model = ConcertVideoUploadModel(eventUuid: context.event)
     model.source = context.root; model.scan()
-    await model.upload(client: try client())
+    await model.uploadOriginals(client: try client())
     XCTAssertNil(model.error)
-    XCTAssertTrue(model.canFinish)
-    XCTAssertFalse(PhotoUploadProtocol.state.paths().contains { $0.hasSuffix("/complete") })
-    await model.finish(client: try client())
+    XCTAssertTrue(model.completed)
+    XCTAssertEqual(model.percent, 100)
+    XCTAssertEqual(model.verifiedCount, 1)
     XCTAssertNil(model.error)
     XCTAssertFalse(model.canFinish)
     XCTAssertTrue(PhotoUploadProtocol.state.paths().contains { $0.hasSuffix("/complete") })
@@ -36,13 +36,16 @@ final class ConcertVideoUploadTests: XCTestCase {
     ])
     let model = ConcertVideoUploadModel(eventUuid: context.event)
     model.source = context.root; model.scan()
-    await model.upload(client: try client())
+    await model.uploadOriginals(client: try client())
     XCTAssertTrue(model.canFinish)
+    let attempts = PhotoUploadProtocol.state.paths().filter { $0.hasSuffix("/complete") }.count
+    XCTAssertEqual(attempts, 1)
     try Data("later slideshow".utf8).write(to: context.root.appendingPathComponent("Opening.mp4"))
     await model.finish(client: try client())
     XCTAssertFalse(model.canFinish)
     XCTAssertNotNil(model.error)
-    XCTAssertFalse(PhotoUploadProtocol.state.paths().contains { $0.hasSuffix("/complete") })
+    XCTAssertEqual(PhotoUploadProtocol.state.paths().filter { $0.hasSuffix("/complete") }.count, attempts)
+    XCTAssertFalse(model.completed)
   }
 
   func testRecentlyChangingExportDoesNotRegisterAnIncompleteQueue() async throws {
@@ -52,7 +55,7 @@ final class ConcertVideoUploadTests: XCTestCase {
     PhotoUploadProtocol.state.configure([:])
     let model = ConcertVideoUploadModel(eventUuid: context.event)
     model.source = context.root; model.scan()
-    await model.upload(client: try client())
+    await model.uploadOriginals(client: try client())
     XCTAssertNotNil(model.error)
     XCTAssertFalse(model.canFinish)
     XCTAssertTrue(PhotoUploadProtocol.state.paths().isEmpty)

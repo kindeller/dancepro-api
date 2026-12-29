@@ -12,7 +12,7 @@ The [storage decision](../decisions/Durable-Object-Storage.md) explains the boun
 | Content | Selection | Existing default / production example | Existing logical keys |
 |---|---|---|---|
 | Programme competition/concert photo originals and gallery assets | `durable-storage.disks.originals` | `local` / `s3` | `programme-photos/...` |
-| Watermarked thumbnails/previews, gallery covers, publicity photo derivatives | `durable-storage.disks.derivatives` | `local` / `s3` | `programme-previews/`, `concert-previews/`, `gallery-covers/`, `publicity/photos/` |
+| Watermarked thumbnails/previews, gallery covers, publicity photo derivatives | `durable-storage.disks.derivatives` | `local` / `s3` | `prepared-photo-variants/`, `programme-previews/`, `concert-previews/`, `gallery-covers/`, `publicity/photos/` |
 | Persistent uploaded watermark artwork | `durable-storage.disks.watermarks` | `local` / `s3` | `media-watermarks/...` |
 | Advertising images/videos and generated slideshow slides | `durable-storage.disks.publicity` | `local` / `s3` | `publicity/slides/`, `publicity/generated/` |
 | Customer/crew email conversations and studio conversation attachments | `durable-storage.disks.attachments` | `local` / `s3` | `customer-messages/`, `studio-communications/` |

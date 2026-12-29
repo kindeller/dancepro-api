@@ -1,4 +1,4 @@
-@extends('layouts.admin',['title'=>'Edit help article','heading'=>$article ? 'Edit help article' : 'Add help article','subheading'=>'Save a draft or approve the answer for the website and customer Help.'])
+@extends('layouts.admin',['title'=>$article ? 'Edit help article' : 'Add help article','heading'=>$article ? 'Edit help article' : 'Add help article','subheading'=>'Save a draft or approve the answer for the website and customer Help.'])
 @section('content')@include('admin.website._nav')
 @php($draft=$article?->draft ?? $article?->only(['category','title','summary','body','keywords','sort_order']) ?? [])
 <a class="button secondary" href="{{ route('admin.website.help.index') }}">← Back to Help &amp; FAQ</a>

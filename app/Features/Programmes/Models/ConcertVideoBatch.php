@@ -26,6 +26,6 @@ class ConcertVideoBatch extends Model
 
     protected function casts(): array
     {
-        return ['completed_at' => 'datetime', 'studio_inclusions' => 'array'];
+        return ['completed_at' => 'datetime', 'studio_inclusions' => 'array', 'studio_delivery' => 'array'];
     }
 }

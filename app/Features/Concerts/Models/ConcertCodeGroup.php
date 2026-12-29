@@ -2,13 +2,14 @@
 
 namespace App\Features\Concerts\Models;
 
+use App\Features\Concerts\Support\ConcertAccessDeadline;
 use App\Features\Studios\Models\Studio;
 use App\Shared\Models\HasPublicUuid;
+use App\Shared\Support\MediaAccessCode;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\Hash;
 
 class ConcertCodeGroup extends Model
 {
@@ -35,17 +36,27 @@ class ConcertCodeGroup extends Model
 
     public function matches(string $code): bool
     {
-        return Hash::check(strtoupper(trim($code)), $this->code_hash);
+        return MediaAccessCode::matches($this, $code, 'code_hash', 'code_encrypted');
     }
 
     public function streamEndsAt(): ?CarbonImmutable
     {
-        return $this->released_at?->toImmutable()->addMonthsNoOverflow(6);
+        return ConcertAccessDeadline::effective($this->postedStreamEndsAt());
     }
 
     public function downloadEndsAt(): ?CarbonImmutable
     {
-        return $this->released_at?->toImmutable()->addMonthsNoOverflow(12);
+        return ConcertAccessDeadline::effective($this->postedDownloadEndsAt());
+    }
+
+    public function postedStreamEndsAt(): ?CarbonImmutable
+    {
+        return $this->released_at?->toImmutable()->timezone(config('app.timezone'))->addMonthsNoOverflow(6);
+    }
+
+    public function postedDownloadEndsAt(): ?CarbonImmutable
+    {
+        return $this->released_at?->toImmutable()->timezone(config('app.timezone'))->addMonthsNoOverflow(12);
     }
 
     protected function casts(): array

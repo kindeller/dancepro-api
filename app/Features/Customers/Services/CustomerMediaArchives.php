@@ -5,6 +5,7 @@ namespace App\Features\Customers\Services;
 use App\Features\Customers\Jobs\BuildCustomerMediaArchive;
 use App\Features\Customers\Models\CustomerMediaArchive;
 use App\Features\Media\Models\MediaAsset;
+use App\Features\Payments\Services\CustomerMediaNotifications;
 use App\Models\User;
 use App\Shared\Storage\TemporaryWorkspace;
 use Illuminate\Support\Collection;
@@ -16,9 +17,9 @@ use ZipArchive;
 
 class CustomerMediaArchives
 {
-    public function archive(User $user, string $kind, string $eventUuid, string $title, Collection $assets): CustomerMediaArchive
+    public function archive(User $user, string $kind, string $eventUuid, string $title, Collection $assets, int $maxSourceBytes = 995_000_000): CustomerMediaArchive
     {
-        abort_if($assets->count() < 2, 404);
+        abort_if($assets->isEmpty() || ($kind !== 'order' && $assets->count() < 2), 404);
         [$fingerprint, $scope, $ownerId] = $this->identity($user, $kind, $assets);
         if ($existing = $this->existing($kind, $eventUuid, $fingerprint, $scope, $ownerId)) {
             return $existing;
@@ -29,7 +30,7 @@ class CustomerMediaArchives
         $filename .= '.zip';
         $key = "customer-media-archives/{$uuid}.zip";
         $disk = config('durable-storage.disks.archives');
-        app(TemporaryWorkspace::class)->run(function (string $directory, TemporaryWorkspace $workspace) use ($assets, $disk, $key): void {
+        app(TemporaryWorkspace::class)->run(function (string $directory, TemporaryWorkspace $workspace) use ($assets, $disk, $key, $kind, $maxSourceBytes): void {
             $zipPath = $directory.'/archive.zip';
             $zip = new ZipArchive;
             if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
@@ -40,8 +41,9 @@ class CustomerMediaArchives
                 $usedNames = [];
                 foreach ($assets as $index => $asset) {
                     $assetPath = $directory.'/asset-'.$index;
-                    $workspace->download($asset->storage_disk, $asset->storage_key, $assetPath);
-                    if (! $zip->addFile($assetPath, $this->uniqueName($asset, $usedNames))) {
+                    $maxSourceBytes -= $workspace->download($asset->storage_disk, $asset->storage_key, $assetPath, $maxSourceBytes);
+                    $name = $this->uniqueName($asset, $usedNames);
+                    if (! $zip->addFile($assetPath, $name) || ($kind === 'order' && ! $zip->setCompressionName($name, ZipArchive::CM_STORE))) {
                         throw new RuntimeException('Could not add a purchased file to the archive.');
                     }
                 }
@@ -49,6 +51,9 @@ class CustomerMediaArchives
                     throw new RuntimeException('Could not finish the media archive.');
                 }
                 $closed = true;
+                if ($kind === 'order' && filesize($zipPath) > 1_000_000_000) {
+                    throw new RuntimeException('This ZIP exceeds the 1 GB limit.');
+                }
                 $workspace->upload($zipPath, $disk, $key);
             } finally {
                 if (! $closed) {
@@ -57,7 +62,7 @@ class CustomerMediaArchives
             }
         });
 
-        return CustomerMediaArchive::query()->updateOrCreate([
+        $archive = CustomerMediaArchive::query()->updateOrCreate([
             'scope' => $scope, 'kind' => $kind, 'event_uuid' => $eventUuid, 'fingerprint' => $fingerprint,
             'user_id' => $ownerId,
         ], [
@@ -66,6 +71,12 @@ class CustomerMediaArchives
             'archive_bytes' => Storage::disk($disk)->size($key),
             'expires_at' => now()->addDays($scope === 'shared' ? 30 : 2),
         ]);
+        if ($kind !== 'order') {
+            app(CustomerMediaNotifications::class)->zipReady($user, $archive, $title,
+                route('customer.media.library.show', ['kind' => $kind, 'event' => $eventUuid]), $archive->uuid);
+        }
+
+        return $archive;
     }
 
     /** Authorise all assets before calling; re-authorise on each later download request. */

@@ -1,0 +1,67 @@
+{
+  "camera-01": {
+    "path": "images/crew-bios/camera-01.avif",
+    "source": "250982-a-person-holding-a-camera_lets-ma.avif",
+    "position": "50% 50%"
+  },
+  "camera-02": {
+    "path": "images/crew-bios/camera-02.avif",
+    "source": "yls6dnw3obpf0uw51wzretiweaclzra44kstbpfh.avif",
+    "position": "50% 50%"
+  },
+  "camera-03": {
+    "path": "images/crew-bios/camera-03.avif",
+    "source": "248869-a-person-holding-a-35mm-camera-in.avif",
+    "position": "50% 50%"
+  },
+  "camera-04": {
+    "path": "images/crew-bios/camera-04.avif",
+    "source": "close-up-of-a-woman-in-polka-dress-holdi.avif",
+    "position": "50% 50%"
+  },
+  "camera-05": {
+    "path": "images/crew-bios/camera-05.avif",
+    "source": "beautiful-stylish-fashionable-girl-holds-a-camera-5QZJDYE.avif",
+    "position": "50% 50%"
+  },
+  "camera-06": {
+    "path": "images/crew-bios/camera-06.avif",
+    "source": "stylish-hipster-woman-holding-old-photo-.avif",
+    "position": "50% 50%"
+  },
+  "camera-07": {
+    "path": "images/crew-bios/camera-07.avif",
+    "source": "stylish-woman-holding-in-hands-analog-fi.avif",
+    "position": "50% 50%"
+  },
+  "camera-08": {
+    "path": "images/crew-bios/camera-08.avif",
+    "source": "young-woman-holding-a-vintage-old-camera.avif",
+    "position": "50% 50%"
+  },
+  "camera-09": {
+    "path": "images/crew-bios/camera-09.avif",
+    "source": "3YNGIU4yRTO4DDifrEfA__MG_2885.avif",
+    "position": "50% 50%"
+  },
+  "camera-10": {
+    "path": "images/crew-bios/camera-10.avif",
+    "source": "cropped-image-of-hipster-holding-camera-.avif",
+    "position": "50% 50%"
+  },
+  "camera-11": {
+    "path": "images/crew-bios/camera-11.avif",
+    "source": "young-hipster-photographer-hand-holding-.avif",
+    "position": "50% 50%"
+  },
+  "camera-12": {
+    "path": "images/crew-bios/camera-12.avif",
+    "source": "woman-holding-black-canon-dslr-camera_jp.avif",
+    "position": "50% 50%"
+  },
+  "camera-13": {
+    "path": "images/crew-bios/camera-13.avif",
+    "source": "camera-sweater.avif",
+    "position": "50% 50%"
+  }
+}

@@ -16,9 +16,9 @@ the business and crew, without the removed account feature section.
 | Dancers, aliases, studio links, cross-event recommendations and improvisation | My Profile; My Events; competition gallery views | Find routines with My dancers and My studios; existing profile article |
 | Register for one event or ongoing studio gallery updates; unsubscribe | Media galleries → Register now | Register for gallery updates or unlock a gallery?; collapsed gallery introduction |
 | Gallery/studio codes versus released concert-video codes | Gallery access; My Events → Add media | Gallery updates guide; existing access-code articles |
-| Preview media, favourites, cart and routine/photo/video packages | Gallery; cart; checkout | Existing Shopping articles; My Events/My Purchases/My Orders guide; Photo products service page |
+| Preview media, favourites, cart and routine/photo/video packages | Gallery; cart; checkout | Existing Shopping articles; My Events/My Gallery/My Orders guide; Photo products service page |
 | Current prices, eligible discounts and account credit | Product/cart/checkout totals | Existing Pricing article and account guide; prices are not duplicated in the new guides |
-| Purchased media, pending fulfilment, receipts and expired-access requests | My Purchases; My Orders | Account guide and existing Orders/Downloads articles; contextual links on both tabs |
+| Purchased media, pending fulfilment, receipts and expired-access requests | My Gallery; My Orders | Account guide and existing Orders/Downloads articles; contextual links on both tabs |
 | Individual downloads, photo-folder ZIP, request history, repeat-download prompt, expiry and backups | Purchased library | Save purchases and understand download history; existing phone/technical Help |
 | Released concert playlist, streaming, individual videos, multiple-file download manager and programme | Concert player | Existing Concert videos Help; linked guides beside player utilities |
 | Private family invitations, three recipients, email verification, acceptance/access deadlines, retry allowance and revocation | Concert → Family sharing | Existing family-sharing Help and Terms; full limitations and activity notice on invitation and management pages; Privacy explains tracking |

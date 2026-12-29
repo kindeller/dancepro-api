@@ -4,6 +4,7 @@ namespace App\Features\Payments\Services;
 
 use App\Features\Customers\Services\CustomerEngagementTracker;
 use App\Features\Orders\Models\Order;
+use App\Features\Orders\Services\CustomerOrderInvoice;
 use App\Features\Orders\Services\OrderFinancials;
 use App\Features\Orders\Support\OrderStatus;
 use App\Features\Payments\Contracts\PaymentGateway;
@@ -64,6 +65,7 @@ class ProcessTestPayment
                 $this->orderDiscounts->record($order);
                 $this->customerCredits->redeem($order);
                 $this->activatePaidOrder->execute($order);
+                app(CustomerOrderInvoice::class)->snapshot($order);
                 $this->mediaNotifications->receipt($order->fresh());
                 $order->load('items.mediaCollection.concert');
                 $financials = app(OrderFinancials::class);

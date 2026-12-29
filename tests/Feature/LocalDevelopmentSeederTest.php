@@ -88,7 +88,10 @@ class LocalDevelopmentSeederTest extends TestCase
         $customerMedia = $this->actingAs($customer)->get(route('customer.media.index'));
         $this->assertSame(200, $customerMedia->getStatusCode(), 'Customer media redirected to '.$customerMedia->headers->get('Location'));
         $customerMedia
-            ->assertSee('Sapphire Dance Challenge - September 2026 DEMO')->assertSee('Mia Hart');
+            ->assertSee('Sapphire Dance Challenge - September 2026 DEMO')->assertDontSee('Mia Hart')
+            ->assertSee(route('customer.competitions.recommended', ['schedulingEvent' => $releasedCompetition, 'filter' => 'all']), false);
+        $this->get(route('customer.competitions.recommended', ['schedulingEvent' => $releasedCompetition, 'filter' => 'all']))
+            ->assertOk()->assertSee('Mia Hart');
         $competitionGallery = $this->get(route('customer.competitions.show', $releasedCompetition));
         $this->assertSame(200, $competitionGallery->getStatusCode(), 'Competition gallery redirected to '.$competitionGallery->headers->get('Location'));
         $competitionGallery
@@ -98,7 +101,7 @@ class LocalDevelopmentSeederTest extends TestCase
         $this->assertAuthenticatedAs($staff);
         $competitionVideos = $this->get(route('admin.competition-videos.index', $releasedCompetition));
         $this->assertSame(200, $competitionVideos->getStatusCode());
-        $competitionVideos->assertSee('SDC926_07_01.mp4')->assertSee('1 verified clip(s)', false);
+        $competitionVideos->assertSee('SDC926_07_01.mp4')->assertSee('1 verified clip · available to customers', false);
         $this->get(route('admin.competition.objects.index', ['prefix' => '2026/SDC926']))
             ->assertOk()->assertSee('SDC926_07_01.mp4');
         foreach (['Aurora Matinee', 'Aurora Spring Gala'] as $title) {

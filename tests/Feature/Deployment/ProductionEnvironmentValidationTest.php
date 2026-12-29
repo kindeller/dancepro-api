@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Deployment;
 
+use App\Features\Deployment\Services\MediaRuntimeCapabilities;
+use Mockery;
 use Tests\TestCase;
 
 class ProductionEnvironmentValidationTest extends TestCase
@@ -36,6 +38,18 @@ class ProductionEnvironmentValidationTest extends TestCase
             ->expectsOutputToContain('SANCTUM_EXPIRATION must be between 1 and 43200 minutes.')
             ->expectsOutputToContain('MOBILE_TOKEN_EXPIRATION must be between 1 and 43200 minutes.')
             ->expectsOutputToContain('MAIL_MAILER must use a real outbound mail transport.')
+            ->assertFailed();
+    }
+
+    public function test_missing_media_runtime_capabilities_block_production_validation(): void
+    {
+        $this->setSecureProductionConfiguration();
+        $runtime = Mockery::mock(MediaRuntimeCapabilities::class);
+        $runtime->shouldReceive('errors')->once()->andReturn(['The PHP runtime requires ZipArchive for gallery downloads.']);
+        $this->app->instance(MediaRuntimeCapabilities::class, $runtime);
+
+        $this->artisan('production:validate')
+            ->expectsOutputToContain('The PHP runtime requires ZipArchive for gallery downloads.')
             ->assertFailed();
     }
 
@@ -235,6 +249,24 @@ class ProductionEnvironmentValidationTest extends TestCase
         foreach (['production:validate', 'production:validate --private-test'] as $command) {
             $this->artisan($command)->expectsOutputToContain('GuardDuty requires')->assertFailed();
         }
+    }
+
+    public function test_enabled_photo_uploads_and_archives_must_use_private_durable_disks(): void
+    {
+        $this->setSecureProductionConfiguration();
+        config([
+            'programme-media.uploads_enabled' => true,
+            'durable-storage.disks.originals' => 'local',
+            'durable-storage.disks.derivatives' => 's3_public_uploads',
+            'filesystems.disks.s3_public_uploads.visibility' => 'public',
+            'durable-storage.disks.archives' => 'local',
+        ]);
+
+        $this->artisan('production:validate')
+            ->expectsOutputToContain('ORIGINALS storage must use durable shared storage.')
+            ->expectsOutputToContain('DERIVATIVES storage must use private storage.')
+            ->expectsOutputToContain('ARCHIVES storage must use durable shared storage.')
+            ->assertFailed();
     }
 
     private function setSecureProductionConfiguration(): void

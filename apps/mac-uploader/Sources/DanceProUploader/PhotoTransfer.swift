@@ -2,7 +2,7 @@ import Foundation
 import PhotoReviewCore
 import PreparationCore
 
-struct VerifiedPhotoReceipt: Decodable {
+struct VerifiedPhotoReceipt: Codable {
   let uuid: String
   let photoUuid: String
   let eventUuid: String
@@ -14,6 +14,7 @@ struct VerifiedPhotoReceipt: Decodable {
   let byteCount: Int64
   let status: String
   let visibility: String
+  var photoPackage: PhotoPackageReceipt? = nil
 
   func validate(reservation: PhotoFileReservation, receipt: ProgrammeSyncReceipt) throws {
     guard uuid.lowercased() == reservation.uuid.lowercased(),
@@ -41,7 +42,7 @@ private struct DirectPhotoAddress: Decodable {
 extension APIClient {
   func transferPhoto(
     manifest: PreparedEvent, receipt: ProgrammeSyncReceipt,
-    reservation: PhotoFileReservation, stagedFile: URL
+    reservation: PhotoFileReservation, stagedFile: URL, package: PreparedPhotoPackage? = nil
   ) async throws -> VerifiedPhotoReceipt {
     let origin = try APIClient(server: manifest.server).base
     guard origin.scheme == base.scheme, origin.host == base.host, origin.port == base.port,
@@ -50,7 +51,6 @@ extension APIClient {
       throw PreparationError.invalid("The upload destination does not match this prepared event.")
     }
     let path = "/api/staff/events/\(manifest.programme.eventUuid)/programme/photo-files/\(reservation.uuid)"
-    let data: Data
     let transport: DirectPhotoAddress
     do {
       let address = try await request(path + "/upload-url", jsonBody: Data("{}".utf8))
@@ -59,23 +59,31 @@ extension APIClient {
       // Older servers retain the existing transport until they deploy direct uploads.
       transport = DirectPhotoAddress(enabled: false, url: nil, headers: nil, receipt: nil)
     }
-    if let verified = transport.receipt {
-      try verified.validate(reservation: reservation, receipt: receipt)
-      return verified
-    }
-    if transport.enabled {
-      guard let url = transport.url, let headers = transport.headers else {
-        throw PreparationError.invalid("DancePro returned an incomplete photo upload address.")
-      }
-      try await uploadPresigned(url, headers: headers, from: stagedFile)
-      data = try await request(path + "/complete-direct", jsonBody: Data("{}".utf8), timeout: 180)
+    let verified: VerifiedPhotoReceipt
+    if let receipt = transport.receipt {
+      verified = receipt
     } else {
-      data = try await upload(path + "/content", from: stagedFile)
+      let data: Data
+      if transport.enabled {
+        guard let url = transport.url, let headers = transport.headers else {
+          throw PreparationError.invalid("DancePro returned an incomplete photo upload address.")
+        }
+        try await uploadPresigned(url, headers: headers, from: stagedFile)
+        data = try await request(path + "/complete-direct", jsonBody: Data("{}".utf8), timeout: 180)
+      } else {
+        data = try await upload(path + "/content", from: stagedFile)
+      }
+      verified = try ProgrammeCoding.decoder().decode(
+        APIEnvelope<VerifiedPhotoReceipt>.self, from: data
+      ).data
     }
-    let verified = try ProgrammeCoding.decoder().decode(
-      APIEnvelope<VerifiedPhotoReceipt>.self, from: data
-    ).data
     try verified.validate(reservation: reservation, receipt: receipt)
+    if let package {
+      guard let confirmation = verified.photoPackage else {
+        throw PreparationError.invalid("The server did not confirm all required photo versions. The photo stays queued.")
+      }
+      try confirmation.validate(package, fileUuid: reservation.uuid, complete: true)
+    }
     return verified
   }
 }

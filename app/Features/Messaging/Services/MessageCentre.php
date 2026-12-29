@@ -6,8 +6,10 @@ use App\Features\Customers\Models\CustomerSupportRequest;
 use App\Features\Customers\Services\CustomerConversations;
 use App\Features\Customers\Services\StudioCommunicationHistory;
 use App\Features\Studios\Models\Studio;
+use App\Features\Studios\Models\StudioAccountAccess;
 use App\Models\User;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 
 class MessageCentre
@@ -42,6 +44,7 @@ class MessageCentre
                     ->where('uuid', $input['recipient'])->firstOrFail();
                 if ($channel === 'studio') {
                     $base += $this->studios->adminPage($base['recipient']);
+                    $base['supportAccounts'] = $this->supportAccounts($base['recipient']);
                 }
             }
 
@@ -89,7 +92,9 @@ class MessageCentre
                     'subject' => $latest?->subject ?? 'Studio email history', 'status' => $unread ? $unread.' unread' : 'Read', 'at' => $latest?->sent_at]);
             }
             if (($input['thread'] ?? null) && $channel === 'studio') {
-                $selected = $this->studios->adminPage(Studio::where('uuid', $input['thread'])->firstOrFail());
+                $selectedStudio = Studio::where('uuid', $input['thread'])->firstOrFail();
+                $selected = $this->studios->adminPage($selectedStudio);
+                $selected['supportAccounts'] = $this->supportAccounts($selectedStudio);
                 $items = $items->map(fn ($item) => $item['channel'] === 'studio' && $item['reference'] === $input['thread'] ? array_replace($item, ['status' => 'Read']) : $item);
             }
         }
@@ -98,5 +103,14 @@ class MessageCentre
         $threads = (new LengthAwarePaginator($items->forPage($page, 25)->values(), $items->count(), 25, $page, ['path' => route('admin.messages.index')]))->withQueryString();
 
         return $base + compact('threads') + $selected;
+    }
+
+    private function supportAccounts(Studio $studio): Collection
+    {
+        $access = StudioAccountAccess::where('studio_id', $studio->id)->where('status', 'active')->get();
+
+        return User::where('is_active', true)->where(fn ($query) => $query
+            ->whereIn('id', $access->pluck('user_id')->filter())
+            ->orWhereIn('email', $access->pluck('email')->filter()))->orderBy('name')->get();
     }
 }

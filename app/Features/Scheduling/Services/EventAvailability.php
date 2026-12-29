@@ -14,18 +14,30 @@ use Illuminate\Support\Facades\DB;
 
 class EventAvailability
 {
-    public function __construct(private readonly EquipmentScheduleDetails $equipmentScheduleDetails) {}
+    public function __construct(private readonly EquipmentScheduleDetails $equipmentScheduleDetails, private readonly CompetitionShiftWarnings $competitionShiftWarnings) {}
 
     public function page(array $filters = [], ?SchedulingEvent $onlyEvent = null): array
     {
+        $focus = $filters['focus'] ?? (filled($filters['studio'] ?? null) ? 'studio' : (filled($filters['events'] ?? null) ? 'competitions' : 'all'));
+        if ($focus !== 'studio') {
+            unset($filters['studio']);
+        }
+        if ($focus !== 'competitions') {
+            unset($filters['events']);
+        }
+        $filters['focus'] = $focus;
         $studio = filled($filters['studio'] ?? null) ? Studio::where('uuid', $filters['studio'])->firstOrFail() : null;
         $selectedType = filled($filters['type'] ?? null) ? EventTypeDefinition::query()->where('uuid', $filters['type'])->first() : null;
 
         // Paginate pending requests and scheduled shifts together, without creating
         // crew-visible scheduling records before a booking has been approved.
         $shiftIndex = SchedulingShift::query()
-            ->selectRaw("id, 'shift' as row_type, shift_date as row_date, TIME(starts_at) as row_time")
-            ->whereHas('schedulingEvent', function ($query) use ($filters, $selectedType, $studio, $onlyEvent): void {
+            ->selectRaw("id, 'shift' as row_type, shift_date as row_date, CASE period WHEN 'morning' THEN '00:00:00' WHEN 'afternoon' THEN '12:00:00' ELSE COALESCE(TIME(starts_at), '23:59:59') END as row_time")
+            ->when(filled($filters['day'] ?? null), fn ($query) => $query->whereDate('shift_date', $filters['day']))
+            ->whereHas('schedulingEvent', function ($query) use ($filters, $selectedType, $studio, $onlyEvent, $focus): void {
+                $query->when($focus === 'studio', fn ($query) => $query->whereNotNull('studio_id'))
+                    ->when($focus === 'competitions', fn ($query) => $query->where('event_type', 'competition'))
+                    ->when(filled($filters['events'] ?? null), fn ($query) => $query->whereIn('uuid', $filters['events']));
                 $query->when(filled($filters['search'] ?? null), fn ($query) => $query->where(function ($query) use ($filters): void {
                     $search = '%'.$filters['search'].'%';
                     $query->where('name', 'like', $search)
@@ -38,6 +50,8 @@ class EventAvailability
             });
         $pendingIndex = ConcertBookingItem::query()->awaitingApproval()
             ->selectRaw("id, 'pending' as row_type, event_date as row_date, TIME(starts_at) as row_time")
+            ->when($focus === 'competitions', fn ($query) => $query->whereRaw('1 = 0'))
+            ->when(filled($filters['day'] ?? null), fn ($query) => $query->whereDate('event_date', $filters['day']))
             ->when($onlyEvent || filled($filters['status'] ?? null) && $filters['status'] !== 'pending', fn ($query) => $query->whereRaw('1 = 0'))
             ->when($studio, fn ($query) => $query->whereHas('booking', fn ($bookings) => $bookings->where('studio_id', $studio->id)))
             ->when($selectedType, fn ($query) => $query->where('event_type_definition_id', $selectedType->id))
@@ -50,7 +64,7 @@ class EventAvailability
             ->orderBy('row_date')->orderBy('row_time')->orderBy('row_type')->orderBy('id')
             ->paginate(50)->withQueryString();
         $shifts = SchedulingShift::query()
-            ->with(['schedulingEvent.eventTypeDefinition', 'schedulingEvent.competitionContact', 'schedulingEvent.studio', 'schedulingEvent.venue', 'schedulingEvent.roleRequirements.crewRole', 'schedulingEvent.concertBookingItem.booking', 'assignments.crewProfile', 'assignments.equipmentResponsibilities', 'availabilityResponses'])
+            ->with(['schedulingEvent.eventTypeDefinition', 'schedulingEvent.competitionContact', 'schedulingEvent.studio', 'schedulingEvent.venue', 'schedulingEvent.roleRequirements.crewRole', 'schedulingEvent.concertBookingItem.booking', 'assignments.crewProfile.roles', 'assignments.equipmentResponsibilities', 'availabilityResponses'])
             ->whereIn('id', $rows->getCollection()->where('row_type', 'shift')->pluck('id'))->get()->keyBy('id');
         $pendingItems = ConcertBookingItem::query()->with(['booking', 'venue', 'eventTypeDefinition'])
             ->whereIn('id', $rows->getCollection()->where('row_type', 'pending')->pluck('id'))->get()->keyBy('id');
@@ -62,14 +76,16 @@ class EventAvailability
 
         $crew = CrewProfile::query()->with(['user', 'roles'])->whereHas('user', fn ($query) => $query->where('is_active', true))->orderBy('preferred_name')->get();
         $assignmentConflicts = $this->assignmentConflicts();
+        $consecutiveAssignmentWarnings = $this->competitionShiftWarnings->consecutiveAssignments();
         $eventReadiness = SchedulingEvent::query()
             ->whereIn('id', $shifts->pluck('scheduling_event_id')->unique())
             ->with(['roleRequirements', 'shifts.assignments.role', 'shifts.assignments.crewProfile.user'])
             ->get()
             ->mapWithKeys(fn (SchedulingEvent $event): array => [$event->uuid => app(EventRosterStatus::class)->forEvent($event)]);
 
-        return compact('rows', 'shifts', 'crew', 'assignmentConflicts', 'eventReadiness', 'filters') + [
+        return compact('rows', 'shifts', 'crew', 'assignmentConflicts', 'consecutiveAssignmentWarnings', 'eventReadiness', 'filters') + [
             'availableRoles' => CrewRole::where('is_active', true)->orderBy('name')->get(),
+            'filterCompetitions' => SchedulingEvent::query()->where('event_type', 'competition')->whereNull('cancelled_at')->with('shifts')->orderByDesc('event_date')->orderBy('name')->get(),
             'filterStudios' => Studio::query()->orderBy('name')->get(['uuid', 'name']),
             'filterEventTypes' => EventTypeDefinition::query()->where('is_active', true)->orderBy('name')->get(),
             'equipmentJourneyDetails' => $this->equipmentScheduleDetails->execute(),

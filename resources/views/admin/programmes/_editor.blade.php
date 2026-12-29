@@ -83,6 +83,10 @@
         @endif
     </section>
 @endif
+<section class="card card-pad" style="margin-bottom:16px" aria-label="Programme versions">
+<div class="toolbar"><span>Current draft: <strong data-draft-version>{{ $programme->draft_version }}</strong></span><span>Confirmed version: <strong data-confirmed-version>{{ $revisions->first()?->version ?? 'Not confirmed' }}</strong></span><span>Uploader version: <strong>{{ $uploadPlanVersion ?? 'Not connected' }}</strong></span></div>
+<p class="muted">Save and confirm reviewed changes before preparing them in the uploader. Existing media keeps its recorded programme until reconciled.</p>
+</section>
 <div class="programme-workspace">
     <aside class="programme-preview card card-pad">
         <h2>Source programme</h2>
@@ -118,15 +122,15 @@
     </aside>
     <section id="programme-editor" class="card card-pad">
         <div class="toolbar"><h2>Running order</h2><span id="programme-version" class="badge">Draft {{ $programme->draft_version }}</span></div>
-        <p class="muted">{{ $event->event_type->value === 'competition' ? 'Keep the printed section and competitor numbers, including gaps. Add all performers in a duo or group to one entry.' : 'Folder numbers update automatically: 01, 02, 03… Keep the item title and class name in their separate fields. Printed programme numbers are under More. Folder names omit punctuation; display titles keep it. Breaks do not create folders.' }}</p>
-        <p class="muted">Check the running order against the PDF. Changes save automatically; approve when everything is correct.</p>
+        <p class="muted">{{ $event->event_type->value === 'competition' ? 'Keep the printed section and competitor numbers, including gaps. Use the printed weekday or Day 1 / Day 2 for day labels; dates are optional. Add all performers in a duo or group to one entry.' : 'Folder numbers update automatically: 01, 02, 03… Keep the item title and class name in their separate fields. Printed programme numbers are under More. Folder names omit punctuation; display titles keep it. Breaks do not create folders.' }}</p>
+        <p class="muted">Check the running order against the PDF. Changes save automatically; confirm when everything is correct.</p>
         <noscript><p>This editor needs JavaScript. Enable it to add and review programme items.</p></noscript>
         <fieldset id="programme-fields" @disabled($event->cancelled_at !== null)>
             <div id="programme-add" class="programme-actions"></div>
             <div id="programme-rows"></div>
             <div class="programme-controls">
                 <p id="programme-status" role="status" aria-live="polite">{{ $revisions->first()?->version === $programme->draft_version ? 'This version is confirmed.' : 'Draft changes become available for preparation only after confirmation.' }}</p>
-                <div class="programme-actions"><button id="programme-save" type="button">Save draft</button><button id="programme-confirm" type="button" class="secondary">Approve programme</button></div>
+                <div class="programme-actions"><button id="programme-save" type="button" class="secondary">Save draft</button><button id="programme-confirm" type="button">Confirm programme</button></div>
             </div>
         </fieldset>
     </section>

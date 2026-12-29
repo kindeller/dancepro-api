@@ -142,7 +142,7 @@ class BookingTrackerBarTest extends TestCase
         $this->actingAs($staff);
         foreach (['programme' => '2.2 Prepare programme', 'video-titles' => '2.3 Video titles', 'studio-media' => '2.5 Studio videos & slideshows'] as $tab => $label) {
             $response = $this->get(route('admin.concert-bookings.show', [$booking, 'tab' => $tab]));
-            $response->assertOk()->assertSee('Task navigation')->assertSee('Back to tracker')->assertSee('Back to event')
+            $response->assertOk()->assertSee('Task navigation')->assertSee('Back to event tracker')->assertSee('Back to event')
                 ->assertSee('<strong>'.e($label).'</strong>', false)->assertSee('Task instructions')
                 ->assertSee('Approve and link the applicable event before completing this task.');
         }

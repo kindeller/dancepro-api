@@ -15,8 +15,8 @@ return [
         [
             'file' => 'media-tabs.png',
             'title' => 'Choose the right section',
-            'caption' => 'My Events opens your added galleries. My Purchases holds purchased files. My Orders shows order status and receipts.',
-            'alt' => 'My Media navigation with My Events, My Purchases and My Orders tabs.',
+            'caption' => 'My Events opens your added galleries. My Gallery holds purchased files. My Orders shows order status and receipts.',
+            'alt' => 'My Media navigation with My Events, My Gallery and My Orders tabs.',
             'width' => 900, 'height' => 57,
         ],
         [
@@ -24,7 +24,7 @@ return [
             'title' => 'Add the right media',
             'caption' => 'Choose competition media, concert photos or concert video. The example has a dancer and studio already added; a new account will first show Add now.',
             'alt' => 'Add media panel showing competition event and access code, an example studio photo button, and concert year and video access code.',
-            'width' => 872, 'height' => 495,
+            'width' => 860, 'height' => 574,
         ],
     ],
     'guide-gallery-updates' => [
@@ -49,9 +49,9 @@ return [
         [
             'file' => 'purchases-filter.png',
             'title' => 'Find purchased photos or videos',
-            'caption' => 'Open My Purchases, choose Photos or Videos, then open the event or routine shown beneath these filters.',
-            'alt' => 'My Purchases heading and Photos and Videos filters.',
-            'width' => 872, 'height' => 57,
+            'caption' => 'Open My Gallery, choose All, Photos or Videos, then expand the studio or competition and open an event or routine album.',
+            'alt' => 'My Gallery heading with All, Photos and Videos filters.',
+            'width' => 860, 'height' => 57,
         ],
     ],
     'refresh-how-do-i-manage-messages-email-preferences-and-privacy' => [

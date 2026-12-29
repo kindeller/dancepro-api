@@ -38,7 +38,7 @@ class UpdateEventCrewAssignment
         $published = $event->roster_status !== 'draft';
         $assignment = SchedulingShiftAssignment::query()->updateOrCreate(
             ['scheduling_shift_id' => $shift->id, 'crew_role_id' => $role->id],
-            ['crew_profile_id' => $crewProfile->id, 'status' => $published ? 'published' : 'draft', 'acknowledgement_status' => 'not_acknowledged', 'acknowledged_at' => null, 'published_at' => $published ? now() : null, 'notified_at' => $published ? now() : null],
+            ['crew_profile_id' => $crewProfile->id, 'status' => $published ? 'published' : 'draft', 'acknowledgement_changes' => null, 'acknowledgement_status' => 'not_acknowledged', 'acknowledged_at' => null, 'published_at' => $published ? now() : null, 'notified_at' => $published ? now() : null],
         );
         if ($published) {
             $event->update(['roster_status' => 'changed']);

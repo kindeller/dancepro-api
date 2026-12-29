@@ -7,6 +7,7 @@ use App\Features\Programmes\Models\ProgrammePhotoContribution;
 use App\Features\Programmes\Models\ProgrammePhotoFile;
 use App\Features\Programmes\Models\ProgrammePhotoGallery;
 use App\Features\Programmes\Services\PhotoUploadContext;
+use App\Features\Programmes\Services\PreparedPhotoVariants;
 use App\Features\Programmes\Services\UploadAudit;
 use App\Features\Programmes\Services\VerifyPhotoBytes;
 use App\Features\Scheduling\Models\SchedulingEvent;
@@ -28,6 +29,7 @@ class ReceiveProgrammePhoto
                 // and programme locks until the verified file record is committed.
                 $context = $this->context->validate($event, $file, $user);
                 $file = ProgrammePhotoFile::whereKey($file->id)->lockForUpdate()->firstOrFail();
+                app(PreparedPhotoVariants::class)->assertReady($event, $file, stream_get_meta_data($temp)['uri']);
                 $gallery = ProgrammePhotoGallery::firstOrCreate(['scheduling_event_id' => $event->id], [
                     'programme_upload_plan_id' => $context['plan_id'], 'visibility' => 'private',
                 ]);
@@ -87,6 +89,7 @@ class ReceiveProgrammePhoto
                     'contribution_uuid' => $context['contribution_uuid'],
                     'sha256' => $file->sha256, 'byte_count' => $file->byte_count,
                     'status' => 'verified', 'visibility' => 'private',
+                    'photo_package' => app(PreparedPhotoVariants::class)->currentReceipt($event, $file),
                 ];
             });
         } finally {

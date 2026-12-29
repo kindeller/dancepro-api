@@ -27,6 +27,7 @@ class DirectPhotoUploads
                 'plan_uuid' => $context['plan_uuid'], 'gallery_uuid' => $gallery->uuid, 'item_uuid' => $context['item_uuid'],
                 'contribution_uuid' => $context['contribution_uuid'], 'sha256' => $file->sha256, 'byte_count' => $file->byte_count,
                 'status' => 'verified', 'visibility' => 'private',
+                'photo_package' => app(PreparedPhotoVariants::class)->currentReceipt($event, $file),
             ]];
         }
         if (! config('uploads.direct_enabled')) {

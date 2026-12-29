@@ -25,7 +25,7 @@ class CustomerConversations
             'direction' => $fromStaff ? 'to_customer' : 'to_dancepro',
             'body' => $request->message, 'sent_at' => $request->requested_at,
         ]);
-        if ($initial->wasRecentlyCreated && ! $fromStaff) {
+        if ($initial->wasRecentlyCreated && ! $fromStaff && ! request()->attributes->has('support_session')) {
             $request->customer_read_at = $request->requested_at;
         }
         if ($request->decided_at && ! $fromStaff && in_array($request->status, ['approved', 'declined', 'resolved'], true)
@@ -54,7 +54,7 @@ class CustomerConversations
         $conversation = DB::transaction(function () use ($conversation, $admin) {
             $thread = CustomerSupportRequest::whereKey($conversation->id)->lockForUpdate()->firstOrFail();
             $this->syncHistory($thread);
-            if (! $admin) {
+            if (! $admin && ! request()->attributes->has('support_session')) {
                 // Serialize reading and replies so a concurrent new reply stays unread.
                 $thread->forceFill(['customer_read_at' => now()])->saveQuietly();
             }
@@ -77,7 +77,7 @@ class CustomerConversations
             $this->attach($message, $input['attachment'] ?? null);
             $thread->forceFill(['status' => $admin ? ($thread->type === 'download_reactivation' ? $thread->status : 'resolved') : 'pending', 'last_activity_at' => $message->sent_at,
                 'latest_staff_message_at' => $admin ? $message->sent_at : $thread->latest_staff_message_at,
-                'customer_read_at' => $admin ? null : now(),
+                'customer_read_at' => $admin ? null : (request()->attributes->has('support_session') ? $thread->customer_read_at : now()),
             ])->saveQuietly();
 
             return $message;

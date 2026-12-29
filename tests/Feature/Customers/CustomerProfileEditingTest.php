@@ -48,7 +48,7 @@ class CustomerProfileEditingTest extends TestCase
         }
         $this->assertMatchesRegularExpression('/Home\s+My Media\s+My Messages\s+Services\s+About\s+Help\s+My Profile/', $nav->textContent);
         $this->assertStringNotContainsString('Sign out', $nav->textContent);
-        $this->assertSame(1, $xpath->query('//nav[@aria-label="Your hubs"]/a[contains(@class,"studio-hub-link")]')->length);
+        $this->assertSame(1, $xpath->query('//nav[@aria-label="Your media and hubs"]/a[contains(@class,"studio-hub-link")]')->length);
         $this->assertSame(1, $xpath->query('//main//form[@action="'.route('logout').'"]')->length);
         $this->get(route('customer.media.index'))->assertOk()->assertDontSee('action="'.route('logout').'"', false);
         $this->post(route('logout'))->assertRedirect();

@@ -65,7 +65,7 @@ class ResolveDownloadLink
         if (! app(PurchasedDownloadAccess::class)->allows($downloadLink)) {
             $this->recordDownloadAccess->handle($downloadLink, $request, false, 'purchase_access_ended');
 
-            return $this->unavailable('Download unavailable', 'Access to this purchase has ended. Open My Purchases to check your current access.', 410);
+            return $this->unavailable('Download unavailable', 'Access to this purchase has ended. Open My Gallery to check your current access.', 410);
         }
 
         try {

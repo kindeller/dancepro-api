@@ -8,13 +8,14 @@ use App\Features\Chat\Controllers\CrewMobileChatController;
 use App\Features\Chat\Controllers\MessageReactionController;
 use App\Features\Competition\Controllers\CompetitionObjectController;
 use App\Features\Concerts\Controllers\PublicConcertApiController;
-use App\Features\Concerts\Controllers\PublicConcertController;
 use App\Features\Crew\Controllers\CrewMobileContractController;
 use App\Features\Crew\Controllers\CrewMobileDashboardController;
 use App\Features\Crew\Controllers\CrewMobileDirectoryController;
 use App\Features\Crew\Controllers\CrewMobileProfileController;
 use App\Features\Customers\Controllers\CustomerMobileAuthController;
+use App\Features\Customers\Controllers\CustomerMobileConcertDeliveryController;
 use App\Features\Customers\Controllers\CustomerMobileMediaController;
+use App\Features\Customers\Middleware\PrivateCustomerApi;
 use App\Features\Downloads\Controllers\DownloadLinkController;
 use App\Features\Media\Controllers\LegacyMediaController;
 use App\Features\Media\Controllers\LocalMediaUploadController;
@@ -36,6 +37,7 @@ use App\Features\Programmes\Controllers\PhotoCompletionController;
 use App\Features\Programmes\Controllers\PhotoContentController;
 use App\Features\Programmes\Controllers\PhotoContributionsController;
 use App\Features\Programmes\Controllers\PhotoFilesController;
+use App\Features\Programmes\Controllers\PhotoPackageController;
 use App\Features\Programmes\Controllers\PhotoTopPicsController;
 use App\Features\Programmes\Controllers\PhotoUploadProgressController;
 use App\Features\Programmes\Controllers\ProgrammeController;
@@ -118,7 +120,8 @@ Route::prefix('v1/customer')->name('api.v1.customer.')->group(function (): void 
         Route::post('auth/resend-verification', [CustomerMobileAuthController::class, 'resend'])->middleware('throttle:3,1')->name('auth.resend');
         Route::post('policy', [CustomerMobileAuthController::class, 'policy'])->name('policy');
 
-        Route::middleware('api.customer.onboarded')->group(function (): void {
+        Route::middleware(['api.customer.onboarded', PrivateCustomerApi::class])->group(function (): void {
+            require __DIR__.'/customer-mobile-parity.php';
             Route::get('media', [CustomerMobileMediaController::class, 'home'])->name('media');
             Route::post('profile', [CustomerMobileMediaController::class, 'profile'])->name('profile');
             Route::post('competitions', [CustomerMobileMediaController::class, 'competition'])->middleware('throttle:10,1')->name('competitions.store');
@@ -131,8 +134,8 @@ Route::prefix('v1/customer')->name('api.v1.customer.')->group(function (): void 
                 ->middleware('throttle:10,1')->name('studio-events.seats.store');
             Route::post('studios/{studio}/events/{schedulingEvent}/files', [StudioEventFileController::class, 'store'])
                 ->middleware('throttle:10,1')->name('studio-events.files.store');
-            Route::get('concerts/{concert}/media/{asset}/playback', [PublicConcertController::class, 'playback'])->name('concerts.playback');
-            Route::get('concerts/{concert}/media/{asset}/download', [PublicConcertController::class, 'download'])->name('concerts.download');
+            Route::get('concerts/{concert}/media/{asset}/playback', [CustomerMobileConcertDeliveryController::class, 'playback'])->name('concerts.playback');
+            Route::get('concerts/{concert}/media/{asset}/download', [CustomerMobileConcertDeliveryController::class, 'download'])->name('concerts.download');
         });
     });
 });
@@ -240,6 +243,12 @@ Route::middleware('auth:sanctum')->group(function (): void {
     });
 
     Route::prefix('staff')->group(function (): void {
+        Route::middleware(['token.ability:concert-media:upload', 'throttle:120,1'])->group(function (): void {
+            Route::get('events/{schedulingEvent}/programme/photo-files/{photoFile}/processing-profile', [PhotoPackageController::class, 'profile']);
+            Route::get('events/{schedulingEvent}/programme/photo-files/{photoFile}/processing-artwork/{kind}', [PhotoPackageController::class, 'artwork']);
+            Route::post('events/{schedulingEvent}/programme/photo-files/{photoFile}/prepared-package', [PhotoPackageController::class, 'reserve']);
+            Route::put('events/{schedulingEvent}/programme/photo-files/{photoFile}/prepared-package/{kind}/content', [PhotoPackageController::class, 'content']);
+        });
         Route::get('events/{schedulingEvent}/programme/photo-progress', PhotoUploadProgressController::class)
             ->middleware(['token.ability:'.TokenAbility::ProgrammeRead->value, 'throttle:60,1']);
         Route::get('events/{schedulingEvent}/programme/upload-roles', ProgrammeUploadRolesController::class)

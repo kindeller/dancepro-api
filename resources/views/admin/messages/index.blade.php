@@ -1,4 +1,4 @@
-@extends('layouts.admin', ['title' => 'Message Centre', 'heading' => 'Message Centre', 'subheading' => 'Customer, studio and crew conversations in one place.'])
+@extends('layouts.admin', ['title' => 'Messages', 'heading' => 'Messages', 'subheading' => 'Customer, studio and crew conversations in one place.'])
 @push('styles')
 @include('customers.messages._styles')
 <style>
@@ -34,10 +34,11 @@
 <h2>New message</h2>
 @if($recipient)
 <div class="centre-recipient"><strong>To: {{ $recipient->name }}</strong><small>{{ $channel === 'studio' ? $recipient->contact_email : $recipient->email }}</small></div>
+@if($channel !== 'studio')@include('support-access.button', ['account' => $recipient])@endif
 @include('admin.messages._compose', ['targetRecipient' => (string) $recipient->getRouteKey()])
 @else<p class="muted">Choose a recipient from the search results to write your message.</p>@endif
 @elseif(in_array($channel, ['customer', 'crew']) && isset($conversation))
-<div class="toolbar">@if($conversation->user?->type === 'customer')<a href="{{ route('admin.customers.show', [$conversation->user, 'tab'=>'messages']) }}">Customer account</a>@endif
+<div class="toolbar">@include('support-access.button', ['account' => $conversation->user])@if($conversation->user?->type === 'customer')<a href="{{ route('admin.customers.show', [$conversation->user, 'tab'=>'messages']) }}">Customer account</a>@endif
 @if($conversation->order)<a href="{{ route('admin.orders.show', $conversation->order) }}">Order {{ $conversation->order->displayNumber() }}</a>@endif</div>
 @include('customers.messages._thread')
 @if($channel === 'customer')

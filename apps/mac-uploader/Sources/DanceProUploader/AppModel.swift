@@ -173,12 +173,15 @@ final class AppModel: ObservableObject {
     programme = nil
     folders = []
     await perform("Downloading approved programme…") {
-      let programme = try await self.client().decode(
+      var programme = try await self.client().decode(
         Programme.self, path: "/api/staff/events/\(event.uuid)/programme"
       ).data
       guard programme.eventUuid == event.uuid else {
         throw PreparationError.invalid("The server returned a different event.")
       }
+      programme.studioName = event.studioName
+      programme.eventTitle = event.eventTitle
+      programme.eventDate = event.eventDate
       let plan = try FolderPlan(programme: programme)
       self.programme = programme
       self.folders = plan.folders

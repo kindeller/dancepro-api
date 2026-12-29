@@ -14,6 +14,8 @@ class SendConcertTrackerEmailRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'video_access_code' => ['nullable', 'string', 'min:6', 'max:64', 'regex:/^[A-Za-z0-9-]+$/'],
+            'approval_context_hash' => ['nullable', 'string', 'size:64', 'regex:/^[a-f0-9]{64}$/'],
             'studio_invoice_uuid' => [$this->route('taskKey') === 'invoice_sent' ? 'required' : 'nullable', 'uuid'],
             'confirm_resend' => ['sometimes', 'accepted'],
             'previous_delivery_id' => ['nullable', 'integer'],

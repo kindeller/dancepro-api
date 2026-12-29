@@ -44,8 +44,8 @@ class GuestCompetitionCart
             abort_unless(ProgrammePhotoFile::inGallery($gallery)->where('contributions.item_uuid', $item)
                 ->where('programme_photo_files.uuid', $photo)->exists(), 404);
         }
-        if ($product === 'routine_video' && $action === 'add' && ! $this->videoAvailable($event, $item)) {
-            throw ValidationException::withMessages(['product' => 'This routine’s video is not available for purchase yet.']);
+        if ($product === 'routine_video' && $action === 'add' && ! $this->videoAvailable($event, $item) && ! ($routine['photos']?->total() ?? 0)) {
+            throw ValidationException::withMessages(['product' => 'This routine will be available to order when its photos are released.']);
         }
 
         $selection = DB::transaction(function () use ($access, $event, $product, $item, $photo, $action): GuestGallerySelection {
@@ -144,7 +144,7 @@ class GuestCompetitionCart
                 ], fn ($value) => $value !== null)) : route('guest-galleries.competitions.show', $event),
                 'can_add' => match ($selection->product) {
                     'photo' => $photoUuid !== null,
-                    'routine_video' => $routine['available'] && $this->videoAvailable($event, $selection->item_uuid),
+                    'routine_video' => $routine['available'] && ($this->videoAvailable($event, $selection->item_uuid) || $routine['thumbnail_photo_uuid'] !== null),
                     default => $routine['thumbnail_photo_uuid'] !== null,
                 },
             ]];

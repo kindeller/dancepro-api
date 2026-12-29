@@ -2,6 +2,7 @@
 
 namespace App\Features\Concerts\Actions;
 
+use App\Features\Concerts\Services\ConcertStoredFiles;
 use App\Features\Concerts\Support\ConcertMediaPath;
 use App\Features\Concerts\Support\ConcertPlaybackFormat;
 use App\Features\Concerts\Support\ConcertPlaybackSource;
@@ -11,14 +12,15 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class ResolveConcertPlaybackSource
 {
-    public function __construct(private readonly ConcertMediaPath $paths) {}
+    public function __construct(private readonly ConcertMediaPath $paths, private readonly ConcertStoredFiles $stored) {}
 
     public function execute(MediaAsset $asset, bool $hlsDeliveryAvailable): ConcertPlaybackSource
     {
         $disk = $asset->storage_disk;
         $assetPrefix = $this->paths->assetPrefix($asset);
+        $storedOriginal = $this->stored->usesStoredOriginal($asset);
 
-        if ($hlsDeliveryAvailable && Storage::disk($disk)->exists($this->paths->hlsManifest($asset))) {
+        if (! $storedOriginal && $hlsDeliveryAvailable && Storage::disk($disk)->exists($this->paths->hlsManifest($asset))) {
             return new ConcertPlaybackSource(
                 ConcertPlaybackFormat::Hls,
                 $disk,
@@ -27,8 +29,8 @@ class ResolveConcertPlaybackSource
             );
         }
 
-        // Legacy originals retain their exact recorded keys; never infer a V2 path for them.
-        $progressiveKeys = $disk === 's3_concerts_legacy' ? [$asset->storage_key] : array_values(array_unique([
+        // Studio and legacy disks may grant access only to the recorded object prefix.
+        $progressiveKeys = $storedOriginal ? [$asset->storage_key] : array_values(array_unique([
             $this->paths->fallbackVideo($asset),
             $this->paths->canonicalOriginal($asset),
             $asset->storage_key,

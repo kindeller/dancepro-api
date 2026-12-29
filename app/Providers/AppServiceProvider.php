@@ -4,11 +4,13 @@ namespace App\Providers;
 
 use App\Features\Admin\Services\AdminNavigationIndicators;
 use App\Features\Auth\Services\LocalAccountSwitcher;
+use App\Features\Auth\Services\PasswordResetMessage;
 use App\Features\Crew\Services\CrewNavigationIndicators;
 use App\Features\Customers\Models\CustomerAccountEmail;
 use App\Features\Customers\Models\CustomerSupportRequest;
 use App\Features\Customers\Observers\CustomerInboxSourceObserver;
 use App\Features\Customers\Observers\CustomerSupportRequestObserver;
+use App\Features\Customers\Services\CustomerAccountMediaSelections;
 use App\Features\Customers\Services\CustomerInbox;
 use App\Features\Customers\Services\CustomerProfileCompletion;
 use App\Features\Customers\Services\EmailVerificationMessage;
@@ -29,9 +31,11 @@ use App\Features\Payments\Services\FakePaymentGateway;
 use App\Features\Programmes\Policies\ProgrammePolicy;
 use App\Features\Tracking\Models\ConcertTrackerAlert;
 use App\Features\Tracking\Models\ConcertTrackerEmailDelivery;
+use App\Features\Tracking\Services\CompetitionTracker;
 use App\Features\Tracking\Services\ConcertTracker;
 use App\Models\User;
 use App\Shared\Support\LocalDevelopmentSafety;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -64,6 +68,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        ResetPassword::toMailUsing(fn (object $user, string $token) => app(PasswordResetMessage::class)->for($user, $token));
         VerifyEmail::toMailUsing(fn (object $user, string $url) => app(EmailVerificationMessage::class)->for($user, $url));
 
         CustomerSupportRequest::observe(CustomerSupportRequestObserver::class);
@@ -72,6 +77,8 @@ class AppServiceProvider extends ServiceProvider
         }
         View::composer('layouts.public', function (ViewContract $view): void {
             $crewCounts = auth()->user()?->canAccessCrew() ? app(CrewNavigationIndicators::class)->for(auth()->user()) : [];
+            $view->with('publicSelectionCounts', $view->getData()['selectionCounts'] ?? (auth()->user()?->canAccessCustomer()
+                ? app(CustomerAccountMediaSelections::class)->counts(auth()->user()) : ['favourites' => 0, 'cart' => 0]));
             $view->with('publicCrewActionCount', ($crewCounts['shifts'] ?? 0) + ($crewCounts['timesheets'] ?? 0));
             $view->with('customerInboxCounts', auth()->user()?->canAccessCustomer()
                 ? app(CustomerInbox::class)->counts(auth()->user()) : ['notifications' => 0, 'conversations' => 0, 'total' => 0]);
@@ -242,7 +249,7 @@ class AppServiceProvider extends ServiceProvider
             $trackerYear = request()->routeIs('admin.concert-tracker.index') ? (int) request('year', now()->year) : now()->year;
             $view->with('concertTrackerNotificationYear', $trackerYear);
             $view->with('concertTrackerAttentionCount', $user && Gate::allows('manageScheduling')
-                ? app(ConcertTracker::class)->notificationCount($trackerYear)
+                ? app(ConcertTracker::class)->notificationCount($trackerYear) + app(CompetitionTracker::class)->notificationCount($trackerYear)
                 : 0);
         });
     }

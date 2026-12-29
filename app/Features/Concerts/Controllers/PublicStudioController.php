@@ -2,6 +2,7 @@
 
 namespace App\Features\Concerts\Controllers;
 
+use App\Features\Concerts\Support\ConcertAccessDeadline;
 use App\Features\Concerts\Support\ConcertStatus;
 use App\Features\Studios\Models\Studio;
 use App\Features\Studios\Support\StudioStatus;
@@ -43,6 +44,6 @@ class PublicStudioController extends Controller
             ->where('is_enabled', true)
             ->where(fn (Builder $query) => $query->where('requires_approval', false)->orWhereNotNull('approved_at'))
             ->where(fn (Builder $query) => $query->whereNull('available_from')->orWhere('available_from', '<=', now()))
-            ->where(fn (Builder $query) => $query->whereNull('available_until')->orWhere('available_until', '>=', now()));
+            ->where(fn (Builder $query) => $query->whereNull('available_until')->orWhere('available_until', '>=', ConcertAccessDeadline::earliestPostedDateStillAvailable()));
     }
 }

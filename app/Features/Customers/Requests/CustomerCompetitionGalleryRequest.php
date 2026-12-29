@@ -15,6 +15,7 @@ class CustomerCompetitionGalleryRequest extends FormRequest
     public function rules(): array
     {
         return ['folder' => ['nullable', 'uuid'], 'page' => ['nullable', 'integer', 'min:1'],
-            'photo' => ['nullable', 'uuid'], 'size' => ['sometimes', 'in:thumbnail,preview,cover']];
+            'photo' => ['nullable', 'uuid'], 'size' => ['sometimes', 'in:thumbnail,preview,cover'],
+            'filter' => ['nullable', 'in:all,dancers,studios']];
     }
 }

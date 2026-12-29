@@ -9,6 +9,7 @@ use App\Features\Media\Support\MediaUploadDestination;
 use App\Features\Programmes\Models\ConcertVideoBatch;
 use App\Features\Programmes\Models\ConcertVideoFile;
 use App\Features\Scheduling\Models\SchedulingEvent;
+use App\Features\Tracking\Services\ConcertStudioDelivery;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -101,6 +102,7 @@ class ConcertVideoUploads
                     'metadata' => ['concert_video_file_uuid' => $file->uuid]]);
                 $file->update(['media_asset_id' => $asset->id]);
             }
+            app(ConcertStudioDelivery::class)->prepare($event, $batch, $actor, strict: false);
             $batch->update(['completed_at' => now(), 'completed_by_user_id' => $actor->id]);
 
             return $batch;

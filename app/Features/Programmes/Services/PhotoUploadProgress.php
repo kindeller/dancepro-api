@@ -35,7 +35,7 @@ class PhotoUploadProgress
                 if ($person['media_type'] !== 'photo') {
                     continue;
                 }
-                $expected = $this->scope->items($plan, $person);
+                $expected = $this->scope->items($plan, $person, $event);
                 $own = $contributions->filter(fn ($c) => $c->role->uuid === $person['role_uuid'])->keyBy('item_uuid');
                 $complete = $verified = $pending = $waived = 0;
                 foreach ($expected as $item => $assignments) {

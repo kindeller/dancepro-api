@@ -32,7 +32,7 @@ class ResolvePhotoContributionException
             abort_if($gallery && $gallery->programme_upload_plan_id !== $plan->id, 409, 'Resolve the working programme conflict before changing contribution requirements.');
             $role = collect($this->roles->forEvent($event)['roles'])->firstWhere('role_uuid', $input['role_uuid']);
             abort_unless($role && $role['media_type'] === 'photo', 422, 'Choose a photo role for this event.');
-            $items = array_keys($this->scope->items($plan, $role));
+            $items = array_keys($this->scope->items($plan, $role, $event));
             if (! empty($input['scope_uuid'])) {
                 $scope = strtolower($input['scope_uuid']);
                 $nodes = collect(app(CompetitionProgrammeNodes::class)->nodes($plan))->keyBy(fn ($node) => strtolower($node['uuid']));

@@ -8,13 +8,19 @@ use App\Features\Concerts\Models\Concert;
 use App\Features\Crew\Models\CrewProfile;
 use App\Features\Crew\Models\CrewRole;
 use App\Features\Media\Models\MediaCollection;
+use App\Features\Programmes\Actions\SaveProgrammeDraft;
 use App\Features\Programmes\Actions\SyncProgramme;
 use App\Features\Programmes\Models\Programme;
 use App\Features\Programmes\Models\ProgrammePhotoContribution;
 use App\Features\Programmes\Models\ProgrammePhotoFile;
 use App\Features\Programmes\Models\ProgrammePhotoGallery;
 use App\Features\Programmes\Policies\ProgrammePolicy;
+use App\Features\Programmes\Services\AdminPhotoUploads;
+use App\Features\Programmes\Services\CompetitionFolderProgress;
+use App\Features\Programmes\Services\CompetitionGallery;
 use App\Features\Programmes\Services\CompetitionProgrammeNodes;
+use App\Features\Programmes\Services\CompetitionSectionReadiness;
+use App\Features\Programmes\Services\PhotoUploadProgress;
 use App\Features\Programmes\Services\VerifyPhotoBytes;
 use App\Features\Scheduling\Models\SchedulingEvent;
 use App\Features\Studios\Models\Studio;
@@ -77,7 +83,7 @@ class PhotoContributionsTest extends TestCase
         $this->postJson($base.'/complete-direct')->assertForbidden();
     }
 
-    private function fixture(bool $competition = false): array
+    private function fixture(bool $competition = false, ?string $programmeDate = '2026-09-04'): array
     {
         $user = User::factory()->staff()->create();
         $event = SchedulingEvent::create(['name' => 'Contribution test', 'event_type' => $competition ? 'competition' : 'concert', 'event_date' => '2026-09-04']);
@@ -95,7 +101,7 @@ class PhotoContributionsTest extends TestCase
         $items = array_column($nodes, 'uuid');
         if ($competition) {
             $nodes = array_merge([
-                ['uuid' => $day, 'kind' => 'day', 'title' => 'Day', 'date' => '2026-09-04'],
+                ['uuid' => $day, 'kind' => 'day', 'title' => 'Day', 'date' => $programmeDate],
                 ['uuid' => $section, 'kind' => 'section', 'title' => 'Section', 'number' => '1', 'parent_uuid' => $day],
             ], $nodes);
         }
@@ -558,7 +564,8 @@ class PhotoContributionsTest extends TestCase
         $p2Body['folders'][4]['title'] = 'Jess Smith';
         $rows = $this->postJson($url, $p2Body)->assertOk()->json('data.items');
         $row = collect($rows)->firstWhere('uuid', $extra[1]['uuid']);
-        $this->assertSame('name_difference', collect($row['roles'])->firstWhere('role_uuid', $p2->uuid)['status']);
+        $this->assertSame('matched', collect($row['roles'])->firstWhere('role_uuid', $p2->uuid)['status']);
+        $this->assertSame('Jess Smith', $row['title']);
         $this->postJson($url, array_replace($body, ['role_uuid' => $video->uuid]))->assertOk();
         $this->assertDatabaseCount('programme_photo_contributions', 0);
         $this->postJson($this->url($f['event']), array_replace($f['body'], ['item_uuids' => [$extra[1]['uuid']]]))->assertOk();
@@ -587,6 +594,90 @@ class PhotoContributionsTest extends TestCase
         $this->assertDatabaseCount('competition_programme_additions', 0);
         $this->assertDatabaseCount('competition_folder_inventories', 0);
         $this->assertSame(0, $f['event']->messages()->count());
+    }
+
+    public function test_folder_checks_handle_large_snapshots_and_keep_the_original_revision_plan(): void
+    {
+        $f = $this->fixture(true);
+        $snapshot = $f['plan']->snapshot;
+        $snapshot['padding'] = str_repeat('x', 1024 * 1024);
+        $f['plan']->update(['snapshot' => $snapshot]);
+        $later = $f['plan']->replicate(['uuid', 'digest']);
+        $later->uuid = (string) Str::uuid();
+        $later->digest = hash('sha256', 'later plan');
+        $snapshot['nodes'][1]['title'] = 'Later plan section';
+        $later->snapshot = $snapshot;
+        $later->save();
+
+        $sortBuffer = DB::getDriverName() === 'mysql' ? DB::selectOne('SELECT @@SESSION.sort_buffer_size AS size')->size : null;
+        try {
+            if ($sortBuffer !== null) {
+                DB::statement('SET SESSION sort_buffer_size = 32768');
+            }
+            $progress = app(CompetitionFolderProgress::class)->forEvent($f['event'], $f['revision']->uuid);
+            $section = collect($progress['items'])->firstWhere('kind', 'section');
+            $this->assertSame($f['plan']->snapshot['nodes'][1]['title'], $section['title']);
+            $uploads = app(AdminPhotoUploads::class)->forEvent($f['event'], $f['plan']->uuid);
+            $this->assertSame([$later->id, $f['plan']->id], $uploads['plans']->modelKeys());
+            $this->assertSame($f['plan']->id, $uploads['plan']->id);
+        } finally {
+            if ($sortBuffer !== null) {
+                DB::statement('SET SESSION sort_buffer_size = '.(int) $sortBuffer);
+            }
+        }
+    }
+
+    public function test_competition_folder_corrections_are_shared_without_changing_media_identity_or_stale_station_rollback(): void
+    {
+        $f = $this->fixture(true);
+        $p2 = CrewRole::where('code', 'competition-photographer-p2')->firstOrFail();
+        $f['shift']->assignments()->create(['crew_role_id' => $p2->id, 'crew_profile_id' => CrewProfile::factory()->create()->id, 'status' => 'published']);
+        $item = $f['plan']->snapshot['nodes'][2];
+        foreach ($f['plan']->snapshot['nodes'] as $index => $node) {
+            $f['programme']->nodes()->create(['uuid' => $node['uuid'], 'kind' => $node['kind'], 'data' => $node, 'sort_order' => $index, 'is_active' => true]);
+        }
+        $original = $f['plan']->snapshot;
+        $body = ['revision_uuid' => $f['revision']->uuid, 'role_uuid' => $f['role']->uuid,
+            'device_uuid' => (string) Str::uuid(), 'nodes' => $original['nodes'],
+            'folders' => [['node_uuid' => $item['uuid'], 'title' => $item['title']]]];
+        $url = "/api/staff/events/{$f['event']->uuid}/programme/competition-folders";
+        $this->postJson($url, $body)->assertOk();
+        $body['folders'][0]['title'] = 'Energy Dance Studio';
+        $rows = $this->postJson($url, $body)->assertOk()->json('data.items');
+        $this->assertSame('Energy Dance Studio', collect($rows)->firstWhere('uuid', $item['uuid'])['title']);
+        $this->assertEquals($original, $f['plan']->fresh()->snapshot);
+        $this->assertSame('Energy Dance Studio', collect($f['programme']->draftNodes())->firstWhere('uuid', $item['uuid'])['title']);
+        $this->assertSame('Energy Dance Studio', app(CompetitionGallery::class)->browse($f['event'], $item['uuid'], false)['selected']['title']);
+
+        // A previously unreported laptop still has its original Finder name.
+        $body['role_uuid'] = $p2->uuid;
+        $body['device_uuid'] = (string) Str::uuid();
+        $body['folders'][0]['title'] = $item['title'];
+        $rows = $this->postJson($url, $body)->assertOk()->json('data.items');
+        $row = collect($rows)->firstWhere('uuid', $item['uuid']);
+        $this->assertSame('Energy Dance Studio', $row['title']);
+        $this->assertSame('shared_name', collect($row['roles'])->firstWhere('role_uuid', $p2->uuid)['status']);
+        $this->postJson($url, $body)->assertOk();
+        $this->assertSame('Energy Dance Studio', app(CompetitionProgrammeNodes::class)->nodes($f['plan'])[2]['title']);
+
+        // After adopting the shared name, a genuine new local rename can be shared.
+        $body['folders'][0]['title'] = 'Energy Dance Studio';
+        $this->postJson($url, $body)->assertOk();
+        $body['folders'][0]['title'] = 'Energy Dance Studio Juniors';
+        $this->postJson($url, $body)->assertOk();
+        $this->assertSame('Energy Dance Studio Juniors', app(CompetitionProgrammeNodes::class)->nodes($f['plan'])[2]['title']);
+        $this->assertDatabaseCount('programme_upload_plans', 1);
+        // A follower adopts a previous server response after another role has changed it again.
+        $body['device_uuid'] = (string) Str::uuid();
+        $body['folders'][0]['title'] = $item['title'];
+        $this->postJson($url, $body)->assertOk();
+        $body['folders'][0] = ['node_uuid' => $item['uuid'], 'title' => 'Energy Dance Studio', 'shared_title' => 'Energy Dance Studio'];
+        $this->postJson($url, $body)->assertOk();
+        $this->assertSame('Energy Dance Studio Juniors', app(CompetitionProgrammeNodes::class)->nodes($f['plan'])[2]['title']);
+        $draft = $f['programme']->fresh()->draftNodes();
+        $draft[2]['title'] = 'Energy Dance Studio Seniors';
+        app(SaveProgrammeDraft::class)->execute($f['programme']->fresh(), $f['user'], $f['programme']->fresh()->draft_version, $draft);
+        $this->assertSame('Energy Dance Studio Seniors', app(CompetitionProgrammeNodes::class)->nodes($f['plan'])[2]['title']);
     }
 
     private function progressUrl(array $f): string
@@ -633,7 +724,7 @@ class PhotoContributionsTest extends TestCase
             ->assertJsonPath('data.photographers.0.status', 'needs_attention')->assertJsonPath('data.photographers.0.complete_item_count', 0);
     }
 
-    public function test_changed_assignments_preserve_role_completion_and_day_scope_is_respected(): void
+    public function test_changed_assignments_and_historical_dates_preserve_role_completion(): void
     {
         $f = $this->fixture(true);
         $this->actingAsApiUser($f['user'], ['programmes:read', 'concert-media:upload']);
@@ -645,8 +736,8 @@ class PhotoContributionsTest extends TestCase
         $this->getJson($this->progressUrl($f))->assertOk()->assertJsonPath('data.photographers.0.status', 'complete');
         $f['shift']->update(['shift_date' => '2026-09-05']);
         $shift->update(['shift_date' => '2026-09-05']);
-        $this->getJson($this->progressUrl($f))->assertOk()->assertJsonPath('data.photographers.0.status', 'no_items')
-            ->assertJsonPath('data.photographers.0.expected_item_count', 0);
+        $this->getJson($this->progressUrl($f))->assertOk()->assertJsonPath('data.photographers.0.status', 'complete')
+            ->assertJsonPath('data.photographers.0.expected_item_count', 2);
     }
 
     public function test_progress_rejects_foreign_plan_invalid_scope_and_missing_ability(): void
@@ -676,7 +767,7 @@ class PhotoContributionsTest extends TestCase
         $url = route('admin.photo-uploads.show', $f['event']);
         $this->actingAs($f['user'], 'web')->get($url)->assertOk()
             ->assertSee('3.1 Photo uploads')->assertSee('50% of registered photos verified')
-            ->assertSee('Awaiting files')->assertSee('Back to tracker')
+            ->assertSee('Awaiting files')->assertSee('Back to event tracker')
             ->assertViewHas('uploadSummary', fn ($summary) => $summary === [
                 'photographers' => 1, 'roles' => 1, 'verified' => 1, 'pending' => 1, 'registered' => 2, 'percent' => 50,
             ]);
@@ -745,6 +836,63 @@ class PhotoContributionsTest extends TestCase
     private function finishUrl(array $f): string
     {
         return str_replace('photo-contributions', 'photo-completion', $this->url($f['event']));
+    }
+
+    public function test_competition_section_finishes_both_roles_without_finishing_other_sections(): void
+    {
+        Storage::fake('local');
+        $f = $this->fixture(true, null);
+        $this->actingAsApiUser($f['user'], ['programmes:read', 'concert-media:upload']);
+        $snapshot = $f['plan']->snapshot;
+        $section = $snapshot['nodes'][1]['uuid'];
+        $otherSection = (string) Str::uuid();
+        $otherItem = (string) Str::uuid();
+        $snapshot['nodes'][] = ['uuid' => $otherSection, 'kind' => 'section', 'title' => 'Later section', 'number' => '2', 'parent_uuid' => $snapshot['nodes'][0]['uuid']];
+        $snapshot['nodes'][] = ['uuid' => $otherItem, 'kind' => 'item', 'title' => 'Later routine', 'number' => '1', 'parent_uuid' => $otherSection];
+        $f['plan']->update(['snapshot' => $snapshot]);
+        $p2 = CrewRole::where('code', 'competition-photographer-p2')->firstOrFail();
+        $f['event']->roleRequirements()->create(['crew_role_id' => $p2->id, 'quantity' => 1]);
+        $bytes = $this->jpegBytes();
+        foreach ([$f['role'], $p2] as $index => $role) {
+            $station = $f;
+            $station['body']['role_uuid'] = $role->uuid;
+            $file = $this->reserveBytes($station, $bytes);
+            $body = $station['body'] + ['section_uuid' => $section, 'file_uuids' => [$file['uuid']]];
+            $this->postJson($this->finishUrl($station), $body)->assertConflict();
+            $this->sendBytes($f['event'], $file['uuid'], $bytes)->assertOk();
+            $response = $this->postJson($this->finishUrl($station), $body)->assertOk()
+                ->assertJsonPath('data.section_uuid', $section)->assertJsonPath('data.contribution_count', 2);
+            $this->postJson($this->finishUrl($station), $body)->assertOk()->assertJsonPath('data.completed_at', $response->json('data.completed_at'));
+            $readiness = app(CompetitionSectionReadiness::class)->forPlan($f['event']->fresh(), $f['plan']->fresh());
+            $this->assertSame($index === 1, $readiness[$section]['ready']);
+            $this->assertFalse($readiness[$otherSection]['ready']);
+            $this->assertFalse(ProgrammePhotoContribution::where('item_uuid', $otherItem)->exists());
+        }
+        $this->assertSame(2, DB::table('programme_upload_audits')->where('action', 'section_completed')->count());
+        $this->assertSame(0, DB::table('programme_upload_audits')->where('action', 'role_completed')->count());
+        $new = $this->reserveBytes($f, $bytes, (string) Str::uuid());
+        $readiness = app(CompetitionSectionReadiness::class)->forPlan($f['event']->fresh(), $f['plan']->fresh());
+        $this->assertFalse($readiness[$section]['ready']);
+        $this->postJson($this->finishUrl($f), $f['body'] + ['section_uuid' => $section, 'file_uuids' => [$file['uuid']]])->assertUnprocessable();
+        $own = ProgrammePhotoFile::where('uuid', $new['uuid'])->firstOrFail();
+        $ownBody = $f['body'] + ['section_uuid' => $section, 'file_uuids' => [$own->uuid]];
+        $this->postJson($this->finishUrl($f), $ownBody)->assertConflict();
+        $this->sendBytes($f['event'], $own->uuid, $bytes)->assertOk();
+        $this->postJson($this->finishUrl($f), $ownBody)->assertOk();
+        $this->assertTrue(app(CompetitionSectionReadiness::class)->forPlan($f['event']->fresh(), $f['plan']->fresh())[$section]['ready']);
+    }
+
+    public function test_section_completion_rejects_concerts_foreign_sections_and_incomplete_manifests(): void
+    {
+        foreach ([false, true] as $competition) {
+            $f = $this->fixture($competition);
+            $this->actingAsApiUser($f['user'], ['programmes:read', 'concert-media:upload']);
+            $body = $f['body'] + ['section_uuid' => (string) Str::uuid(), 'file_uuids' => [(string) Str::uuid()]];
+            $this->postJson($this->finishUrl($f), $body)->assertUnprocessable();
+            $body['file_uuids'] = [];
+            $this->postJson($this->finishUrl($f), $body)->assertUnprocessable();
+        }
+        $this->assertDatabaseCount('programme_photo_contributions', 0);
     }
 
     public function test_finish_confirms_verified_and_empty_items_without_publishing(): void
@@ -830,6 +978,26 @@ class PhotoContributionsTest extends TestCase
         $this->assertDatabaseCount('programme_photo_files', 1);
         $this->assertDatabaseCount('media_assets', 0);
         $this->assertDatabaseHas('programme_photo_contributions', ['status' => 'receiving']);
+    }
+
+    public function test_photo_uploads_use_the_event_disk_and_retries_keep_the_stored_disk(): void
+    {
+        Storage::fake('local');
+        Storage::fake('s3_competitions');
+        config(['programme-media.uploads_enabled' => true, 'durable-storage.disks.originals' => 's3_competitions']);
+        $f = $this->fixture(true);
+        $bytes = $this->jpegBytes();
+        $file = $this->reserveBytes($f, $bytes);
+        $this->sendBytes($f['event'], $file['uuid'], $bytes)->assertOk();
+        $saved = ProgrammePhotoFile::where('uuid', $file['uuid'])->firstOrFail();
+        $this->assertSame('s3_competitions', $saved->storage_disk);
+        $this->assertSame($bytes, Storage::disk('s3_competitions')->get($saved->storage_key));
+        Storage::disk('local')->assertMissing($saved->storage_key);
+
+        config(['durable-storage.disks.originals' => 'local']);
+        $this->sendBytes($f['event'], $file['uuid'], $bytes)->assertOk();
+        $this->assertSame('s3_competitions', $saved->fresh()->storage_disk);
+        Storage::disk('local')->assertMissing($saved->storage_key);
     }
 
     public function test_bad_bytes_and_fake_jpegs_never_create_a_verified_gallery(): void
@@ -1041,12 +1209,42 @@ class PhotoContributionsTest extends TestCase
         $this->assertDatabaseCount('programme_photo_contributions', 2);
     }
 
-    public function test_competition_contribution_requires_assignment_on_the_programme_day(): void
+    public function test_competition_contribution_can_upload_historical_days_and_finish_without_matching_shifts(): void
     {
         $f = $this->fixture(true);
-        $this->postJson($this->url($f['event']), $f['body'])->assertOk();
+        Storage::fake('local');
         $f['shift']->update(['shift_date' => '2026-09-05']);
-        $this->postJson($this->url($f['event']), $f['body'])->assertConflict();
+        $this->postJson($this->url($f['event']), $f['body'])->assertOk();
+        $this->assertSame([], ProgrammePhotoContribution::first()->assignment_uuids);
+        $bytes = $this->jpegBytes();
+        $receipt = $this->reserveBytes($f, $bytes);
+        $this->sendBytes($f['event'], $receipt['uuid'], $bytes)->assertOk();
+        $this->postJson($this->finishUrl($f), $f['body'])->assertOk();
+        $progress = app(PhotoUploadProgress::class)->forEvent($f['event']->fresh(), $f['plan']->uuid);
+        $this->assertSame('complete', $progress['photographers'][0]['status']);
+    }
+
+    public function test_competition_without_printed_dates_or_roster_can_report_folders_upload_and_finish(): void
+    {
+        Storage::fake('local');
+        $f = $this->fixture(true, null);
+        $f['event']->roleRequirements()->create(['crew_role_id' => $f['role']->id, 'quantity' => 1]);
+        $f['shift']->delete();
+        $this->postJson($this->url($f['event']), $f['body'])->assertOk();
+        $this->assertSame([], ProgrammePhotoContribution::first()->assignment_uuids);
+        $section = collect($f['plan']->snapshot['nodes'])->firstWhere('kind', 'section');
+        $this->postJson("/api/staff/events/{$f['event']->uuid}/programme/competition-folders", [
+            'revision_uuid' => $f['revision']->uuid, 'role_uuid' => $f['role']->uuid,
+            'device_uuid' => (string) Str::uuid(), 'nodes' => $f['plan']->snapshot['nodes'],
+            'folders' => [['node_uuid' => $section['uuid'], 'title' => $section['title']]],
+        ])->assertOk()->assertJsonPath('data.items.0.roles.0.status', 'matched');
+        $bytes = $this->jpegBytes();
+        $receipt = $this->reserveBytes($f, $bytes);
+        $this->sendBytes($f['event'], $receipt['uuid'], $bytes)->assertOk();
+        $this->postJson($this->finishUrl($f), $f['body'])->assertOk();
+        $progress = app(PhotoUploadProgress::class)->forEvent($f['event']->fresh(), $f['plan']->uuid);
+        $this->assertSame('complete', $progress['photographers'][0]['status']);
+        $this->assertSame(2, $progress['photographers'][0]['expected_item_count']);
     }
 
     public function test_superseded_shared_plan_cannot_register_contributions(): void

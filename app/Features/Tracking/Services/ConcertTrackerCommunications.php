@@ -45,6 +45,7 @@ class ConcertTrackerCommunications
     {
         $definitions = $this->catalog->all()->keyBy('templateKey');
         $definitions->put('confirmation_information_email', $this->catalog->find('confirmation_information_email'));
+        $definitions->put('family_handover_email', ['phase' => 'completion', 'label' => 'Automatic family handover', 'description' => 'Sent once every concert in the original 3.5 review email is released. The original studio recipient receives a ready-to-forward family message, also saved in Studio Hub Messages.']);
         $templates = ConcertTrackerEmailTemplate::query()->orderBy('id')->get();
 
         return compact('templates', 'definitions');

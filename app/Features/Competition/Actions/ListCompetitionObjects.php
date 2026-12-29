@@ -93,7 +93,8 @@ class ListCompetitionObjects
     ): array {
         $config = $disk->getConfig();
         $root = $disk->path('');
-        $physicalPrefix = $disk->path($prefix === '' ? '' : $prefix.'/');
+        // Laravel normalises away a trailing slash. S3 needs it to exclude sibling folders.
+        $physicalPrefix = $prefix === '' ? $root : rtrim($disk->path($prefix), '/').'/';
         $response = $disk->getClient()->listObjectsV2(array_filter([
             'Bucket' => $config['bucket'],
             'Delimiter' => '/',

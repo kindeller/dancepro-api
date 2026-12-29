@@ -104,7 +104,7 @@ function initialiseProgramme(config) {
             const main = element('div', undefined, compact ? 'programme-item-line' : 'programme-fields');
             const toolbar = element('div', undefined, 'toolbar');
             if (!compact) { toolbar.append(element('strong', kinds[node.kind])); card.append(toolbar); }
-            if (node.kind === 'day') input(node, 'date', 'Date', main, 'date');
+            if (node.kind === 'day') input(node, 'date', 'Date (optional)', main, 'date');
             else if (config.competition) input(node, 'number', 'Number', main, 'text', compact);
             else {
                 const folderNumber = element('span', node.item_kind === 'break' ? '—' : String(concertSequence.get(node.uuid)).padStart(2, '0'), 'programme-folder-number');
@@ -191,14 +191,17 @@ function initialiseProgramme(config) {
             });
             throw new Error(errors.join('\n') || result.message || 'The request failed. Your edits have been kept; please try again.');
         }
+        document.dispatchEvent(new Event('tracker-source-updated'));
         return result.data;
     }
     async function save() {
         const data = await request(config.saveUrl, 'PUT', { version, nodes });
         version = data.version; dirty = false;
         document.getElementById('programme-version').textContent = `Draft ${version}`;
+        const draftLabel = document.querySelector('[data-draft-version]');
+        if (draftLabel) draftLabel.textContent = version;
         if (sourceForm) sourceForm.elements.version.value = version;
-        status.textContent = 'All changes saved. Approve when the running order is ready.';
+        status.textContent = 'All changes saved. Confirm when the running order is ready.';
     }
     async function run(action) {
         if (busy || config.cancelled || config.extracting) return;
@@ -219,7 +222,7 @@ function initialiseProgramme(config) {
     document.getElementById('programme-confirm').addEventListener('click', () => run(async () => {
         if (dirty || concertNeedsFlattening) await save();
         await request(config.confirmUrl, 'POST', { version });
-        status.textContent = 'Programme approved.'; window.location.reload();
+        status.textContent = 'Programme confirmed.'; window.location.reload();
     }));
     sourceForm?.addEventListener('submit', event => {
         if (busy || config.extracting) { event.preventDefault(); status.textContent = 'Please wait for the current operation to finish.'; return; }

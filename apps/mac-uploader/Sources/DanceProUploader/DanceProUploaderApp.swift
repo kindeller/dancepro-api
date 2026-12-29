@@ -11,9 +11,12 @@ struct DanceProUploaderApp: App {
     Window("DancePro Uploader", id: "main") {
       Group {
         if let review = model.review {
-          if showConcertVideos && review.local.manifest.programme.eventType == "concert" {
+          if showConcertVideos && review.local.manifest.programme.eventType == "concert" && review.photographerSelection?.selected?.isVideo == true {
             ConcertVideoUploadView(eventUuid: review.local.manifest.programme.eventUuid,
-              eventName: review.local.manifest.programme.eventName, close: { showConcertVideos = false },
+              eventName: model.events.first(where: { $0.uuid == review.local.manifest.programme.eventUuid })?.eventTitle ?? review.local.manifest.programme.eventTitle ?? review.local.manifest.programme.eventName,
+              studioName: model.events.first(where: { $0.uuid == review.local.manifest.programme.eventUuid })?.studioName ?? review.local.manifest.programme.studioName,
+              eventDate: model.events.first(where: { $0.uuid == review.local.manifest.programme.eventUuid })?.eventDate ?? review.local.manifest.programme.eventDate,
+              close: { showConcertVideos = false },
               upload: { await model.uploadConcertVideos($0) }, finish: { await model.finishConcertVideos($0) })
           } else if review.local.manifest.isVideoPreparation {
             ConcertVideoPreparationView(review: review, close: { model.review = nil },
@@ -26,7 +29,7 @@ struct DanceProUploaderApp: App {
               upload: { video, role in await model.uploadVideos(video, roleUuid: role) })
           } else {
             VStack(spacing: 0) {
-            if review.isConcert && !review.isPortraitSession {
+            if review.isConcert && !review.isPortraitSession && review.photographerSelection?.selected?.isVideo == true {
               HStack {
                 Spacer()
                 Button("Upload Edited Concert Videos…", systemImage: "video.badge.plus") { showConcertVideos = true }

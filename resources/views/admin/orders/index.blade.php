@@ -2,7 +2,7 @@
 @section('content')
 <style>.order-filters{display:flex;gap:16px;flex-wrap:wrap;align-items:end}.order-filters label{display:block}.order-filters>div{flex:1;min-width:180px}.orders-table{overflow:auto}.orders-table th,.orders-table td{text-align:left}.orders-table th:last-child,.orders-table td:last-child{text-align:right}</style>
 @include('admin.partials.report-tabs-styles')
-<p><a class="button secondary" href="{{ route('admin.media-sales.index') }}">Sales reports</a></p>
+<p><a class="button secondary" href="{{ route('admin.media-sales.index') }}">Sales dashboard</a></p>
 <nav class="report-tab-groups" aria-label="Order pages">
     <div class="report-tabs">
         @foreach(['orders' => 'All orders', 'refunds' => 'Refunds', 'issues' => 'Payment issues'] as $key => $label)

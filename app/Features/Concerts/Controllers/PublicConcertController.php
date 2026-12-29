@@ -78,7 +78,7 @@ class PublicConcertController extends Controller
         $this->authorizeAsset($request, $concert, $asset, $access, true);
         abort_unless($asset->media_type === MediaType::Video, 404);
 
-        if ($asset->storage_disk === 's3_concerts_legacy') {
+        if ($this->storedFiles->usesStoredOriginal($asset)) {
             return ApiResponse::success('Concert playback source returned.',
                 $this->storedFiles->playback($asset, $this->temporaryPlaybackUrl($concert, $asset)))
                 ->header('Cache-Control', 'private, no-store');
@@ -129,7 +129,7 @@ class PublicConcertController extends Controller
         $this->authorizeAsset($request, $concert, $asset, $access, true);
         abort_unless($asset->media_type === MediaType::Video, 404);
 
-        if ($asset->storage_disk === 's3_concerts_legacy') {
+        if ($this->storedFiles->usesStoredOriginal($asset)) {
             return $this->storedFiles->response($asset);
         }
 
@@ -164,7 +164,7 @@ class PublicConcertController extends Controller
     public function download(Request $request, Concert $concert, MediaAsset $asset, ConcertAccessSession $access, ConcertDownloadFilename $filenames, ConcertCloudFrontSigner $cloudFront): RedirectResponse|BinaryFileResponse
     {
         $this->authorizeAsset($request, $concert, $asset, $access);
-        if ($asset->storage_disk === 's3_concerts_legacy') {
+        if ($this->storedFiles->usesStoredOriginal($asset)) {
             return $this->storedFiles->response($asset, $filenames->for($concert, $asset));
         }
         if (app()->environment('local')) {
@@ -184,6 +184,7 @@ class PublicConcertController extends Controller
         abort_unless($asset->collection()->where('concert_id', $concert->id)->where('status', MediaCollectionStatus::Published)->exists(), 404);
         abort_unless($asset->status === MediaAssetStatus::Available && $asset->is_visible, 404);
         abort_unless($streaming ? $access->allowsStreaming($request, $concert) : $access->allows($request, $concert), 403);
+        $this->storedFiles->assertStudioFileAvailable($asset);
     }
 
     private function temporaryPlaybackUrl(Concert $concert, MediaAsset $asset, bool $fallback = false): string

@@ -61,7 +61,7 @@ class ReservePhotoFiles
             }
             unset($registered['contributions']);
 
-            return $registered + ['files' => $files];
+            return $registered + ['files' => $files, 'processing_version' => 1];
         });
     }
 }

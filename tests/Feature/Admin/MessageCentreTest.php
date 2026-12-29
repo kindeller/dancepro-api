@@ -105,9 +105,12 @@ class MessageCentreTest extends TestCase
         $doc = new \DOMDocument;
         @$doc->loadHTML($page->getContent());
         $xpath = new \DOMXPath($doc);
-        $this->assertSame(['Event availability', 'Concert tracker', 'My Hub', 'My Media', 'Message Centre'], array_map(fn ($node) => $node->getAttribute('aria-label'), iterator_to_array($xpath->query('//nav[@aria-label="Admin quick access"]/a'))));
+        $this->assertSame(['Event availability', 'Event tracker', 'My Hub', 'My Media', 'Messages'], array_map(fn ($node) => $node->getAttribute('aria-label'), iterator_to_array($xpath->query('//nav[@aria-label="Admin quick access"]/a'))));
+        $this->assertSame(['Event availability', 'Event tracker', 'My Hub', 'My Media', 'Messages'], array_map(fn ($node) => trim($node->textContent), iterator_to_array($xpath->query('//nav[@aria-label="Admin quick access"]/a/span[2]'))));
+        $this->assertCount(5, $xpath->query('//nav[@aria-label="Admin quick access"]/a/span[@class="admin-shortcut-art"]'));
+        $this->assertCount(0, $xpath->query('//nav[@aria-label="Admin quick access"]/a/span[contains(@class,"nav-notification")]'));
         $this->assertStringNotContainsString($admin->name, $xpath->query('//header[@class="topbar"]')->item(0)->textContent);
-        foreach (['Hub management' => ['My Hub'], 'Media management' => ['My Media', 'Concert tracker']] as $group => $items) {
+        foreach (['Hub management' => ['My Hub'], 'Media management' => ['My Media', 'Event tracker']] as $group => $items) {
             $node = $xpath->query('//nav[@id="admin-navigation"]/details[summary[contains(.,"'.$group.'")]]')->item(0);
             $this->assertNotNull($node);
             foreach ($items as $item) {

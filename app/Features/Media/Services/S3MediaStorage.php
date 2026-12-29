@@ -234,6 +234,10 @@ class S3MediaStorage
         }
 
         [$adapter, $bucket, $resolvedPrefix] = $this->s3Context($disk, $prefix);
+        // Keep directory boundaries after Laravel normalises the storage path.
+        if (str_ends_with($prefix, '/') && $resolvedPrefix !== '') {
+            $resolvedPrefix = rtrim($resolvedPrefix, '/').'/';
+        }
         $arguments = ['Bucket' => $bucket, 'Prefix' => $resolvedPrefix, 'MaxKeys' => $limit];
         if ($continuationToken !== null) {
             $arguments['ContinuationToken'] = $continuationToken;

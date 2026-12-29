@@ -109,6 +109,21 @@ class PendingEventAvailabilityTest extends TestCase
         $second->assertDontSee($item->title);
     }
 
+    public function test_day_and_studio_focus_include_pending_requests_and_competition_focus_excludes_them(): void
+    {
+        $studio = Studio::factory()->create();
+        $item = $this->pending($studio);
+        $scheduled = $this->scheduled($studio, 'Same studio concert', '09:00');
+        $this->pending($studio, ['event_date' => today()->addMonth()->addDay()]);
+        $this->pending(Studio::factory()->create());
+        $this->actingAs(User::factory()->staff()->create());
+        $query = ['focus' => 'studio', 'studio' => $studio->uuid, 'day' => $item->event_date->toDateString()];
+        $response = $this->get(route('admin.scheduling-events.index', $query))->assertOk();
+        $this->assertSame(2, $response->viewData('rows')->total());
+        $this->assertSame(['shift', 'pending'], $response->viewData('rows')->pluck('row_type')->all());
+        $this->get(route('admin.scheduling-events.index', ['focus' => 'competitions', 'day' => $item->event_date->toDateString()]))->assertOk()->assertViewHas('rows', fn ($rows) => $rows->isEmpty());
+    }
+
     private function pending(Studio $studio, array $overrides = []): ConcertBookingItem
     {
         $venue = Venue::create(['name' => 'Shared theatre']);

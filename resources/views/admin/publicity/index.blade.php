@@ -1,11 +1,11 @@
-@extends('layouts.admin', ['title' => 'Publicity · TV Slideshows', 'heading' => 'Publicity', 'subheading' => 'Top Pics and event screens'])
+@extends('layouts.admin', ['title' => 'Publicity · TV slideshows', 'heading' => 'Publicity', 'subheading' => 'Top Pics and event screens'])
 @section('content')
 @include('admin.media._publicity-tabs')
 @include('admin.media._backend-gallery-styles')
 @include('admin.publicity._styles')
 @if(session('status'))<p class="notice" role="status">{{ session('status') }}</p>@endif
 @if($errors->any())<p class="error" role="alert">{{ $errors->first() }}</p>@endif
-<div class="publicity-toolbar"><div><h2 style="margin:0">TV Slideshows</h2><p class="muted">Competition screens mix live Top Pics with standard advertising and event information.</p></div><a class="button secondary" href="{{ route('publicity.player') }}" target="_blank" rel="noopener">Open screen player</a></div>
+<div class="publicity-toolbar"><div><h2 style="margin:0">TV slideshows</h2><p class="muted">Competition screens mix live Top Pics with standard advertising and event information.</p></div><a class="button secondary" href="{{ route('publicity.player') }}" target="_blank" rel="noopener">Open screen player</a></div>
 <details id="standard-advertising" class="card card-pad publicity-section" @if(request()->has('advertising_type')) open @endif>
     <summary style="font-weight:800;cursor:pointer">Standard advertising · {{ $advertisingType === 'concert' ? 'Concerts' : 'Competitions' }} · {{ $slides->count() }} slides</summary>
     <nav class="publicity-switch" aria-label="Standard advertising type" style="margin-top:18px">

@@ -11,8 +11,10 @@ class CompetitionProgrammeNodes
 {
     public function nodes(ProgrammeUploadPlan $plan): array
     {
-        return array_merge($plan->snapshot['nodes'], $plan->snapshot['event_type'] === 'competition'
+        $nodes = array_merge($plan->snapshot['nodes'], $plan->snapshot['event_type'] === 'competition'
             ? CompetitionProgrammeAddition::where('programme_upload_plan_id', $plan->id)->orderBy('id')->pluck('node')->all() : []);
+
+        return $plan->snapshot['event_type'] === 'competition' ? app(CompetitionProgrammeTitles::class)->apply($plan->programme_id, $nodes) : $nodes;
     }
 
     public static function number(string $value): string

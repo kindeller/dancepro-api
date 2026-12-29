@@ -6,6 +6,7 @@
         <input type="hidden" name="tab" value="studio-media">
         <label>Event<select name="event">@foreach($studioMediaEvents as $mediaEvent)<option value="{{ $mediaEvent->uuid }}" @selected($studioMediaWorkspace['event']->id === $mediaEvent->id)>{{ $mediaEvent->name }} · {{ $mediaEvent->event_date?->format('j M Y') }}</option>@endforeach</select></label><button>Open studio media</button>
     </form>
+    <p><a href="{{ route('admin.concert-tracker.tasks.show', [$studioMediaWorkspace['event'], 'video_uploaded']) }}">3.4 Studio file names &amp; order →</a></p>
     <section class="card card-pad booking-materials">
         <p>Review videos and slideshows supplied through the Studio Hub, or upload files received directly. Approving every current file completes this task. Replacements are retained in file history and need a new review.</p>
         @include('admin.concert-bookings._studio-media-files', $studioMediaWorkspace)

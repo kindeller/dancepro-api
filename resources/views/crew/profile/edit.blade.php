@@ -108,6 +108,7 @@
         <label class="wide">Medical information and allergies<textarea name="medical_information">{{ old('medical_information', $crewProfile->medical_information) }}</textarea></label>
     </div></section>
 
+    @unless(request()->attributes->has('support_session'))
     <section class="card profile-section"><h2>Payment details</h2><p class="muted">These details are encrypted before they are stored.</p><div class="profile-grid">
         <label>ABN<input name="abn" value="{{ old('abn', $crewProfile->abn) }}"></label>
         <label>Bank account name<input name="bank_account_name" value="{{ old('bank_account_name', $crewProfile->bank_account_name) }}"></label>
@@ -116,6 +117,7 @@
         <label>Account number<input name="bank_account_number" value="{{ old('bank_account_number', $crewProfile->bank_account_number) }}"></label>
     </div></section>
 
+    @endunless
     <section class="card profile-section"><h2>Working With Children Check</h2><p class="muted">This information is important for confirming your eligibility for crew work.</p><div class="profile-grid">
         <label>WWCC number<input name="working_with_children_number" value="{{ old('working_with_children_number', $crewProfile->working_with_children_number) }}" required></label>
         <label>Expiry date<input type="date" name="working_with_children_expiry" value="{{ old('working_with_children_expiry', $crewProfile->working_with_children_expiry?->toDateString()) }}" required></label>

@@ -32,7 +32,7 @@ Enter your email address and the studio access code supplied by your studio. You
 
 ## Ready to order?
 
-Sign in to your DancePro account, or choose Create account and verify your email. Your guest favourites and cart will transfer when you sign in using the same browser and email address. Complete your purchase; when your order is ready, the photos will be in My Media → My Purchases for download.
+Sign in to your DancePro account, or choose Create account and verify your email. Your guest favourites and cart will transfer when you sign in using the same browser and email address. Complete your purchase; when your order is ready, the photos will be in My Media → My Gallery for download.
 
 Your studio is also added to your account when your guest activity transfers. If it is not listed, open My Profile → My Studio and add it using the studio access code. This keeps the released concert galleries together in My Events.
 
@@ -68,7 +68,7 @@ Your {$name} concert photos are ready to view and order on DancePro.
 - New to DancePro? Choose Create account, enter your details and verify your email.
 - The link adds our studio to your account automatically, so you do not need to enter a studio or gallery code.
 - Open My Media → My Events, choose our studio, then the event and album you want to browse.
-- Add favourites, add photos to your cart and complete your purchase. Purchased photos appear in My Purchases for download.
+- Add favourites, add photos to your cart and complete your purchase. Purchased photos appear in My Gallery for download.
 
 Please share this link only with our dance families. It gives access to our released concert photo galleries, not Studio Hub or concert videos.
 

@@ -36,6 +36,12 @@ are `number`, `date`, `session`, `class_name`, `item_kind`, `source_page`. Optio
 values may be absent or null. Node order is the saved order; filter by parent and
 preserve that relative order when displaying or preparing the hierarchy. Numbers
 remain strings so leading zeroes are retained. Gaps are deliberate, not errors.
+Competition day titles may be weekdays or Day 1 / Day 2 without a calendar date.
+A supplied date uses YYYY-MM-DD. Preserve printed order when any day is undated;
+fully dated day lists can use chronological order. Date/roster mismatch does not
+reject competition contribution or folder registration; existing event, role and
+revision validation still applies. For undated/historical days, completion and
+section readiness expect all configured photo roles, not an empty item list.
 Do not use array position, display number, event code or filename as identity.
 
 Snapshot event metadata reflects confirmation time. The current scheduling event
@@ -75,7 +81,7 @@ the same payload. Concert groups and ungrouped items can be roots. A node cannot
 change kind or be adopted from another programme.
 
 Drafts can be incomplete. Confirmation requires titles/printed labels on every
-row, unique dates for days, competition section numbers unique across the event,
+row, unique supplied dates for days (dates are optional), competition section numbers unique across the event,
 competitor numbers unique within each section, and at least one non-break item.
 Leading-zero variants are treated as the same number for conflict detection.
 Printed concert numbers may restart across acts. No missing numbers are filled in.
@@ -391,7 +397,7 @@ base/addition nodes remain capped at 10,000.
 
 Response: event_uuid, revision_uuid, checked_at and items. Each section/item includes
 uuid, kind, date, section_number, number, title and roles. Role states include
-role_uuid, role_name, status (matched/name_difference/not_seen/not_checked), observed
+role_uuid, role_name, status (matched/shared_name/name_difference/not_seen/not_checked), observed
 names and checked_at. Names are compared case-insensitively after punctuation and
 whitespace normalization. Folder presence is independent of photo/video upload
 verification. Notifications are issued only for changed/additional observations.
@@ -481,3 +487,42 @@ Ready selected covers use this route; other covers fall back to the event logo.
 Both routes remain admin-only. They grant no customer access or publication, and are
 not substitutes for future event-code registration/account authorization. Sections
 become eligible automatically; there is no manual section-release mutation endpoint.
+
+
+## Competition section upload completion
+
+The existing POST `.../programme/photo-completion` accepts optional `section_uuid`
+and required `file_uuids` (1–10,000 distinct reserved server file UUIDs) for
+competition section completion. Without these fields its whole-role behaviour is
+unchanged. Authorization, role, cancellation, current revision and plan checks
+remain. Every supplied file must belong to that section/role; all reserved files
+in that section/role must have verified private gallery storage. The action marks
+only active routines in that section, includes empty routines without extra prompts,
+keeps explicit waivers and returns `section_uuid` in the completion receipt.
+Audit action `section_completed` records batch and verified counts. Repeated
+completion is idempotent; new reservations reopen readiness. Missing required
+photographers still block availability. No database or route additions are needed.
+
+The Mac persists per-section reservations in `programme-sync.json` before sending
+bytes. It confirms fully queued sections independently after verification and
+retries confirmations without retransmitting JPEGs. A section with unqueued local
+photos is not closed. Older saved verified reservations can be retried through
+Upload when the matching role and local section are complete.
+
+### Shared competition naming (5 October 2026)
+
+POST inventory observations now share genuine Finder name corrections while the
+submitted approved nodes remain unchanged. Effective response titles, gallery
+labels and editable programme names use the shared correction. Original routine
+IDs, parents, numbers and upload-plan references are retained. First stale-station
+reports cannot undo established corrections; known previous names receive
+shared_name. A later genuine local rename can update the shared name.
+
+The updated Mac app applies safe shared folder names on the existing 30-second
+idle check or Check folders, caches names offline, and preserves photo and queue
+identities. Conflicting names/paths require review. See ADR-0066.
+
+Updated stations may include optional shared_title on each folder observation: the
+last shared title received for that node. Re-reporting that server-supplied name
+does not count as a local correction, including when another role has since
+published a newer name. This prevents follower updates from undoing newer edits.

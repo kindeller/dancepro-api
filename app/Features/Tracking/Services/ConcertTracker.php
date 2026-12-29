@@ -20,6 +20,7 @@ use App\Features\Scheduling\Models\SchedulingEvent;
 use App\Features\Scheduling\Services\EventRosterStatus;
 use App\Features\StudioBilling\Models\StudioInvoice;
 use App\Features\StudioBilling\Services\InvoiceTrackerWorkflow;
+use App\Features\StudioBilling\Services\StudioInvoicePaymentInstructions;
 use App\Features\Tracking\Actions\UpdateConcertTrackerTask;
 use App\Features\Tracking\Models\ConcertTrackerEmailTemplate;
 use App\Features\Tracking\Models\ConcertTrackerSetting;
@@ -50,6 +51,9 @@ class ConcertTracker
 
         $rows = $rows->filter(fn (array $row): bool => ! $row['pending'] || $definitions->contains('key', 'booking_received'))
             ->map(function (array $row) use ($definitions): array {
+                $row['processComplete'] = ! $row['pending'] && $row['tasks']->isNotEmpty()
+                    && $row['tasks']->every(fn (array $task): bool => in_array($task['key'], ['complete', 'not_required'], true));
+                $row['nextActions'] = app(TrackerWorkspace::class)->nextActions($row['tasks']);
                 $row['tasks'] = $row['tasks']->only($definitions->pluck('key')->all());
 
                 return $row;
@@ -136,9 +140,13 @@ class ConcertTracker
         $overrides = $this->overrides(collect([$event]));
         $status = $this->taskStatus($event, $definition, $sources, $overrides);
         $task = $this->tasks->task($event, $definition)->load(['assignee', 'completedBy', 'notes.user', 'deliveries.template', 'deliveries.createdBy']);
+        $approvalGroup = $taskKey === 'approval_link_email' ? app(ConcertApprovalEmails::class)->page($event) : null;
+        if ($approvalGroup) {
+            $task->setRelation('deliveries', app(ConcertApprovalEmails::class)->history($event)->with(['template', 'createdBy'])->latest('id')->get());
+        }
         $template = $definition['templateKey'] ? ConcertTrackerEmailTemplate::where('task_key', $definition['templateKey'])->first() : null;
 
-        return compact('event', 'definition', 'status', 'task', 'template') + [
+        return compact('event', 'definition', 'status', 'task', 'template', 'approvalGroup') + [
             'concertWeekGroup' => in_array($taskKey, ConcertEventGroups::EMAIL_TASKS, true) ? app(ConcertEventGroups::class)->items($event) : collect(),
             'releaseWorkspace' => $taskKey === 'photo_release' ? $this->photoReleaseWorkspace($event) : null,
             'staff' => User::query()->where('is_admin', true)->where('is_active', true)->orderBy('name')->get(),
@@ -154,6 +162,14 @@ class ConcertTracker
 
     public function renderTemplate(string $subject, string $body, SchedulingEvent $event, ?string $taskKey = null): array
     {
+        $approval = $taskKey === 'approval_link_email' ? app(ConcertApprovalEmails::class)->page($event) : null;
+        if ($approval) {
+            if ($subject === '{{ event_name }} is ready for review') {
+                $subject = '{{ studio_name }}: {{ ready_event_count }} concert events ready for review';
+            }
+            $body = str_replace(['Your concert video for **{{ event_name }}** is ready to review.', '[REVIEW CONCERT VIDEO]({{ review_url }})'],
+                ['Your concert events listed below are ready for review and release.', '{{ ready_events }}'], $body);
+        }
         $event->loadMissing(['studio', 'venue', 'concertBookingItem.booking.items.schedulingEvent.roleRequirements.crewRole', 'concertBookingItem.booking.items.schedulingEvent.roleSeats.crewRole', 'concertBookingItem.booking.items.schedulingEvent.shifts.assignments.crewProfile.user', 'roleRequirements.crewRole', 'shifts.assignments.crewProfile.user']);
         $booking = $event->concertBookingItem?->booking;
         $item = $event->concertBookingItem;
@@ -190,9 +206,9 @@ class ConcertTracker
         };
         $body = $renderConditions($body);
         $subject = $renderConditions($subject);
-        $emailItems = in_array($taskKey, ConcertEventGroups::EMAIL_TASKS, true)
+        $emailItems = $approval ? $approval['events']->map(fn ($readyEvent) => $readyEvent->concertBookingItem) : (in_array($taskKey, ConcertEventGroups::EMAIL_TASKS, true)
             ? app(ConcertEventGroups::class)->items($event)
-            : $booking?->items->whereNull('cancelled_at')->sortBy('event_date');
+            : $booking?->items->whereNull('cancelled_at')->sortBy('event_date'));
         $eventDetails = $emailItems?->map(function ($bookingItem) use ($photo, $video, $portraits): string {
             $dressRehearsal = $bookingItem->item_type === ConcertBookingItemType::DressRehearsal;
             $roleCodes = $bookingItem->schedulingEvent?->roleRequirements->pluck('crewRole.code') ?? collect();
@@ -250,7 +266,7 @@ class ConcertTracker
         $invoice = $booking ? StudioInvoice::where('active_booking_id', $booking->id)->first() : null;
         $values = [
             '{{ studio_name }}' => $event->studio?->name ?? $booking?->studio_name ?? 'Your studio',
-            '{{ event_name }}' => $event->name,
+            '{{ event_name }}' => $approval ? $approval['events']->pluck('name')->join(', ') : $event->name,
             '{{ event_date }}' => $event->event_date?->format('l j F Y') ?? 'the event date',
             '{{ event_code }}' => $event->eventCode() ?? '',
             '{{ contact_name }}' => $booking?->contact_name ?? $event->organiser_name ?? $event->studio?->contact_name ?? 'there',
@@ -264,13 +280,26 @@ class ConcertTracker
             '{{ finish_time }}' => $item?->finishes_at ? Carbon::parse($item->finishes_at)->format('g:i a') : 'to be confirmed',
             '{{ arrival_time }}' => $arrival?->format('g:i a') ?? 'to be confirmed',
             '{{ crew_names }}' => $crewNames ?: 'your DancePro team',
-            '{{ review_url }}' => route('customer.concert-review.show', $event),
+            '{{ ready_event_count }}' => (string) ($approval ? $approval['events']->count() : 1),
+            '{{ ready_events }}' => $approval ? app(ConcertApprovalEmails::class)->listing($approval['events']) : '',
+            '{{ review_url }}' => $approval && $event->studio ? route('customer.studio-communications.index', $event->studio) : route('customer.concert-review.show', $event),
             '{{ invoice_url }}' => $invoice ? route('customer.studio-invoices.show', [$invoice->studio, $invoice]) : ($event->studio ? route('customer.studio-invoices.index', $event->studio) : route('customer.media.index')),
             '{{ gallery_url }}' => $event->studio ? route('customer.profile.studio', $event->studio) : route('customer.media.index'),
             '{{ gallery_access }}' => $event->studio?->photoAccessFingerprint() ? 'Your studio gallery access is configured. Use the secure studio gallery instructions supplied by DancePro.' : 'Gallery access still needs to be configured for your studio.',
         ];
 
-        return ['subject' => strtr($subject, $values), 'body' => preg_replace("/\n{3,}/", "\n\n", strtr($body, $values))];
+        $renderedBody = preg_replace("/\n{3,}/", "\n\n", strtr($body, $values));
+        if ($taskKey === 'invoice_sent' && $invoice) {
+            $paymentInstructions = app(StudioInvoicePaymentInstructions::class)->email($invoice);
+            if ($paymentInstructions !== '') {
+                $renderedBody .= "\n\n".$paymentInstructions;
+            }
+        }
+        if ($approval) {
+            $renderedBody = app(ConcertApprovalEmails::class)->includeListing($renderedBody, $approval['events']);
+        }
+
+        return ['subject' => strtr($subject, $values), 'body' => $renderedBody];
     }
 
     private function events(int $year): Collection
@@ -304,7 +333,7 @@ class ConcertTracker
     private function relations(): array
     {
         return [
-            'studio', 'roleRequirements', 'shifts.assignments.role', 'shifts.assignments.crewProfile.user', 'studioFiles.uploadedBy', 'studioFiles.reviewedBy',
+            'studio', 'roleRequirements', 'shifts.roleRequirements', 'shifts.assignments.role', 'shifts.assignments.crewProfile.user', 'studioFiles.uploadedBy', 'studioFiles.reviewedBy',
             'concertBookingItem.booking.items.schedulingEvent.roleRequirements.crewRole',
             'concertBookingItem.booking.items.schedulingEvent.roleSeats.crewRole',
             'concertBookingItem.booking.items.schedulingEvent.roleSeats.submittedBy', 'concertBookingItem.booking.familyCountConfirmedBy',
@@ -334,12 +363,19 @@ class ConcertTracker
         $studioIds = $events->pluck('studio_id')->filter()->unique();
         $scopeEventIds = $events->pluck('id')->merge($events->map(fn ($event) => app(ConcertEventGroups::class)->anchorId($event)))->unique();
 
-        return ConcertTrackerTask::query()->with(['assignee', 'completedBy', 'notes', 'deliveries'])
+        $tasks = ConcertTrackerTask::query()->with(['assignee', 'completedBy', 'notes', 'deliveries'])
             ->where(function ($query) use ($scopeEventIds, $bookingIds, $studioIds): void {
                 $query->where(fn ($eventQuery) => $eventQuery->where('scope_type', 'event')->whereIn('scope_id', $scopeEventIds))
                     ->orWhere(fn ($bookingQuery) => $bookingQuery->where('scope_type', 'booking')->whereIn('scope_id', $bookingIds))
                     ->orWhere(fn ($studioQuery) => $studioQuery->where('scope_type', 'studio')->whereIn('scope_id', $studioIds));
-            })->get()->keyBy(fn (ConcertTrackerTask $task): string => $task->scope_type.':'.$task->scope_id.':'.$task->task_key);
+            })->get();
+        foreach ($tasks->where('task_key', 'approval_link_email') as $task) {
+            if ($event = $events->firstWhere('id', $task->scope_id)) {
+                $task->setRelation('deliveries', app(ConcertApprovalEmails::class)->history($event)->latest('id')->get());
+            }
+        }
+
+        return $tasks->keyBy(fn (ConcertTrackerTask $task): string => $task->scope_type.':'.$task->scope_id.':'.$task->task_key);
     }
 
     private function row(SchedulingEvent $event, Collection $definitions, array $sources, Collection $overrides): array
@@ -516,13 +552,7 @@ class ConcertTracker
                 : $this->status('not_started', 'Not received', 'No concert booking is linked.', route('admin.concert-bookings.index')),
             'final_numbers_received' => $this->seatsAndFamilies->status($event),
             'crew_ready' => $this->crewStatus($event),
-            'programme_prepared' => $programme?->latestRevision?->confirmed_at
-                ? $this->status('complete', 'Confirmed', 'The working programme is confirmed.', route('admin.programmes.show', $event), $programme->latestRevision->confirmed_at,
-                    'Confirmed '.$programme->latestRevision->confirmed_at->format('j M Y, g:i a').' by '.($programme->latestRevision->confirmedBy?->name ?? 'former staff member'))
-                : (($programme?->source || $event->concertBookingItem?->programme_path || $event->programme_path)
-                    ? $this->status('in_progress', 'Confirm', 'The programme is attached and still needs confirmation.', route('admin.programmes.show', $event), $programme?->source?->created_at,
-                        $programme?->source ? 'Uploaded '.$programme->source->created_at->format('j M Y, g:i a').' by '.($programme->source->createdBy?->name ?? 'former staff member') : 'Attached to the event booking')
-                    : $this->status('not_started', 'Not received', 'No programme source is attached.', route('admin.programmes.show', $event))),
+            'programme_prepared' => $this->programmeStatus($event, $programme),
             'video_uploaded' => app(ConcertVideoReadiness::class)->status($event),
             'director_corrections' => $this->correctionsStatus($event),
             'director_approval' => ! $concert
@@ -599,16 +629,39 @@ class ConcertTracker
             + ['crewSummary' => $roster['crew']];
     }
 
+    private function programmeStatus(SchedulingEvent $event, ?Programme $programme): array
+    {
+        $url = route('admin.programmes.show', $event);
+        $revision = $programme?->latestRevision;
+        if ($revision?->confirmed_at) {
+            if ($revision->version !== $programme->draft_version) {
+                return $this->status('in_progress', 'Changes to confirm', 'The working programme changed after confirmation. Confirm the current draft.', $url);
+            }
+
+            return $this->status('complete', 'Confirmed', 'The current working programme is confirmed.', $url, $revision->confirmed_at,
+                'Confirmed '.$revision->confirmed_at->format('j M Y, g:i a').' by '.($revision->confirmedBy?->name ?? 'former staff member'));
+        }
+        if ($programme?->source || $event->concertBookingItem?->programme_path || $event->programme_path) {
+            return $this->status('in_progress', 'Confirm', 'The programme is attached and still needs confirmation.', $url, $programme?->source?->created_at,
+                $programme?->source ? 'Uploaded '.$programme->source->created_at->format('j M Y, g:i a').' by '.($programme->source->createdBy?->name ?? 'former staff member') : 'Attached to the event booking');
+        }
+
+        return $this->status('not_started', 'Not received', 'No programme source is attached.', $url);
+    }
+
     private function manualStatus(array $definition, ?ConcertTrackerTask $override): array
     {
         $delivery = $override?->deliveries->first();
-        if (in_array($definition['key'], ConcertTrackerTaskCatalog::GUARDED_EMAIL_TASKS, true) && $override?->status === 'complete') {
+        if ($definition['key'] === 'approval_link_email' && ($sent = $override?->deliveries->firstWhere('status', 'sent'))) {
+            return $this->status('complete', 'Completed', 'Initial approval email sent successfully.', null, $sent->sent_at);
+        }
+        if ($definition['key'] !== 'approval_link_email' && in_array($definition['key'], ConcertTrackerTaskCatalog::GUARDED_EMAIL_TASKS, true) && $override?->status === 'complete') {
             $manual = $override->status_override === 'complete';
             $activity = ($manual ? 'Approved ' : 'Sent ').$override->completed_at?->format('j M Y, g:i a').($override->completedBy ? ' · '.$override->completedBy->name : ' · Automation');
 
             return $this->status('complete', $manual ? 'Approved' : 'Completed', $manual ? 'Email not required; approved manually.' : $definition['label'].' sent.', null, $override->completed_at, $activity);
         }
-        if ($override?->status !== 'complete' && $delivery) {
+        if (($definition['key'] === 'approval_link_email' || $override?->status !== 'complete') && $delivery) {
             $deliveryStatus = match ($delivery->status) {
                 'scheduled' => ['in_progress', 'Scheduled', 'Scheduled for '.$delivery->scheduled_at?->format('j M Y g:i a').'.'],
                 'queued' => ['in_progress', 'Queued', 'Queued for delivery.'],
@@ -619,6 +672,9 @@ class ConcertTracker
             if ($deliveryStatus) {
                 return $this->status(...$deliveryStatus, completedAt: null, sourceUrl: null);
             }
+        }
+        if ($definition['key'] === 'approval_link_email') {
+            return $this->status('waiting', 'Not sent', 'A successfully sent initial approval email is required before studio review and release.', null);
         }
         $key = $override?->status ?? ($definition['optional'] ? 'not_required' : 'not_started');
         $label = match ($key) {

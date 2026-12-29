@@ -5,6 +5,7 @@ namespace Tests\Feature\Customers;
 use App\Features\Concerts\Models\Concert;
 use App\Features\Concerts\Models\ConcertAccessGrant;
 use App\Features\Customers\Models\CustomerCompetitionRegistration;
+use App\Features\Customers\Models\CustomerMediaArchive;
 use App\Features\Customers\Models\CustomerStudio;
 use App\Features\Customers\Services\CustomerPurchasedMedia;
 use App\Features\Media\Models\MediaAsset;
@@ -19,6 +20,7 @@ use App\Features\Studios\Models\StudioAccountAccess;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class CustomerMediaTest extends TestCase
@@ -72,15 +74,15 @@ class CustomerMediaTest extends TestCase
         OrderItem::factory()->create(['order_id' => $draft->id, 'media_collection_id' => $collection->id, 'media_asset_id' => null]);
 
         $this->actingAs($user)->get(route('customer.media.index'))->assertOk()
-            ->assertSee('Recommended Media')->assertSee('My Dancers')->assertSee('My Studio')
+            ->assertDontSee('id="recommended-heading"', false)
             ->assertSee('My Events')->assertSee('Purchased concert')->assertSee('Add media')
             ->assertDontSee('id="purchased-heading"', false);
         $this->get(route('customer.media.index', ['tab' => 'purchases']))->assertOk()
-            ->assertSee('My Purchases')->assertSee('Photos')->assertSee('Videos')->assertSee('Purchased concert')
-            ->assertDontSee('Recommended Media')->assertDontSee('id="add-media-heading"', false)
+            ->assertSee('My Gallery')->assertSee('Photos')->assertSee('Videos')->assertSee('Purchased concert')
+            ->assertDontSee('Recommended Competition Media')->assertDontSee('id="add-media-heading"', false)
             ->assertDontSee('id="events-heading"', false);
         $this->actingAs($other)->get(route('customer.media.index', ['tab' => 'purchases']))->assertOk()
-            ->assertSee('No purchased photos are linked to your account yet.');
+            ->assertSee('No photos are linked to My Gallery yet.');
     }
 
     public function test_media_home_links_to_account_wide_favourites_and_cart(): void
@@ -92,10 +94,10 @@ class CustomerMediaTest extends TestCase
             ->assertSee(route('customer.media.cart'), false);
         $this->get(route('customer.media.favourites'))->assertOk()
             ->assertSee('Your favourites are empty.')->assertSee('Media saved across all your events.')
-            ->assertSee('account-selection-links');
+            ->assertSee('data-account-shortcuts');
         $this->get(route('customer.media.cart'))->assertOk()
             ->assertSee('Your cart is empty.')->assertSee('Media saved across all your events.')
-            ->assertSee('account-selection-links');
+            ->assertSee('data-account-shortcuts');
     }
 
     public function test_competition_purchases_from_multiple_orders_merge_into_routine_folders(): void
@@ -137,7 +139,7 @@ class CustomerMediaTest extends TestCase
         $this->actingAs($other)->get(route('customer.media.library.show', ['kind' => 'competition', 'event' => $event->uuid]))->assertNotFound();
     }
 
-    public function test_concert_purchases_are_grouped_by_routine_across_orders(): void
+    public function test_concert_purchases_show_all_event_photos_without_routine_folders(): void
     {
         $user = User::factory()->customer()->create();
         $concert = Concert::factory()->published()->create(['name' => 'Junior showcase']);
@@ -156,9 +158,9 @@ class CustomerMediaTest extends TestCase
 
         $root = route('customer.media.library.show', ['kind' => 'concert', 'event' => $concert->uuid]);
         $this->actingAs($user)->get($root)->assertOk()->assertSee('Junior showcase')
-            ->assertSee('01 Opening routine')->assertSee('12 Finale')->assertDontSee('Opening one');
+            ->assertDontSee('01 Opening routine')->assertDontSee('12 Finale')->assertSee('Opening one')->assertSee('Opening two')->assertSee('Finale one');
         $this->get(route('customer.media.library.show', ['kind' => 'concert', 'event' => $concert->uuid, 'routine' => $opening->uuid]))->assertOk()
-            ->assertSee('Junior showcase')->assertSee('01 Opening routine')->assertSee('Opening one')->assertSee('Opening two')->assertDontSee('Finale one');
+            ->assertSee('Junior showcase')->assertDontSee('01 Opening routine')->assertSee('Opening one')->assertSee('Opening two')->assertSee('Finale one');
     }
 
     public function test_new_order_entitlement_freezes_the_exact_purchased_photo_set(): void
@@ -180,31 +182,51 @@ class CustomerMediaTest extends TestCase
         $this->assertSame([$first->uuid], $album['assets']->pluck('uuid')->all());
     }
 
-    public function test_download_all_caches_a_shared_competition_archive_and_records_each_asset(): void
+    #[DataProvider('archiveSourceDisks')]
+    public function test_download_all_caches_a_shared_competition_archive_and_records_each_asset(string $sourceDisk): void
     {
         Storage::fake('local');
+        Storage::fake($sourceDisk);
+        Storage::fake('s3_archives');
+        config(['durable-storage.disks.archives' => 's3_archives']);
         $user = User::factory()->customer()->create();
         $event = SchedulingEvent::create(['name' => 'Archive competition', 'event_type' => 'competition', 'event_date' => '2026-09-04']);
         CustomerCompetitionRegistration::create(['user_id' => $user->id, 'scheduling_event_id' => $event->id, 'access_verified_at' => now()]);
         $collection = MediaCollection::factory()->forCompetition($event->id)->create(['media_type' => MediaType::Photo]);
         $assets = collect([
-            MediaAsset::factory()->create(['media_collection_id' => $collection->id, 'media_type' => MediaType::Photo, 'storage_disk' => 'local', 'storage_key' => 'originals/one.jpg', 'original_filename' => 'one.jpg', 'size_bytes' => 3]),
-            MediaAsset::factory()->create(['media_collection_id' => $collection->id, 'media_type' => MediaType::Photo, 'storage_disk' => 'local', 'storage_key' => 'originals/two.jpg', 'original_filename' => 'two.jpg', 'size_bytes' => 3]),
+            MediaAsset::factory()->create(['media_collection_id' => $collection->id, 'media_type' => MediaType::Photo, 'storage_disk' => $sourceDisk, 'storage_key' => 'originals/one.jpg', 'original_filename' => 'one.jpg', 'size_bytes' => 3]),
+            MediaAsset::factory()->create(['media_collection_id' => $collection->id, 'media_type' => MediaType::Photo, 'storage_disk' => $sourceDisk, 'storage_key' => 'originals/two.jpg', 'original_filename' => 'two.jpg', 'size_bytes' => 3]),
         ]);
-        Storage::disk('local')->put('originals/one.jpg', 'one');
-        Storage::disk('local')->put('originals/two.jpg', 'two');
+        Storage::disk($sourceDisk)->put('originals/one.jpg', 'one');
+        Storage::disk($sourceDisk)->put('originals/two.jpg', 'two');
         $order = Order::factory()->paid()->create(['user_id' => $user->id]);
         $item = OrderItem::factory()->create(['order_id' => $order->id, 'media_collection_id' => $collection->id, 'media_asset_id' => null]);
         app(ActivateOrderMediaEntitlement::class)->execute($item, 'photo', $assets);
+
+        $routine = ['kind' => 'competition', 'event' => $event->uuid, 'routine' => $collection->uuid];
+        $this->actingAs($user)->get(route('customer.media.library.show', $routine))->assertOk()
+            ->assertSee(route('customer.media.library.download-all', $routine));
 
         $url = route('customer.media.library.download-all', ['kind' => 'competition', 'event' => $event->uuid]);
         $this->actingAs($user)->get($url)->assertOk()->assertDownload('archive-competition.zip');
         $this->get($url)->assertOk()->assertDownload('archive-competition.zip');
 
+        $archive = CustomerMediaArchive::sole();
+        $this->assertSame('s3_archives', $archive->storage_disk);
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open(Storage::disk($archive->storage_disk)->path($archive->storage_key)));
+        $this->assertSame('one', $zip->getFromName('one.jpg'));
+        $this->assertSame('two', $zip->getFromName('two.jpg'));
+        $zip->close();
         $this->assertDatabaseCount('customer_media_archives', 1);
         $this->assertDatabaseHas('customer_media_archives', ['scope' => 'shared', 'asset_count' => 2, 'download_count' => 2]);
         $this->assertDatabaseHas('order_media_asset_downloads', ['media_asset_id' => $assets[0]->id, 'download_count' => 2]);
         $this->assertDatabaseHas('order_media_asset_downloads', ['media_asset_id' => $assets[1]->id, 'download_count' => 2]);
+    }
+
+    public static function archiveSourceDisks(): array
+    {
+        return ['local originals' => ['local'], 'S3 disk abstraction' => ['s3_concerts']];
     }
 
     public function test_order_history_is_private_and_lists_only_the_customer_orders(): void
@@ -215,7 +237,7 @@ class CustomerMediaTest extends TestCase
         $foreign = Order::factory()->paid()->create(['user_id' => $other->id]);
         $this->actingAs($user)->get(route('customer.media.orders.index'))->assertOk()
             ->assertSee('Order '.$mine->displayNumber())->assertSee('$45.00')->assertDontSee('Order '.$foreign->displayNumber())
-            ->assertSee('My Media sections')->assertSee('My Purchases')->assertSee('View receipt')
+            ->assertSee('My Media sections')->assertSee('My Gallery')->assertSee('View receipt')
             ->assertSee(route('customer.checkout.show', $mine), false)
             ->assertHeader('Cache-Control', 'no-store, private');
         $this->get(route('customer.checkout.show', $mine))->assertOk()->assertSee('Order '.$mine->displayNumber());
@@ -240,7 +262,7 @@ class CustomerMediaTest extends TestCase
             ->assertSee($concert->galleryForDisplay(), false)->assertDontSee('Other studio event');
         $this->post(route('customer.media.concerts.store'), ['concert_code' => 'studio-test-code', 'year' => 2026])->assertRedirect();
         $response = $this->get(route('customer.media.index'))->assertOk()->assertSee('View event →')
-            ->assertSee(route('concerts.show', $concert), false)->assertDontSee('Other studio event');
+            ->assertSee($concert->galleryForDisplay(), false)->assertDontSee('Other studio event');
         $this->assertSame(1, substr_count($response->getContent(), 'Studio event for media'));
     }
 
@@ -260,8 +282,12 @@ class CustomerMediaTest extends TestCase
         $first = Concert::factory()->state(['event_date' => '2026-06-01'])->published()->passwordProtected('studio-test-code')->create(['available_until' => now()->addMonth()]);
         $second = Concert::factory()->state(['event_date' => '2026-06-01'])->published()->passwordProtected('studio-test-code')->create(['studio_id' => $first->studio_id]);
         $other = Concert::factory()->state(['event_date' => '2026-06-01'])->published()->passwordProtected('another-code')->create();
+        foreach ([$first, $second] as $concert) {
+            $videos = MediaCollection::factory()->for($concert)->create(['media_type' => 'video', 'status' => 'published']);
+            MediaAsset::factory()->for($videos, 'collection')->create(['media_type' => 'video']);
+        }
         $this->actingAs($user);
-        $this->add()->assertRedirect(route('customer.media.index'));
+        $this->add()->assertRedirect(route('customer.media.index', ['tab' => 'gallery']));
         $this->assertDatabaseCount('concert_access_grants', 2);
         $grant = ConcertAccessGrant::where('concert_id', $first->id)->firstOrFail();
         $expires = $grant->expires_at;
@@ -272,9 +298,11 @@ class CustomerMediaTest extends TestCase
         $this->assertTrue($expires->equalTo($grant->fresh()->expires_at));
         $this->assertTrue($claimed->equalTo($grant->fresh()->claimed_at));
         $this->assertStringNotContainsString('studio-test-code', json_encode($grant->metadata));
-        $this->get(route('customer.media.index'))->assertOk()->assertSee($first->name)->assertSee($second->name)->assertDontSee($other->name);
+        $this->get(route('customer.media.index'))->assertOk()->assertSee($first->name)->assertSee($second->name)->assertDontSee($other->name)
+            ->assertSee('href="'.route('concerts.show', $first).'"', false)
+            ->assertSee('href="'.route('concerts.show', $second).'"', false);
         $this->flushSession();
-        $this->actingAs($user)->get(route('concerts.show', $first))->assertOk()->assertSee('Media is not available yet')->assertDontSee('Unlock concert');
+        $this->actingAs($user)->get(route('concerts.show', $first))->assertOk()->assertDontSee('Media is not available yet')->assertDontSee('Unlock concert');
         $this->get(route('concerts.show', $other))->assertOk()->assertSee('Unlock concert');
         $this->actingAs(User::factory()->customer()->create())->get(route('concerts.show', $first))->assertOk()->assertSee('Unlock concert');
     }

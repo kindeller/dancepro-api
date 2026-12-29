@@ -33,10 +33,12 @@ class ProgrammeStructure
             }
             if ($kind === 'day') {
                 $date = $node['date'] ?? null;
-                if (! $date || isset($dates[$date])) {
-                    $errors["nodes.$index.date"] = 'Each programme day needs a different date.';
+                if ($date && isset($dates[$date])) {
+                    $errors["nodes.$index.date"] = 'Supplied programme day dates must be different.';
                 }
-                $dates[$date ?? ''] = true;
+                if ($date) {
+                    $dates[$date] = true;
+                }
             }
             if ($competition && in_array($kind, ['section', 'item'], true)) {
                 $number = $node['number'] ?? null;

@@ -7,12 +7,37 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class PasswordResetTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_reset_email_uses_branded_html_and_text_with_the_broker_link_and_expiry(): void
+    {
+        config(['mail.default' => 'array', 'auth.passwords.users.expire' => 45]);
+        $user = User::factory()->customer()->create(['first_name' => '<script>unsafe</script>', 'last_name' => 'Customer']);
+        $passwordHash = $user->password;
+        $this->post(route('password.email'), ['email' => $user->email])->assertRedirect()->assertSessionHas('status');
+        $sent = Mail::mailer()->getSymfonyTransport()->messages();
+        $this->assertCount(1, $sent);
+        $email = $sent->first()->getOriginalMessage();
+        $html = $email->getHtmlBody();
+        $text = $email->getTextBody();
+        $this->assertSame('Reset your password', $email->getSubject());
+        $this->assertStringContainsString('dancepro-logo-inverse-landscape.png', $html);
+        $this->assertStringContainsString('background:#0aa0db', $html);
+        $this->assertStringNotContainsString('DancePro V2', $html);
+        $this->assertStringNotContainsString('<script>', $html);
+        $this->assertStringContainsString('expires in 45 minutes', $text);
+        preg_match('~/reset-password/([a-f0-9]+)\?email=~', $text, $match);
+        $this->assertNotEmpty($match[1] ?? null);
+        $this->assertTrue(app('auth.password.broker')->tokenExists($user, $match[1]));
+        $this->assertStringContainsString(e(url(route('password.reset', ['token' => $match[1], 'email' => $user->email], false))), $html);
+        $this->assertSame($passwordHash, $user->fresh()->password);
+    }
 
     public function test_user_can_request_and_complete_a_password_reset(): void
     {

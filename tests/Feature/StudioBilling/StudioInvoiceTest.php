@@ -9,12 +9,14 @@ use App\Features\Customers\Models\CustomerAccountEmail;
 use App\Features\Customers\Models\CustomerInboxNotification;
 use App\Features\Customers\Services\CustomerInboxSources;
 use App\Features\Scheduling\Models\EventTypeDefinition;
+use App\Features\StudioBilling\Actions\CorrectBankAccountName;
 use App\Features\StudioBilling\Jobs\SendStudioPaymentReceipt;
 use App\Features\StudioBilling\Mail\StudioPaymentReceived;
 use App\Features\StudioBilling\Models\StudioBillingSetting;
 use App\Features\StudioBilling\Models\StudioInvoice;
 use App\Features\StudioBilling\Models\StudioInvoicePayment;
 use App\Features\StudioBilling\Services\StudioInvoiceGateway;
+use App\Features\StudioBilling\Services\StudioInvoicePdf;
 use App\Features\StudioBilling\Services\StudioInvoices;
 use App\Features\StudioBilling\Services\StudioPaymentReceipts;
 use App\Features\Studios\Models\Studio;
@@ -27,6 +29,7 @@ use App\Features\Venues\Models\Venue;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -37,19 +40,63 @@ class StudioInvoiceTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_admin_invoice_tags_show_confirmed_balance_and_overdue_priority(): void
+    {
+        [$booking, $studio, $staff] = $this->fixture();
+        $cases = [
+            ['issued', today(), 0, null, [['Pending', 'warning']]],
+            ['issued', today()->subDay(), 0, null, [['Overdue', 'danger']]],
+            ['issued', today()->addDay(), 5000, null, [['Partial', 'warning']]],
+            ['issued', today()->subDay(), 5000, null, [['Overdue', 'danger'], ['Partial', 'warning']]],
+            ['issued', today()->subDay(), 10000, null, [['Paid', 'success']]],
+            ['issued', today()->subDay(), 0, 'processing', [['Overdue', 'danger'], ['Payment processing', 'warning']]],
+            ['draft', today()->subDay(), 0, null, [['Draft', 'neutral']]],
+            ['void', today()->subDay(), 0, null, [['Void', 'neutral']]],
+        ];
+        $expected = [];
+        foreach ($cases as [$status, $due, $paid, $processing, $tags]) {
+            $invoice = StudioInvoice::create(['studio_id' => $studio->id, 'concert_booking_id' => $booking->id,
+                'created_by_user_id' => $staff->id, 'status' => $status, 'is_test' => true,
+                'issuer' => [], 'bill_to' => [], 'lines' => [], 'total_cents' => 10000, 'gst_cents' => 909,
+                'currency' => 'AUD', 'source_hash' => 'test', 'due_date' => $due]);
+            if ($paid || $processing) {
+                $invoice->payments()->create(['idempotency_key' => (string) Str::uuid(), 'provider' => 'manual',
+                    'status' => $processing ?? 'succeeded', 'is_test' => true, 'amount_cents' => $paid ?: 10000, 'currency' => 'AUD']);
+            }
+            $expected[$invoice->number()] = $tags;
+        }
+        $response = $this->actingAs($staff)->get(route('admin.studio-invoices.index'))->assertOk();
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        foreach ($expected as $number => $tags) {
+            $article = $xpath->query('//article[.//strong[contains(.,"Invoice '.$number.' ")]]')->item(0);
+            $this->assertNotNull($article);
+            $actual = [];
+            foreach ($xpath->query('.//span[contains(@class,"studio-billing-status ")]', $article) as $badge) {
+                if (trim($badge->textContent) !== 'Test') {
+                    $actual[] = [trim($badge->textContent), explode(' ', $badge->getAttribute('class'))[1]];
+                }
+            }
+            $this->assertSame($tags, $actual);
+        }
+        File::ensureDirectoryExists(storage_path('app/browser-qa'));
+        File::put(storage_path('app/browser-qa/studio-invoice-statuses.html'), $response->getContent());
+    }
+
     public function test_draft_issue_hub_payment_and_pdf_journey(): void
     {
         [$booking,$studio,$staff,$customer] = $this->fixture();
         $this->actingAs($staff)->post(route('admin.studio-invoices.store', $booking), ['kind' => 'video', 'is_test' => 1])->assertRedirect()->assertSessionHasNoErrors();
         $invoice = StudioInvoice::sole();
         $this->assertSame(300000, $invoice->total_cents);
-        $this->assertSame('100001', $invoice->number());
+        $this->assertSame((string) (100000 + $invoice->id), $invoice->number());
         $this->get(route('admin.concert-bookings.show', [$booking, 'tab' => 'invoice']))->assertOk()->assertSee('Send invoice');
         $this->get(route('admin.studio-invoices.index'))->assertOk();
         $this->get(route('admin.studio-invoices.settings'))->assertOk();
         $this->actingAs($customer)->get(route('customer.studio-invoices.show', [$studio, $invoice]))->assertNotFound();
         $this->actingAs($staff)->post(route('admin.studio-invoices.issue', $invoice))->assertRedirect()->assertSessionHasNoErrors();
-        $this->actingAs($customer)->get(route('customer.studio-invoices.index', $studio))->assertOk()->assertSee('100001');
+        $this->actingAs($customer)->get(route('customer.studio-invoices.index', $studio))->assertOk()->assertSee($invoice->number());
         $this->get(route('customer.studio-invoices.show', [$studio, $invoice]))->assertOk()->assertSee('Simulate payment');
         $pdf = $this->get(route('customer.studio-invoices.pdf', [$studio, $invoice]))->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF', $pdf->getContent());
@@ -522,7 +569,7 @@ class StudioInvoiceTest extends TestCase
         $messagesUrl = route('customer.studio-communications.index', [$studio, 'tab' => 'messages']);
         foreach ([route('customer.studio-invoices.index', $studio), route('customer.studio-invoices.show', [$studio, $invoice])] as $url) {
             $response = $this->actingAs($customer)->get($url)->assertOk()
-                ->assertSee('Studio hub summary')->assertSee('actions remaining');
+                ->assertSee('Studio Hub summary')->assertSee('actions remaining');
             $doc = new \DOMDocument;
             @$doc->loadHTML($response->getContent());
             $links = (new \DOMXPath($doc))->query('//a[contains(concat(" ",normalize-space(@class)," ")," hub-stat ")]');
@@ -536,6 +583,73 @@ class StudioInvoiceTest extends TestCase
         @$doc->loadHTML($actions->getContent());
         $this->assertGreaterThan(0, (new \DOMXPath($doc))->query('//details[contains(@class,"hub-card")][@open]')->length);
         $this->get($messagesUrl)->assertOk()->assertSee('Booking update');
+    }
+
+    public function test_reported_bank_transfer_never_marks_paid_or_permits_a_second_payment(): void
+    {
+        [$booking, $studio, $staff, $customer] = $this->fixture();
+        $invoices = app(StudioInvoices::class);
+        $invoice = $invoices->create($booking, $staff, false, 'video');
+        $invoices->issue($invoice, $staff);
+        $invoice->refresh();
+        $url = route('customer.studio-invoices.bank-transfer', [$studio, $invoice]);
+        $this->actingAs($customer);
+        $show = $this->get(route('customer.studio-invoices.show', [$studio, $invoice]))->assertOk()->assertSee('Pay by bank transfer')->assertSee('Payment reference');
+        File::ensureDirectoryExists(storage_path('app/browser-qa'));
+        file_put_contents(storage_path('app/browser-qa/invoice-review.html'), $show->getContent());
+        file_put_contents(storage_path('app/browser-qa/invoice-review.pdf'), app(StudioInvoicePdf::class)->bytes($invoice));
+        $input = ['action' => 'report', 'balance_cents' => $invoice->balanceCents()];
+        $this->post($url, $input)->assertSessionHasNoErrors();
+        $this->post($url, $input)->assertSessionHasNoErrors();
+        $this->assertSame(1, $invoice->events()->where('action', 'bank_transfer_reported')->count());
+        $this->assertSame(0, $invoice->payments()->count());
+        $this->assertFalse($invoice->fresh()->isPaid());
+        $this->get(route('customer.studio-invoices.show', [$studio, $invoice]))->assertSee('Waiting for payment to be received and recorded')->assertDontSee('data-bank-copy', false);
+        $this->get(route('customer.studio-invoices.token', [$studio, $invoice]))->assertStatus(422);
+        $this->post(route('customer.studio-invoices.pay', [$studio, $invoice]), ['idempotency_key' => (string) Str::uuid(), 'balance_cents' => $invoice->balanceCents()])->assertSessionHasErrors('invoice');
+        $data = ['idempotency_key' => (string) Str::uuid(), 'amount' => '1000.00', 'reference' => $invoice->number(), 'paid_at' => today()->toDateString()];
+        $invoices->recordPayment($invoice, $staff, $data);
+        $this->assertTrue($invoice->fresh()->hasReportedBankTransfer());
+        $invoices->recordPayment($invoice, $staff, [...$data, 'idempotency_key' => (string) Str::uuid(), 'amount' => '2000.00']);
+        $this->assertFalse($invoice->fresh()->hasReportedBankTransfer());
+        $this->assertTrue($invoice->fresh()->isPaid());
+    }
+
+    public function test_bank_report_permissions_stale_balance_and_pending_card_are_checked(): void
+    {
+        [$booking, $studio, $staff, $customer] = $this->fixture();
+        $invoices = app(StudioInvoices::class);
+        $invoice = $invoices->create($booking, $staff, false, 'video');
+        $invoices->issue($invoice, $staff);
+        $invoice->refresh();
+        $url = route('customer.studio-invoices.bank-transfer', [$studio, $invoice]);
+        $input = ['action' => 'report', 'balance_cents' => $invoice->balanceCents()];
+        $this->actingAs(User::factory()->customer()->create())->post($url, $input)->assertForbidden();
+        $this->actingAs($customer)->post($url, [...$input, 'balance_cents' => 1])->assertSessionHasErrors('invoice');
+        $this->post($url, $input)->assertSessionHasNoErrors();
+        $this->post($url, ['action' => 'cancel'])->assertSessionHasNoErrors();
+        $this->assertFalse($invoice->fresh()->hasReportedBankTransfer());
+        $invoice->payments()->create(['idempotency_key' => (string) Str::uuid(), 'user_id' => $customer->id, 'provider' => 'braintree', 'status' => 'processing', 'is_test' => false, 'amount_cents' => $invoice->balanceCents(), 'currency' => 'AUD']);
+        $this->post($url, $input)->assertSessionHasErrors('invoice');
+        $this->get(route('customer.studio-invoices.show', [$studio, $invoice]))->assertSee('Please do not pay again')->assertDontSee('data-bank-copy', false);
+        $this->assertSame(1, $invoice->events()->where('action', 'bank_transfer_reported')->count());
+    }
+
+    public function test_account_name_correction_preserves_the_bank_destination_and_ledger(): void
+    {
+        [$booking, $studio, $staff] = $this->fixture();
+        $invoices = app(StudioInvoices::class);
+        $invoice = $invoices->create($booking, $staff, false, 'video');
+        $invoices->issue($invoice, $staff);
+        $before = $invoice->fresh();
+        app(CorrectBankAccountName::class)->execute('DancePro Photo & Video', $staff);
+        $after = $invoice->fresh();
+        $this->assertSame('DancePro Photo & Video', $after->issuer['bank_name']);
+        $this->assertSame($before->issuer['bank_bsb'], $after->issuer['bank_bsb']);
+        $this->assertSame($before->issuer['bank_account'], $after->issuer['bank_account']);
+        $this->assertSame($before->total_cents, $after->total_cents);
+        $this->assertSame(0, $after->payments()->count());
+        $this->assertSame(1, $after->events()->where('action', 'bank_account_name_corrected')->count());
     }
 
     private function fixture(): array

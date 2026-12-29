@@ -47,7 +47,7 @@ class ConcertFactory extends Factory
     {
         return $this->published()->state(fn () => [
             'available_from' => now()->subMonth(),
-            'available_until' => now()->subDay(),
+            'available_until' => now()->subDays(8),
         ]);
     }
 

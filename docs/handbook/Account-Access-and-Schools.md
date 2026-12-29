@@ -111,3 +111,8 @@ All versions explain how to report incorrect access and provide a reply address,
 account link and plain-text alternative. Owner/director emails include video
 review and release; office-contact emails do not promise that permission. The
 email changes do not change role permissions or the activation process.
+
+Password-reset emails use the shared DancePro HTML layout and matching plain-text
+message, with the configured broker expiry, blue Reset password action and
+fallback URL. The request and completion workflow is unchanged. This branding
+applies to future emails; existing inbox messages are not rewritten.

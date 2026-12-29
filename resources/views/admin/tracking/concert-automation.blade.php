@@ -13,7 +13,7 @@
 @endpush
 
 @section('content')
-<div class="tracker-controls" style="display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:18px"><div class="toolbar"><a class="button secondary" href="{{ route('admin.concert-tracker.index', ['year' => $year]) }}">← Concert tracker</a><a class="button secondary" href="{{ route('admin.concert-tracker.templates.index') }}">Email templates</a></div><div class="toolbar"><a class="button secondary" href="{{ route('admin.concert-tracker.automation.index', ['year' => $year - 1]) }}">←</a><strong>{{ $year }}</strong><a class="button secondary" href="{{ route('admin.concert-tracker.automation.index', ['year' => $year + 1]) }}">→</a></div></div>
+<div class="tracker-controls" style="display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:18px"><div class="toolbar"><a class="button secondary" href="{{ route('admin.concert-tracker.index', ['year' => $year]) }}">← Event tracker</a><a class="button secondary" href="{{ route('admin.concert-tracker.templates.index') }}">Email templates</a></div><div class="toolbar"><a class="button secondary" href="{{ route('admin.concert-tracker.automation.index', ['year' => $year - 1]) }}">←</a><strong>{{ $year }}</strong><a class="button secondary" href="{{ route('admin.concert-tracker.automation.index', ['year' => $year + 1]) }}">→</a></div></div>
 @if(session('status'))<p class="card card-pad" role="status">{{ session('status') }}</p>@endif
 @if($errors->any())<p class="card card-pad" role="alert" style="color:#a62232">{{ $errors->first() }}</p>@endif
 

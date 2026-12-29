@@ -3,9 +3,11 @@
 namespace App\Features\Customers\Services;
 
 use App\Features\Concerts\Models\Concert;
+use App\Features\Programmes\Models\ProgrammePhotoFile;
 use App\Features\Programmes\Models\ProgrammePhotoGallery;
 use App\Features\Programmes\Models\ProgrammeUploadPlan;
 use App\Features\Programmes\Services\CompetitionGallerySettings;
+use App\Features\Programmes\Services\CompetitionProgrammeNodes;
 use App\Features\Programmes\Services\CompetitionSectionReadiness;
 use App\Features\Scheduling\Models\SchedulingEvent;
 use App\Features\Studios\Models\Studio;
@@ -16,6 +18,7 @@ class GuestGalleryCatalogue
     public function __construct(
         private readonly CompetitionSectionReadiness $readiness,
         private readonly CompetitionGallerySettings $settings,
+        private readonly CompetitionProgrammeNodes $nodes,
     ) {}
 
     public function cards(string $type): Collection
@@ -46,7 +49,13 @@ class GuestGalleryCatalogue
         $gallery = ProgrammePhotoGallery::where('scheduling_event_id', $event->id)->first();
         $plan = $gallery ? ProgrammeUploadPlan::find($gallery->programme_upload_plan_id) : null;
 
-        return $plan && collect($this->readiness->forPlan($event, $plan))->contains(fn (array $section): bool => $section['ready']);
+        if (! $plan) {
+            return false;
+        }
+        $ready = collect($this->readiness->forPlan($event, $plan))->filter(fn (array $section): bool => $section['ready'])->keys();
+        $items = collect($this->nodes->nodes($plan))->where('kind', 'item')->whereIn('parent_uuid', $ready)->pluck('uuid');
+
+        return ProgrammePhotoFile::inGallery($gallery)->whereIn('contributions.item_uuid', $items)->exists();
     }
 
     public function concertIsReleased(Concert $concert): bool

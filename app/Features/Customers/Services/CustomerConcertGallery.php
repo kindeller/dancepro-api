@@ -64,7 +64,11 @@ class CustomerConcertGallery
         $photos = $selected ? $selected->assets()->where('media_type', 'photo')->where('status', 'available')
             ->where('is_visible', true)->orderBy('sort_order')->orderBy('id')->paginate(48)->withQueryString() : null;
 
-        return compact('concert', 'groups', 'selectedGroup', 'collections', 'selected', 'photos', 'flatPortraitGallery');
+        $videoConcert = $selected?->concert ?? $concert;
+        $concertVideoUrl = $videoConcert->hasReleasedVideo()
+            ? route('concerts.show', $videoConcert) : null;
+
+        return compact('concert', 'groups', 'selectedGroup', 'collections', 'selected', 'photos', 'flatPortraitGallery', 'concertVideoUrl');
     }
 
     public function image(User $user, Concert $concert, string $assetUuid, string $size, ConcertPhotoPreview $preview): StreamedResponse
@@ -110,6 +114,7 @@ class CustomerConcertGallery
 
         // Respect the same chosen Top Pic (or automatic default) used by admin.
         return ($coverUuid ? (clone $assets)->where('metadata->programme_photo_file_uuid', $coverUuid)->first() : null)
+            ?? (clone $assets)->where('metadata->photo_role_code', 'like', '%-p1')->orderBy('metadata->programme_photo_file_uuid')->orderBy('id')->first()
             ?? $assets->orderBy('metadata->programme_photo_file_uuid')->orderBy('id')->first();
     }
 

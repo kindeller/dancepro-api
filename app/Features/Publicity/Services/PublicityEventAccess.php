@@ -5,7 +5,7 @@ namespace App\Features\Publicity\Services;
 use App\Features\Customers\Models\CustomerAccountActivity;
 use App\Features\Customers\Models\CustomerCompetitionRegistration;
 use App\Features\Customers\Models\CustomerStudio;
-use App\Features\Programmes\Models\CompetitionGallerySetting;
+use App\Features\Programmes\Services\CompetitionMediaAccessCodes;
 use App\Features\Scheduling\Models\SchedulingEvent;
 use App\Features\Studios\Models\Studio;
 use App\Models\User;
@@ -20,7 +20,7 @@ class PublicityEventAccess
             return null;
         }
         $code = match ($event->event_type->value) {
-            'competition' => CompetitionGallerySetting::where('scheduling_event_id', $event->id)->value('login_code_hash'),
+            'competition' => app(CompetitionMediaAccessCodes::class)->fingerprint($event),
             'concert' => $event->studio?->status->value === 'active' ? $event->studio->photoAccessFingerprint() : null,
             default => null,
         };

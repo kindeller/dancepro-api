@@ -45,11 +45,12 @@ class RegisterPhotoContributions
                 if ($plan->snapshot['event_type'] === 'competition') {
                     $section = $nodes->get(strtolower($node['parent_uuid'] ?? ''));
                     $day = $nodes->get(strtolower($section['parent_uuid'] ?? ''));
-                    abort_unless($section && $section['kind'] === 'section' && $day && $day['kind'] === 'day' && ! empty($day['date']), 409,
-                        'This item has no valid programme day.');
-                    $shifts = $shifts->where('date', $day['date']);
+                    abort_unless($section && $section['kind'] === 'section' && $day && $day['kind'] === 'day', 409,
+                        'This item is not linked to a programme day.');
+                    $shifts = $shifts->where('date', $day['date'] ?? null);
                 }
-                abort_if($shifts->isEmpty(), 409, 'That event role has no shift on a queued item’s programme day.');
+                // Competition dates link matching shifts for reporting, not upload permission.
+                abort_if($plan->snapshot['event_type'] !== 'competition' && $shifts->isEmpty(), 409, 'The selected photo role has no event shift.');
                 $assignments[$id] = $shifts->pluck('assignment_uuid')->sort()->values()->all();
             }
             // Validate the entire batch before creating any contribution. The

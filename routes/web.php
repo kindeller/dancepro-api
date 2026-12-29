@@ -52,6 +52,7 @@ use App\Features\Customers\Controllers\CustomerMessagesController;
 use App\Features\Customers\Controllers\CustomerOnboardingController;
 use App\Features\Customers\Controllers\CustomerOrderController;
 use App\Features\Customers\Controllers\CustomerProfileController;
+use App\Features\Customers\Controllers\CustomerPurchasedPhotoPreviewController;
 use App\Features\Customers\Controllers\CustomerStudioCommunicationController;
 use App\Features\Customers\Controllers\GuestCompetitionGalleryController;
 use App\Features\Customers\Controllers\GuestConcertGalleryController;
@@ -60,6 +61,7 @@ use App\Features\Customers\Controllers\GuestGalleryController;
 use App\Features\Customers\Controllers\GuestGalleryRegistrationController;
 use App\Features\Customers\Controllers\GuestGallerySelectionController;
 use App\Features\Customers\Controllers\GuestStudioSubscriptionController;
+use App\Features\Customers\Controllers\SeenRecommendedRoutinesController;
 use App\Features\Downloads\Controllers\PublicDownloadController;
 use App\Features\Exceptions\Controllers\AdminExceptionController;
 use App\Features\Families\Controllers\CustomerFamilyController;
@@ -96,6 +98,7 @@ use App\Features\Publicity\Controllers\AdminGallerySharingController;
 use App\Features\Publicity\Controllers\AdminSlideshowController;
 use App\Features\Publicity\Controllers\PublicityJoinController;
 use App\Features\Publicity\Controllers\ScreenController;
+use App\Features\Reporting\Controllers\AdminEventRevenueController;
 use App\Features\Reporting\Controllers\AdminMediaSalesController;
 use App\Features\Scheduling\Controllers\AdminEventTypeController;
 use App\Features\Scheduling\Controllers\AdminEventWorkflowController;
@@ -111,11 +114,13 @@ use App\Features\Studios\Controllers\StudioBookingChangeController;
 use App\Features\Studios\Controllers\StudioEventFileController;
 use App\Features\Studios\Controllers\StudioEventRequirementsController;
 use App\Features\Studios\Controllers\StudioEventSeatsController;
+use App\Features\SupportAccess\Controllers\SupportAccessController;
 use App\Features\Timesheets\Controllers\AdminTimesheetController;
 use App\Features\Timesheets\Controllers\CrewTimesheetController;
 use App\Features\Timesheets\Controllers\InvoiceStylePreferenceController;
 use App\Features\Tracking\Controllers\AdminBookingNumbersTrackerController;
 use App\Features\Tracking\Controllers\AdminBookingTrackerBarController;
+use App\Features\Tracking\Controllers\AdminCompetitionTrackerTaskController;
 use App\Features\Tracking\Controllers\AdminConcertCommunicationController;
 use App\Features\Tracking\Controllers\AdminConcertQualityChecklistController;
 use App\Features\Tracking\Controllers\AdminConcertTrackerAlertController;
@@ -125,6 +130,10 @@ use App\Features\Tracking\Controllers\AdminConcertTrackerTaskController;
 use App\Features\Tracking\Controllers\AdminConcertVideoInclusionsController;
 use App\Features\Tracking\Controllers\AdminSeatsFamiliesEmailTrackerController;
 use App\Features\Tracking\Controllers\AdminSourceTrackerBarController;
+use App\Features\Tracking\Controllers\AdminTrackerFollowUpsController;
+use App\Features\Tracking\Controllers\AdminTrackerStatusController;
+use App\Features\Tracking\Controllers\CompetitionMediaCommunicationsController;
+use App\Features\Tracking\Controllers\CompetitionOrganiserMediaController;
 use App\Features\Tracking\Controllers\ConcertEditingDownloadController;
 use App\Features\Tracking\Controllers\ConcertEmailOpenController;
 use App\Features\Tracking\Controllers\CrewConcertEditingController;
@@ -144,6 +153,15 @@ Route::middleware(['auth', 'two-factor.required', 'customer.onboarded', 'throttl
     Route::post('{directUpload}/parts', [DirectUploadController::class, 'parts'])->name('parts');
     Route::post('{directUpload}/complete', [DirectUploadController::class, 'complete'])->name('complete');
     Route::get('{directUpload}', [DirectUploadController::class, 'show'])->name('show');
+});
+
+Route::prefix('competition-organiser/{delivery}')->middleware(['signed', 'throttle:600,1,competition-organiser-media'])->name('competition-organiser.')->group(function (): void {
+    $controller = CompetitionOrganiserMediaController::class;
+    Route::get('top-pics', [$controller, 'album'])->name('top-pics');
+    Route::get('qr', [$controller, 'qr'])->name('qr');
+    Route::get('photos/{photo}', [$controller, 'photo'])->name('photo');
+    Route::get('downloads/{photo}', [$controller, 'download'])->name('download');
+    Route::get('album.zip', [$controller, 'archive'])->middleware('throttle:5,1,competition-organiser-archives')->name('archive');
 });
 
 Route::get('/', [PublicWebsiteController::class, 'home'])->name('website.home');
@@ -245,6 +263,13 @@ Route::middleware('guest')->group(function (): void {
     Route::get('reset-password/{token}', [PasswordResetController::class, 'resetForm'])->name('password.reset');
     Route::post('reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:password-reset')->name('password.update');
 });
+
+Route::middleware(['auth', 'admin.required', 'two-factor.required'])->group(function (): void {
+    Route::get('admin/support-access/{account}', [SupportAccessController::class, 'create'])->name('support-access.create');
+    Route::post('admin/support-access/{account}', [SupportAccessController::class, 'store'])->middleware('throttle:10,1')->name('support-access.store');
+});
+Route::post('support-access/stop', [SupportAccessController::class, 'destroy'])
+    ->middleware('auth')->name('support-access.destroy');
 
 Route::post('logout', [WebAuthController::class, 'destroy'])
     ->middleware('auth')
@@ -381,8 +406,17 @@ Route::middleware(['auth', 'two-factor.required', 'customer.onboarded'])->prefix
 Route::middleware(['auth', 'two-factor.required', 'customer.onboarded'])->prefix('my/checkout')->name('customer.checkout.')->group(function (): void {
     Route::post('account-cart', [CustomerCheckoutController::class, 'accountCart'])->name('account-cart');
     Route::get('{order}', [CustomerCheckoutController::class, 'show'])->name('show');
-    Route::post('{order}/pay', [CustomerCheckoutController::class, 'pay'])->middleware('throttle:10,1')->name('pay');
+    Route::get('{order}/invoice', [CustomerCheckoutController::class, 'invoice'])->name('invoice');
+    Route::get('{order}/photos-zip/{part}', [CustomerCheckoutController::class, 'photosZip'])
+        ->where('part', '[a-f0-9]{64}')->middleware('throttle:5,1,order-zip-download')->name('photos-zip');
+    Route::post('{order}/photos-zip/{part}', [CustomerCheckoutController::class, 'prepareZip'])
+        ->where('part', '[a-f0-9]{64}')->middleware('throttle:10,1,order-zip-prepare')->name('prepare-zip');
+    Route::get('{order}/zip-status', [CustomerCheckoutController::class, 'zipStatus'])->middleware('throttle:30,1,order-zip-status')->name('zip-status');
+    Route::post('{order}/pay', [CustomerCheckoutController::class, 'pay'])->middleware('throttle:10,1,customer-order-payment')->name('pay');
 });
+Route::middleware(['auth', 'two-factor.required', 'customer.onboarded'])
+    ->get('my/gallery/{entitlement}/assets/{asset}/preview', CustomerPurchasedPhotoPreviewController::class)
+    ->middleware('throttle:120,1')->name('customer.purchases.preview');
 Route::middleware(['auth', 'two-factor.required', 'customer.onboarded'])
     ->get('my/purchases/{entitlement}/assets/{asset}/download', CustomerPurchasedMediaDownloadController::class)
     ->middleware('throttle:30,1')->name('customer.purchases.download');
@@ -397,6 +431,8 @@ Route::middleware(['auth', 'two-factor.required', 'customer.onboarded'])->prefix
     Route::post('{schedulingEvent}/selections/photos', [CustomerCompetitionSelectionController::class, 'storePhotos'])->middleware('throttle:30,1')->name('selections.photos.store');
     Route::get('{schedulingEvent}', [CustomerCompetitionController::class, 'show'])->name('show');
     Route::get('{schedulingEvent}/my-dancers', [CustomerCompetitionController::class, 'dancers'])->name('dancers');
+    Route::post('{schedulingEvent}/recommended/seen', SeenRecommendedRoutinesController::class)->name('recommended.seen');
+    Route::get('{schedulingEvent}/recommended', [CustomerCompetitionController::class, 'recommended'])->name('recommended');
     Route::get('{schedulingEvent}/my-studios', [CustomerCompetitionController::class, 'studios'])->name('studios');
     Route::get('{schedulingEvent}/improvisation', [CustomerCompetitionController::class, 'improvisation'])->name('improvisation');
     Route::get('{schedulingEvent}/photos/{photo}', [CustomerCompetitionController::class, 'image'])->whereUuid('photo')->name('image');
@@ -418,6 +454,7 @@ Route::middleware(['auth', 'two-factor.required', 'customer.onboarded'])
         Route::get('{studioInvoice}/token', [CustomerStudioInvoiceController::class, 'token'])->middleware('throttle:10,1')->name('token');
         Route::post('{studioInvoice}/pay', [CustomerStudioInvoiceController::class, 'pay'])->middleware('throttle:5,1')->name('pay');
         Route::post('{studioInvoice}/check-payment', [CustomerStudioInvoiceController::class, 'reconcile'])->middleware('throttle:5,1')->name('reconcile');
+        Route::post('{studioInvoice}/bank-transfer', [CustomerStudioInvoiceController::class, 'bankTransfer'])->middleware('throttle:5,1')->name('bank-transfer');
     });
 
 Route::middleware(['auth', 'admin.required', 'two-factor.required'])
@@ -446,7 +483,15 @@ Route::middleware(['auth', 'admin.required', 'two-factor.required'])
         Route::post('messages', [AdminMessageCentreController::class, 'send'])->middleware('throttle:20,1')->name('messages.send');
         Route::get('messages/crew/{chat}/attachments/{message}', [AdminMessageCentreController::class, 'attachment'])->name('messages.attachment');
         Route::get('hub', AdminHubDashboardController::class)->name('hub.dashboard');
-        Route::get('concert-tracker', AdminConcertTrackerController::class)->name('concert-tracker.index');
+        Route::get('event-tracker', AdminConcertTrackerController::class)->name('concert-tracker.index');
+        Route::get('event-tracker/events/{schedulingEvent}/follow-ups', AdminTrackerFollowUpsController::class)->name('event-tracker.follow-ups');
+        Route::patch('event-tracker/events/{schedulingEvent}/follow-ups/{taskKey}', [AdminTrackerFollowUpsController::class, 'resolve'])->name('event-tracker.follow-ups.resolve');
+        Route::get('event-tracker/events/{schedulingEvent}/tasks/{taskKey}/status', AdminTrackerStatusController::class)->name('event-tracker.status');
+        Route::get('competition-media-messages/{schedulingEvent}', [CompetitionMediaCommunicationsController::class, 'show'])->name('competition-media-communications.show');
+        Route::post('competition-media-messages/{schedulingEvent}', [CompetitionMediaCommunicationsController::class, 'send'])->name('competition-media-communications.send');
+        Route::get('event-tracker/competition/{schedulingEvent}/tasks/{taskKey}', [AdminCompetitionTrackerTaskController::class, 'show'])->name('competition-tracker.tasks.show');
+        Route::patch('event-tracker/competition/{schedulingEvent}/tasks/{taskKey}', [AdminCompetitionTrackerTaskController::class, 'update'])->name('competition-tracker.tasks.update');
+        Route::get('concert-tracker', AdminConcertTrackerController::class)->name('concert-tracker.legacy');
         Route::get('concert-tracker/communication-schedule', [AdminConcertTrackerAutomationController::class, 'index'])->name('concert-tracker.automation.index');
         Route::get('concert-tracker/automation-settings', [AdminConcertTrackerAutomationController::class, 'settings'])->name('concert-tracker.automation.settings');
         Route::patch('concert-tracker/automation-settings', [AdminConcertTrackerAutomationController::class, 'updateSettings'])->name('concert-tracker.automation.settings.update');
@@ -569,6 +614,7 @@ Route::middleware(['auth', 'admin.required', 'two-factor.required'])
         Route::get('scheduling-events/{schedulingEvent}/competition-videos', [AdminCompetitionVideoController::class, 'index'])->name('competition-videos.index');
         Route::post('scheduling-events/{schedulingEvent}/competition-videos/files/{file}/assign', [AdminCompetitionVideoController::class, 'assign'])->name('competition-videos.assign');
         Route::post('scheduling-events/{schedulingEvent}/competition-videos/hold', [AdminCompetitionVideoController::class, 'hold'])->name('competition-videos.hold');
+        Route::post('scheduling-events/{schedulingEvent}/competition-videos/batches/{batch}/complete', [AdminCompetitionVideoController::class, 'complete'])->name('competition-videos.complete');
         Route::get('media/settings', [AdminMediaCommerceController::class, 'index'])->name('media-settings.index');
         Route::post('media/settings', [AdminMediaCommerceController::class, 'update'])->name('media-settings.update');
         Route::post('media/price-lists', [AdminMediaCommerceController::class, 'storePriceList'])->name('media-price-lists.store');
@@ -584,6 +630,13 @@ Route::middleware(['auth', 'admin.required', 'two-factor.required'])
         Route::get('media/watermarks/{watermark}/artwork', [AdminMediaWatermarkController::class, 'artwork'])->name('media-watermarks.artwork');
         Route::get('media/watermarks/{watermark}/preview', [AdminMediaWatermarkController::class, 'preview'])->name('media-watermarks.preview');
         Route::get('media/watermark', [AdminMediaCommerceController::class, 'watermark'])->name('media-settings.watermark');
+        Route::get('media/revenue/export', [AdminEventRevenueController::class, 'export'])->name('media-revenue.export');
+        Route::prefix('media/revenue/{kind}/{eventUuid}')->where(['kind' => 'competition|concert', 'eventUuid' => '[0-9a-fA-F-]{36}'])->controller(AdminEventRevenueController::class)->group(function (): void {
+            Route::get('/', 'show')->name('media-revenue.show');
+            Route::put('/', 'update')->name('media-revenue.update');
+            Route::post('/expenses', 'addExpense')->name('media-revenue.expenses.store');
+            Route::patch('/expenses/{expense}/void', 'voidExpense')->name('media-revenue.expenses.void');
+        });
         Route::get('media/sales', [AdminMediaSalesController::class, 'index'])->name('media-sales.index');
         Route::get('media/sales/export', [AdminMediaSalesController::class, 'export'])->name('media-sales.export');
         Route::get('media/sales/studios/{studio}/activity', [AdminMediaSalesController::class, 'studioActivity'])
@@ -661,6 +714,7 @@ Route::middleware(['auth', 'admin.required', 'two-factor.required'])
         Route::post('payment-settings/rates', [AdminPaymentController::class, 'storeRate'])->name('payments.rates.store');
         Route::post('payment-settings/rate-matrix', [AdminPaymentController::class, 'storeMatrix'])->name('payments.matrix.store');
         Route::patch('scheduling-events-bulk', [AdminSchedulingEventController::class, 'bulkUpdate'])->name('scheduling-events.bulk');
+        Route::patch('scheduling-events/{schedulingEvent}/times', [AdminSchedulingEventController::class, 'updateEventShiftTimes'])->name('scheduling-events.times');
         Route::patch('scheduling-events/{schedulingEvent}/shifts/{schedulingShift}/times', [AdminSchedulingEventController::class, 'updateShiftTimes'])->name('scheduling-events.shifts.times');
         Route::post('scheduling-events/{schedulingEvent}/roles', [AdminEventWorkflowController::class, 'addRole'])->name('scheduling-events.roles.store');
         Route::patch('scheduling-events/{schedulingEvent}/workflow', [AdminEventWorkflowController::class, 'changeStatus'])->name('scheduling-events.workflow');
@@ -814,7 +868,10 @@ Route::get('publicity/studios/{studio}/join', [PublicityJoinController::class, '
 
 Route::middleware(['auth', 'two-factor.required', 'customer.onboarded'])->prefix('my/concert-review/{schedulingEvent}')->name('customer.concert-review.')->group(function (): void {
     Route::get('/', [DirectorReviewController::class, 'show'])->name('show');
+    Route::get('programme', [DirectorReviewController::class, 'programme'])->name('programme');
     Route::get('videos/{file}', [DirectorReviewController::class, 'video'])->whereUuid('file')->name('video');
+    Route::get('videos/{file}/playback', [DirectorReviewController::class, 'playback'])->whereUuid('file')->name('playback');
+    Route::get('videos/{file}/download', [DirectorReviewController::class, 'download'])->whereUuid('file')->name('download');
     Route::post('feedback', [DirectorReviewController::class, 'feedback'])->middleware('throttle:10,1')->name('feedback');
     Route::post('release', [DirectorReviewController::class, 'release'])->middleware('throttle:10,1')->name('release');
 });

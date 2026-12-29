@@ -3,6 +3,7 @@
 namespace App\Features\Website\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class SaveWebsitePageRequest extends FormRequest
 {
@@ -26,6 +27,6 @@ class SaveWebsitePageRequest extends FormRequest
             $fail('Use a local page path beginning with / or a full https:// address.');
         };
 
-        return ['action' => ['required', 'in:draft,publish,hide'], 'eyebrow' => ['required', 'string', 'max:100'], 'heading' => ['required', 'string', 'max:180'], 'description' => ['required', 'string', 'max:500'], 'body' => ['nullable', 'string', 'max:12000'], 'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'], 'remove_image' => ['sometimes', 'boolean'], 'sections' => ['sometimes', 'array', 'max:20'], 'sections.*.title' => ['required', 'string', 'max:180'], 'sections.*.body' => ['nullable', 'string', 'max:6000'], 'sections.*.link_label' => ['nullable', 'string', 'max:100'], 'sections.*.link_url' => ['nullable', 'string', 'max:1000', $link], 'sections.*.kind' => ['sometimes', 'in:content,crew_placeholder'], 'sections.*.visible' => ['required', 'boolean']];
+        return ['action' => ['required', 'in:draft,publish,hide'], 'eyebrow' => ['required', 'string', 'max:100'], 'heading' => ['required', 'string', 'max:180'], 'description' => ['required', 'string', 'max:500'], 'body' => ['nullable', 'string', 'max:12000'], 'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'], 'remove_image' => ['sometimes', 'boolean'], 'sections' => ['sometimes', 'array', 'max:50'], 'sections.*.title' => ['required', 'string', 'max:180'], 'sections.*.body' => ['nullable', 'string', 'max:6000'], 'sections.*.link_label' => ['nullable', 'string', 'max:100'], 'sections.*.link_url' => ['nullable', 'string', 'max:1000', $link], 'sections.*.kind' => ['sometimes', 'in:content,crew_placeholder,crew_bio'], 'sections.*.role' => ['nullable', 'string', 'max:120'], 'sections.*.photo' => ['nullable', Rule::in(array_keys(config('website.crew_photos')))], 'sections.*.visible' => ['required', 'boolean']];
     }
 }

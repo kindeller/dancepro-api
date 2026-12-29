@@ -39,8 +39,10 @@ struct ConcertVideoPreparationView: View {
           }
         }
       }
-      Button("Upload Edited Concert Videos…", systemImage: "video.badge.plus", action: upload)
-        .buttonStyle(.borderedProminent).disabled(!review.roleConfirmed)
+      if review.photographerSelection?.selected?.isVideo == true {
+        Button("Upload Edited Concert Videos…", systemImage: "video.badge.plus", action: upload)
+          .buttonStyle(.borderedProminent).disabled(!review.roleConfirmed)
+      }
       Spacer()
     }.padding(24)
       .onAppear { if !review.roleConfirmed { showRoles = true } }

@@ -16,7 +16,11 @@ use App\Features\Media\Models\MediaCollection;
 use App\Features\Media\Models\MediaDiscountCode;
 use App\Features\Media\Models\MediaPriceList;
 use App\Features\Media\Support\MediaType;
+use App\Features\Orders\Services\ActivateOrderMediaEntitlement;
+use App\Features\Orders\Services\CustomerOrderInvoice;
+use App\Features\Orders\Services\CustomerOrderPresentation;
 use App\Features\Orders\Services\PrepareCustomerOrder;
+use App\Features\Orders\Services\ReleasePendingCompetitionVideos;
 use App\Features\Orders\Support\OrderStatus;
 use App\Features\Payments\Services\CustomerCredits;
 use App\Features\Payments\Services\ValidatePayableOrder;
@@ -24,12 +28,55 @@ use App\Features\Scheduling\Models\SchedulingEvent;
 use App\Features\Studios\Models\Studio;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class PrepareCustomerOrderTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_individual_video_preorder_waits_and_attaches_the_released_routine_video(): void
+    {
+        Notification::fake();
+        $user = User::factory()->customer()->create();
+        $event = SchedulingEvent::create(['name' => 'Pre-order event', 'event_type' => 'competition', 'event_date' => now()]);
+        $item = (string) Str::uuid();
+        $selection = CustomerMediaSelection::create(['user_id' => $user->id, 'scheduling_event_id' => $event->id,
+            'selection_key' => 'routine_video:'.$item, 'product' => 'routine_video', 'item_uuid' => $item, 'in_cart' => true]);
+        $photos = MediaCollection::factory()->forCompetition($event->id)->create(['media_type' => MediaType::Photo]);
+        $this->mock(CustomerCompetitionAccess::class)->shouldReceive('allows')->andReturn(true);
+        $this->mock(CustomerCompetitionCart::class)->shouldReceive('forEvent')->andReturn([
+            'cart' => collect([$selection]), 'priced' => collect([$selection]), 'lineAmounts' => [$selection->id => 1800],
+            'subtotal' => 1800, 'total' => 1800,
+        ]);
+        $this->mock(CompetitionOrderCatalogue::class)->shouldReceive('readyRoutine')->once()->andReturn([
+            'collection' => $photos, 'assets' => collect([MediaAsset::factory()->create(['media_collection_id' => $photos->id])]),
+        ]);
+        $order = app(PrepareCustomerOrder::class)->competition($user, $event);
+        $line = $order->items->sole();
+        $this->assertSame(1800, $order->total_amount);
+        $this->assertTrue($line->metadata['media_pending']);
+        $this->assertNull($line->snapshot_storage_key);
+        $this->actingAs($user)->get(route('customer.checkout.show', $order))->assertOk()
+            ->assertDontSee('Your routine video is being prepared')->assertDontSee('Some media will be supplied when ready.')
+            ->assertDontSee('Pending routine video');
+        $order->update(['status' => OrderStatus::Paid, 'paid_at' => now()]);
+        $entitlement = app(ActivateOrderMediaEntitlement::class)->execute($line, 'video', collect());
+        $this->assertNull($entitlement->ready_at);
+        $this->get(route('customer.checkout.show', $order))->assertOk()->assertSee('Your routine video is being prepared')
+            ->assertSee('will appear automatically in')->assertSee('My Gallery');
+        $video = MediaCollection::factory()->forCompetition($event->id)->create([
+            'media_type' => MediaType::Video, 'status' => 'published', 'visibility' => 'customer',
+            'published_at' => now(), 'metadata' => ['item_uuid' => $item],
+        ]);
+        $asset = MediaAsset::factory()->create(['media_collection_id' => $video->id, 'media_type' => MediaType::Video,
+            'status' => 'available', 'is_visible' => true, 'verified_at' => now()]);
+        app(ReleasePendingCompetitionVideos::class)->forCollection($event, $video);
+        $this->assertFalse($line->fresh()->metadata['media_pending']);
+        $this->assertNotNull($entitlement->fresh()->ready_at);
+        $this->assertSame([$asset->id], $entitlement->fresh()->assets->pluck('id')->all());
+    }
 
     public function test_pending_package_has_a_frozen_photo_item_and_a_separate_waiting_video_source(): void
     {
@@ -320,5 +367,52 @@ class PrepareCustomerOrderTest extends TestCase
         $this->assertSame(0, CustomerConcertPhotoSelection::where('studio_id', $first->studio_id)->count());
         $this->assertSame(6, CustomerConcertPhotoSelection::where('studio_id', $other->studio_id)->count());
         $this->assertModelMissing($selection);
+    }
+
+    public function test_director_list_price_and_discount_are_frozen_without_changing_charge_or_code_basis(): void
+    {
+        $user = User::factory()->customer()->create();
+        $concert = Concert::factory()->published()->create();
+        $concert->studio->update(['contact_email' => $user->email]);
+        CustomerStudio::create(['user_id' => $user->id, 'studio_id' => $concert->studio_id, 'access_verified_at' => now()]);
+        $collection = MediaCollection::factory()->create(['concert_id' => $concert->id, 'competition_id' => null,
+            'media_type' => 'photo', 'status' => 'published', 'visibility' => 'customer', 'published_at' => now()]);
+        foreach (range(1, 2) as $index) {
+            $asset = MediaAsset::factory()->create(['media_collection_id' => $collection->id,
+                'media_type' => 'photo', 'status' => 'available', 'is_visible' => true]);
+            CustomerConcertPhotoSelection::create(['user_id' => $user->id, 'studio_id' => $concert->studio_id,
+                'concert_id' => $concert->id, 'media_asset_id' => $asset->id, 'in_cart' => true]);
+        }
+        $present = app(CustomerOrderPresentation::class);
+        $invoice = app(CustomerOrderInvoice::class);
+        $prepare = app(PrepareCustomerOrder::class);
+        foreach ([$prepare->concertPhotos($user, $concert->studio),
+            $prepare->accountCart($user, ['concert:'.$concert->studio->uuid])] as $order) {
+            $this->assertSame(200, $order->total_amount);
+            $this->assertSame(18, $order->tax_amount);
+            $this->assertSame(0, $order->metadata['bulk_discount_amount']);
+            $this->assertSame(['subtotal' => 2000, 'director_discount' => 1800], $present->totals($order));
+            $this->assertSame([1000, 1000], $present->rows($order)->pluck('amount')->all());
+            $this->assertSame([['item' => 'Individual concert photo', 'quantity' => 2, 'amount' => 2000]], $invoice->lines($order)->all());
+            $this->actingAs($user)->get(route('customer.checkout.show', $order))->assertOk()
+                ->assertSee('$20.00')->assertSee('Studio director discount')->assertSee('−$18.00')->assertSee('$2.00');
+        }
+        MediaDiscountCode::create(['code' => 'DIRECTOR10', 'discount_type' => 'percent', 'percent' => 10, 'enabled' => true]);
+        $discounted = $prepare->accountCart($user, ['concert:'.$concert->studio->uuid], 'DIRECTOR10');
+        $this->assertSame(20, $discounted->metadata['discount_code_amount']);
+        $this->assertSame(180, $discounted->total_amount);
+        $this->assertSame(16, $discounted->tax_amount);
+        $concert->studio->update(['contact_email' => 'changed@example.test']);
+        $this->assertSame(['subtotal' => 2000, 'director_discount' => 1800], $present->totals($discounted->fresh()));
+        $discounted->update(['status' => OrderStatus::Paid, 'paid_at' => now()]);
+        $this->actingAs($user)->get(route('customer.media.orders.index'))->assertOk()
+            ->assertSee('Studio director discount')->assertSee('−$18.00');
+        $html = view('customers.checkout.invoice', ['order' => $discounted, 'rows' => $invoice->lines($discounted),
+            'logo' => '', 'invoice' => ['test' => true, 'issued_at' => now()->toIso8601String(),
+                'issuer' => ['business_name' => 'DancePro', 'abn' => '12345678901', 'email' => 'test@example.test']]])->render();
+        $this->assertStringContainsString('$20.00', $html);
+        $this->assertStringContainsString('Studio director discount', $html);
+        $this->assertStringContainsString('−$18.00', $html);
+        $this->assertStringContainsString('$1.80', $html);
     }
 }

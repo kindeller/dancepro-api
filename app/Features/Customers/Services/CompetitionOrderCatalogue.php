@@ -42,13 +42,19 @@ class CompetitionOrderCatalogue
                 'catalogue_mode' => 'managed',
                 'status' => 'published',
                 'visibility' => 'customer',
-                'storage_disk' => config('durable-storage.disks.originals'),
+                'storage_disk' => $files->pluck('storage_disk')->unique()->count() === 1
+                    ? $files->first()->storage_disk
+                    : config('durable-storage.disks.originals'),
                 'storage_prefix' => 'programme-photo-galleries/'.$gallery->uuid.'/'.$itemUuid,
                 'published_at' => now(),
-                'metadata' => ['item_uuid' => $itemUuid, 'source' => 'programme_photo_gallery'],
+                'metadata' => ['item_uuid' => $itemUuid, 'source' => 'programme_photo_gallery',
+                    'section_label' => collect($routine['breadcrumbs'])->firstWhere('kind', 'section')['label'] ?? null],
             ]);
             abort_unless($collection->competition_id === $event->id
                 && ($collection->metadata['item_uuid'] ?? null) === $itemUuid, 409);
+            $collection->update(['metadata' => ($collection->metadata ?? []) + [
+                'section_label' => collect($routine['breadcrumbs'])->firstWhere('kind', 'section')['label'] ?? null,
+            ]]);
             $assets = collect();
             foreach ($files as $index => $file) {
                 $thumbnail = $this->photoPreview->key($file, 'thumbnail', $event);
@@ -57,6 +63,9 @@ class CompetitionOrderCatalogue
                     'storage_disk' => $file->storage_disk,
                     'storage_key' => $file->storage_key,
                 ]);
+                abort_if($asset->exists && ($asset->media_collection_id !== $collection->id
+                    || ($asset->metadata['programme_photo_file_uuid'] ?? null) !== $file->uuid), 409,
+                    'This photo identity is already attached to another album.');
                 $asset->uuid ??= $assetUuid;
                 $asset->fill([
                     'media_collection_id' => $collection->id,
@@ -72,7 +81,7 @@ class CompetitionOrderCatalogue
                     'thumbnail_storage_disk' => config('durable-storage.disks.derivatives'),
                     'thumbnail_storage_key' => $thumbnail,
                     'verified_at' => $file->verified_at,
-                    'metadata' => ['programme_photo_file_uuid' => $file->uuid],
+                    'metadata' => array_merge($asset->metadata ?? [], ['programme_photo_file_uuid' => $file->uuid, 'sha256' => $file->sha256]),
                 ]);
                 $asset->save();
                 abort_unless($asset->media_collection_id === $collection->id

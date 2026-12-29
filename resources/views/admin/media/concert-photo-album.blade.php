@@ -1,9 +1,11 @@
 @extends('layouts.admin', ['title' => $album->name.' · Concert photos', 'heading' => 'Concert photos', 'subheading' => 'Manage studio galleries, event albums and photos.'])
 
 @section('content')
+@if($trackerBar ?? null) @include('admin.tracking._task-bar', ['bar' => $trackerBar]) @endif
 <x-admin.gallery-heading :title="$album->name" :studio="$event->studio" :event="$event" :release="true"
     :description="$photos->total().' '.Str::plural('photo', $photos->total()).' · '.($album->published_at ? 'Released '.$album->published_at->format('j M Y') : 'Private draft')"
     :back-url="route('admin.concert-photo-gallery.show', $event).'#album-'.$album->uuid" back-label="Back to event albums" />
+@include('admin.tracking._photo-workspace-tabs', ['photoEvent' => $event, 'photoTab' => 'gallery'])
 @include('admin.media._concert-breadcrumbs', ['breadcrumbAlbum' => $album])
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:16px;align-items:start">
     @forelse($photos as $photo)

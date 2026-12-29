@@ -10,6 +10,7 @@ public struct CompetitionFolderDiscovery: Sendable {
   public let observed: [CompetitionObservedFolder]
   public var issues: [String]
   public var videos: [CompetitionVideoMatch] = []
+  public var paths: [String: String] = [:]
 }
 
 /// Reads capture folders without creating, moving, renaming or deleting them.
@@ -41,17 +42,23 @@ public enum CompetitionFolders {
     let digits = value.prefix(while: { $0.isNumber })
     return String(repeating: "0", count: max(0, 2 - digits.count)) + value
   }
+  public static func orderedDays(in programme: Programme) -> [ProgrammeNode] {
+    let days = programme.nodes.filter { $0.kind == "day" }
+    guard days.allSatisfy({ $0.date?.range(of: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", options: .regularExpression) != nil }) else { return days }
+    return days.sorted { ($0.date ?? "") < ($1.date ?? "") }
+  }
   public static func dayFolder(_ day: ProgrammeNode, in programme: Programme) throws -> String {
-    let days = programme.nodes.filter { $0.kind == "day" }.sorted { ($0.date ?? "") < ($1.date ?? "") }
-    guard let index = days.firstIndex(where: { $0.uuid == day.uuid }), let date = day.date else { throw PreparationError.invalid("A competition day needs a date.") }
+    let days = orderedDays(in: programme)
+    guard let index = days.firstIndex(where: { $0.uuid == day.uuid }) else { throw PreparationError.invalid("This day is not in the competition programme.") }
     let formatter = DateFormatter()
     formatter.locale = Locale(identifier: "en_US_POSIX")
     formatter.timeZone = TimeZone(secondsFromGMT: 0)
     formatter.dateFormat = "yyyy-MM-dd"
     formatter.isLenient = false
-    guard let parsed = formatter.date(from: date) else { throw PreparationError.invalid("Invalid competition date.") }
+    let parsed = day.date.flatMap { formatter.date(from: $0) }
     formatter.dateFormat = "EEEE"
-    return String(format: "%02d", index + 1) + " " + formatter.string(from: parsed)
+    let label = parsed.map { formatter.string(from: $0) } ?? day.title
+    return String(format: "%02d", index + 1) + " " + label
   }
   private static func numbered(_ name: String) -> (String, String)? {
     let parts = name.split(maxSplits: 1, whereSeparator: { $0.isWhitespace })
@@ -70,6 +77,7 @@ public enum CompetitionFolders {
     var visited = 0
     var videoURLs: [URL] = []
     var sectionPaths: [String: String] = [:]
+    var paths: [String: String] = [:]
     func directories(_ url: URL) throws -> [URL] {
       let values = try url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
       guard values.isDirectory == true, values.isSymbolicLink != true else { throw PreparationError.invalid("Competition folders cannot use symbolic links.") }
@@ -86,12 +94,12 @@ public enum CompetitionFolders {
           return values?.isDirectory == true
         }
     }
-    let days = programme.nodes.filter { $0.kind == "day" }.sorted { ($0.date ?? "") < ($1.date ?? "") }
+    let days = orderedDays(in: programme)
     var sections: [(day: ProgrammeNode, url: URL, prefix: String)] = []
     for entry in try directories(root) {
       let label = entry.lastPathComponent
       let day = try days.first { day in
-        if day.date == label { return true }
+        if day.date == label || day.title.caseInsensitiveCompare(label) == .orderedSame { return true }
         return try dayFolder(day, in: base.programme).caseInsensitiveCompare(label) == .orderedSame
       }
       // Old preparation manifests retain their day wrapper; new one-day sections
@@ -123,6 +131,7 @@ public enum CompetitionFolders {
         let parent = section!
         let sectionPath = [label, name].filter { !$0.isEmpty }.joined(separator: "/")
         sectionPaths[sectionPath] = parent.uuid
+        paths[parent.uuid] = sectionPath
         if seen.insert(parent.uuid).inserted { observed.append(CompetitionObservedFolder(nodeUuid: parent.uuid, title: sectionTitle.isEmpty ? parent.title : sectionTitle)) }
         for itemURL in try directories(sectionURL) {
           let itemName = itemURL.lastPathComponent
@@ -143,6 +152,7 @@ public enum CompetitionFolders {
           }
           let path = [label, name, itemName].filter { !$0.isEmpty }.joined(separator: "/")
           folders.append(PlannedFolder(itemUuid: node.uuid, relativePath: path))
+          paths[node.uuid] = path
           observed.append(CompetitionObservedFolder(nodeUuid: node.uuid, title: title.isEmpty ? node.title : title))
           _ = try directories(itemURL) // Collect video names without reading media bytes.
         }
@@ -180,6 +190,6 @@ public enum CompetitionFolders {
       }
       return match
     }
-    return CompetitionFolderDiscovery(manifest: PreparedEvent(server: base.server, programme: programme, folders: folders, preparedAt: base.preparedAt, hasPdf: base.hasPdf), observed: observed, issues: issues, videos: videoMatches)
+    return CompetitionFolderDiscovery(manifest: PreparedEvent(server: base.server, programme: programme, folders: folders, preparedAt: base.preparedAt, hasPdf: base.hasPdf), observed: observed, issues: issues, videos: videoMatches, paths: paths)
   }
 }

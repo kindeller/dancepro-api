@@ -1,5 +1,9 @@
 <script nonce="{{ request()->attributes->get('csp_nonce') }}">
 (() => {
+    if ({{ Illuminate\Support\Js::from(request()->attributes->has('support_session')) }}) {
+        document.querySelectorAll('[data-notification-read-form]').forEach(form => { form.hidden = true; });
+        return;
+    }
     const feedback = document.querySelector('[data-notification-feedback]');
     const pending = new WeakSet();
     let queue = Promise.resolve();
@@ -25,7 +29,7 @@
                 status.classList.remove('is-unread');
                 if (document.activeElement === button) row.querySelector('summary').focus();
                 button.hidden = true;
-                const descriptions = {total: 'unread messages and notifications', notifications: 'unread notifications', conversations: 'unread conversations', studio: 'unread studio messages'};
+                const descriptions = {total: 'unread messages and notifications', notifications: 'unread notifications', conversations: 'unread conversations', studio: 'unread studio messages', studio_hub: 'studio items needing attention'};
                 document.querySelectorAll('[data-unread-count]').forEach(badge => {
                     const key = badge.dataset.unreadCount, count = result.data.counts[key];
                     if (!Number.isInteger(count)) return;

@@ -19,14 +19,14 @@ test('admin can enter My Hub and return to Admin', async ({ page }) => {
     }
     await myHubLink.click();
     await expect(page).toHaveURL(/\/crew\/availability$/);
-    await expect(page.getByRole('link', { name: 'Back to Admin' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Admin Hub' })).toBeVisible();
 });
 
 test('crew can use My Hub but cannot enter Admin', async ({ page }) => {
     await signIn(page, 'jess.crew@dancepro.test');
 
     await expect(page).toHaveURL(/\/crew\/availability$/);
-    await expect(page.getByRole('link', { name: 'Back to Admin' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Admin Hub' })).toHaveCount(0);
 
     await page.goto('/admin');
     await expect(page.getByText('Forbidden', { exact: true })).toBeVisible();
@@ -36,6 +36,7 @@ test('admin booking review offers new-studio defaults and existing-studio contac
     await signIn(page, 'staff@dancepro.test');
     await page.goto('/admin/concert-bookings/70000000-0000-4000-8000-000000000001');
 
+    await page.locator('.contact-check > summary').click();
     await expect(page.getByText('No matching studio record found.')).toBeVisible();
     await page.getByText('Create studio from this booking', { exact: true }).click();
     await expect(page.locator('input[name="name"]')).toHaveValue('Fictional Harbour Dance Academy');
@@ -45,6 +46,7 @@ test('admin booking review offers new-studio defaults and existing-studio contac
 
     await page.getByLabel('Matched studio').selectOption({ label: 'Harbour Light Dance' });
     await page.getByRole('button', { name: 'Check selected studio' }).click();
+    await page.locator('.contact-check > summary').click();
     await expect(page.getByText('This person does not match a saved contact.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add as a new contact' })).toBeVisible();
 });

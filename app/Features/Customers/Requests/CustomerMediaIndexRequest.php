@@ -9,7 +9,7 @@ class CustomerMediaIndexRequest extends CustomerCompetitionsRequest
     public function rules(): array
     {
         return array_replace(parent::rules(), [
-            'tab' => ['nullable', Rule::in(['events', 'purchases'])],
+            'tab' => ['nullable', Rule::in(['events', 'purchases', 'gallery'])],
         ]);
     }
 }

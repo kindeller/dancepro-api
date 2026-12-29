@@ -2,6 +2,7 @@
 
 namespace App\Features\Crew\Models;
 
+use App\Features\Crew\Support\CrewRoleQualificationStatus;
 use App\Features\Scheduling\Models\CrewAvailabilityResponse;
 use App\Features\Scheduling\Models\SchedulingShiftAssignment;
 use App\Features\Training\Models\TrainingEnrolment;
@@ -40,6 +41,15 @@ class CrewProfile extends Model
             ->using(CrewRoleQualification::class)
             ->withPivot(['status', 'effective_from', 'effective_until', 'notes'])
             ->withTimestamps();
+    }
+
+    public function canLeadShift(CarbonInterface $date): bool
+    {
+        return $this->roles->contains(fn (CrewRole $role): bool => $role->code === 'team-leader'
+            && $role->is_active
+            && $role->pivot->status === CrewRoleQualificationStatus::Approved
+            && ($role->pivot->effective_from === null || $role->pivot->effective_from->lte($date))
+            && ($role->pivot->effective_until === null || $role->pivot->effective_until->gte($date)));
     }
 
     public function roleQualifications(): HasMany

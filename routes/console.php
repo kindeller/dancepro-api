@@ -6,6 +6,7 @@ use App\Features\Contacts\Actions\ExportContactDirectory;
 use App\Features\Contacts\Actions\ImportContactDirectory;
 use App\Features\Customers\Actions\BackfillCustomerInbox;
 use App\Features\Customers\Actions\PruneCustomerMediaArchives;
+use App\Features\Customers\Actions\PruneMediaCodeFailures;
 use App\Features\Customers\Actions\SendGuestGalleryReleaseNotifications;
 use App\Features\Deployment\Actions\MigratePublicUploads;
 use App\Features\Deployment\Services\DatabaseBackup;
@@ -261,3 +262,6 @@ Artisan::command('uploads:guardduty-results {--once}', function (): void {
         $queue->receive();
     } while (! $this->option('once'));
 })->purpose('Consume GuardDuty scan results from the dedicated EventBridge SQS queue');
+
+Schedule::call(fn () => app(PruneMediaCodeFailures::class)->execute())
+    ->name('customers:prune-media-code-failures')->daily()->withoutOverlapping()->onOneServer();

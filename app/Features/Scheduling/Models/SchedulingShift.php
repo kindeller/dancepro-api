@@ -15,6 +15,17 @@ class SchedulingShift extends Model
 {
     use HasPublicUuid;
 
+    public function chronologicalKey(): string
+    {
+        $time = match ($this->period) {
+            ShiftPeriod::Morning => '00:00:00',
+            ShiftPeriod::Afternoon => '12:00:00',
+            default => $this->starts_at?->format('H:i:s') ?? '23:59:59',
+        };
+
+        return ($this->shift_date?->format('Y-m-d') ?? '9999-12-31').' '.$time.' '.($this->starts_at?->format('H:i:s') ?? '23:59:59');
+    }
+
     public function displayCode(): string
     {
         $event = $this->schedulingEvent;

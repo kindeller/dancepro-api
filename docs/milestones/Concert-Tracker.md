@@ -1,4 +1,179 @@
-# Concert Tracker
+# Event tracker
+
+## Competition release communications — 3 October 2026
+
+Implemented the owner's guest-only first-section welcome email, visibility-based
+recommended-routine unread hierarchy, full My Events access regression, earlier
+incomplete-section cautions with missing role counts, and **4.3 Media-ready
+messages** with three previews and readiness-gated manual send. Recipient snapshots,
+failed-delivery retries, account preferences/inbox notification and private
+organiser event-only Top Pics/QR/downloads are included. Added the delivery table;
+the local migration passed and rollback removes only that new table.
+
+Verification: 52 focused tests / 710 assertions passed, including navigation,
+preferences, added competitors, empty waivers, changed codes, chronological section
+ordering and 100-photo requests. Desktop/mobile browser checks at 1440px/390px
+passed for three message previews, recipient review, private Top Pics, counted
+badges, visible/off-screen routines and direct routine links, with no page overflow.
+The frontend build, scoped Pint, 750 registered routes and diff checks passed.
+Final full suite passed: **1,265 tests / 14,015 assertions**. Empty unread badges
+were corrected to preserve navigation labels; both menu regressions passed. Browser
+fixtures use fictional data in a rolled-back transaction with mail/queue fakes.
+No real emails were sent. Promo artwork remains deferred; real S3/provider,
+scheduler and default-queue worker checks remain production setup.
+
+Next: review the local 4.3 previews and event wording. Local Mailpit sends only the
+newly requested final messages after commit; production needs the configured
+default-queue worker and the existing minute-by-minute scheduler.
+No branch, commit, push or deployment was requested.
+
+
+## Shared workflow implementation — 3 October 2026
+
+- Implemented phase/task navigation for both types: seven competition tabs and
+  concert tasks grouped by their existing four phases. Overview Next actions
+  prioritise overdue work/problems and retain parallel workflows. Automatic status
+  is read-only with Why this status?, current progress is visible and task controls
+  refresh after inline source saves/revisit without replacing the workspace form.
+- Owner requested smaller overview Next text for both types (12px). Replaced the
+  long competition Days & sections expander with a direct Photo progress by day
+  & section link; detailed day/section filtering stays in the photo workspace.
+- Crew has shared Schedule / Assignments / Acknowledgements tabs. Kept Save all
+  times, arrival/setup rules, roster publishing, named pending acknowledgements,
+  role permissions and competition-only workload/pre-start rules.
+- Programme shows draft/confirmed/uploader versions and separates Save draft from
+  primary Confirm programme. Photos opens progress and links gallery/preview/videos,
+  retaining competition day/section context. Concert galleries retain explicit
+  private-until-release guidance and source tracker bars.
+- Competition video has day/section/status filters, open batches, collapsed
+  completed batches/HOLD history, secondary Hold and audited Complete verified
+  batch. Server guards reject foreign/stale/unmatched/unverified batches; repeat
+  completion is idempotent and existing HOLD/readiness rules remain authoritative.
+- Concert 3.4 links editing/quality/studio-file blockers. 2.5 approval and 3.4 names/
+  order remain distinct two-way linked steps. Existing 3.5 successfully-sent gate,
+  corrections, grouped handover, invoice warnings and release authority remain.
+- Both types have Issues & follow-ups, with source links and audited reminder
+  resolution that cannot complete source work. Revenue exposes Actual/Target/
+  variance/recorded profit, split receipts/refunds/GST and cost qualifications.
+  Concert invoice pages link each actual concert revenue record; settlement stays
+  separate. No schema changes were needed.
+- Focused checks passed: initial compatibility 82 tests / 1,406 assertions; workspace
+  and source checks 58 tests (one invalid concert fixture corrected), then all seven
+  new tests passed. Added crew-tab and concert-reminder regressions; final focused
+  run passed 19 tests / 205 assertions.
+- Browser checks passed at 1440px/390px: all seven competition and 18 concert task
+  bars, headings, instructions, dialogs and no overflow; competition saves/task
+  navigation plus Schedule/Acknowledgements, follow-up resolution controls and
+  ready/completed batch states. Rendered real Blade from transactional fictional
+  data with rollback; no live sends/releases/payments used for QA.
+- Scoped Pint, frontend production build, route registration (742 routes) and
+  git diff checks passed. Final full Sail suite passed: **1,249 tests / 13,819
+  assertions**. Two assertions against superseded wording were updated after the
+  first full run; the final run also verifies the compact overview change.
+- Final overview browser checks confirmed 12px Next text for both types and no
+  long section expander; photo progress remains linked. The status-refresh browser
+  check preserves workspace selections and creates no duplicate dialogs. A read-only
+  check resolved all 119 task details for the 17 recorded active competitions; 12
+  video tasks still correctly require a confirmed programme.
+- Next: owner review of the local workspaces.
+  No branch, commit, push, PR or deployment.
+
+## Shared workflow compatibility review — 3 October 2026
+
+- Compared the competition improvement proposals against concert task bars,
+  booking/task navigation, crew, photo uploads/release, video readiness, studio
+  review/corrections, grouped messages and invoice settlement.
+- Recommendations are compatible when shared layout/navigation is implemented
+  for both types and source-specific completion, permissions and release gates
+  are preserved. Concert invoice & payment must remain separate from informational
+  event revenue. Concert task navigation should group the 18 tasks by phase.
+- Recorded the comparison and safeguards in the
+  [process audit](../handbook/Event-Tracker-Task-Audit-2026-10-02.md#concert-compatibility-review--3-october-2026).
+- The comparison began as a source/document review. The owner subsequently
+  approved implementation for both types, keeping 2.5 studio-file approval and 3.4
+  delivery names/order separate with links between them. Results are below.
+
+## Competition process audit — 2 October 2026
+
+- Owner clarified the full competition process should be checked, not only task
+  pages, and approved retaining the useful concert fixes found during the audit.
+- Added an integrated setup-to-delivery test using real event/time/assignment/
+  publication/acknowledgement/follow-up routes and programme/photo/video actions.
+  Verified automatic completion, HOLD/unhold, finance separation and reopening
+  after programme changes. Existing upload/customer/reporting coverage checks
+  byte verification, P1/P2 readiness, access/cart/order scope and recorded costs.
+- Fixed photos-only video task wording: Not required, with an event-details link,
+  instead of an incorrect programme prerequisite. Added regression assertions.
+- Retained current-draft programme confirmation, quantity/shift-aware roster
+  readiness and successful-send-only initial 3.5 completion; aligned task guidance.
+- All seven competition task pages passed desktop/mobile checks at 1440px/390px.
+  The integrated competition checks passed (10 tests / 127 assertions); programme
+  reader passed 15 tests. All 119 task details resolved for 17 active competitions
+  in a read-only local data check; missing video plans remain visible prerequisites.
+- Native competition folders passed 12 tests; scoped Pint and diff checks passed.
+  Retained concert task pages also passed all 18 desktop/mobile checks. The final
+  full Sail suite passed: 1,240 tests / 13,736 assertions. A duplicate role in the
+  new regression fixture was corrected before that successful rerun. See
+  [Competition process audit](../handbook/Event-Tracker-Task-Audit-2026-10-02.md).
+- Next: owner review of the audited competition workflow and any desired refinement.
+  No real communications,
+  releases, payments, migrations, commits or deployment were performed.
+
+## Competition visibility refinements — 2 October 2026
+
+- 2.1 Crew ready names outstanding crew directly in a compact **Waiting for …**
+  expander. Opening it shows dates, shifts and roles, grouped by crew identity.
+  Only published, unacknowledged assignments are listed/count as awaiting;
+  draft assignments remain Pencilled. Acknowledged shifts disappear immediately
+  on the next page load; other outstanding shifts remain.
+- Reverted the mistaken overview phase-bar styling; the requested bar is on
+  individual task pages. Reused the concert task bar for all seven competition
+  tasks, with source status, due/completed date, task assignee, follow-up/notes,
+  instructions, phase colour and return context. Seven tabs navigate this event's
+  tasks; narrow-screen tabs scroll without widening the page.
+- Split Crew ready and Follow-ups into focused pages. Event details, Programme,
+  Photos, Videos and Finance retain their existing source tools. An unprepared
+  Video task explains the missing confirmed programme plan and links to Programme.
+- Optional administrative fields reuse audited records in an isolated competition
+  scope; opening pages creates no records and status overrides are rejected.
+  Open/Waiting operational follow-ups aggregate into 4.1 and operational attention;
+  Finance remains informational. Real source completion dates are used where
+  available; missing dates are explicitly Not recorded.
+- Verification complete: focused Sail tests passed (21 tests / 312 assertions),
+  covering all seven task routes/source bars, metadata isolation/persistence/audit,
+  deadline restoration, automatic status, permissions, follow-up aggregation,
+  missing plans and existing concert bars. Full Sail suite passed (1,236 tests /
+  13,664 assertions). Scoped Pint, route list and `git diff --check` passed.
+  Real Blade pages rendered from transactional, rolled-back fictional data;
+  Playwright passed at 1440px/390px for all seven bars/tabs, visible current tab,
+  automatic status, editable dialogs, AJAX saves, task navigation and no page
+  overflow. Competition source navigation now scrolls on narrow screens.
+- See [Task metadata ADR](../decisions/ADR-Competition-Tracker-Task-Metadata.md)
+  and [Event tracker handbook](../handbook/Event-Tracker.md).
+- Next: owner refinement of the completed local task pages. No communication automation,
+  emails, schema changes, branch, commit or deployment are part of this refinement.
+
+## Competition extension — 2 October 2026
+
+- Renamed navigation/page/back actions to Event tracker; added Concert/Competition
+  and a canonical overview URL with validated legacy redirect.
+- Added seven source-derived competition outcomes, Date/Organiser/year/phase/Needs
+  attention filters, expandable days/sections and combined navigation counts.
+- Existing photo readiness, event-role completion, video batch/HOLD/legacy-store
+  rules and GST-inclusive finance remain authoritative. Finance is informational;
+  no manual competition tasks or false external-expense completion are created.
+- Verification: 76 shared tracker/media/finance regression tests passed, followed
+  by 74 source-page checks and 9 final competition checks (63 assertions). Admin
+  navigation/message checks passed. Desktop/mobile browser checks at 1440px/390px
+  passed for seven outcomes, section expansion, type switching, full-screen phase
+  changes and overflow. Full route list, scoped Pint and diff checks passed.
+  Final complete suite passed: 1,231 tests / 13,529 assertions. No schema migration
+  required. The earlier full run was restarted after aligning phase-summary
+  counts; the final run verifies that correction.
+- See [Event tracker handbook](../handbook/Event-Tracker.md) and the
+  [decision](../decisions/Event-Tracker-Competition-Workflow.md).
+- Next: owner refinement of the completed local tracker. No branch, commit,
+  push or deployment was requested.
 
 ## Outcome
 
@@ -1185,3 +1360,234 @@ Temporary layout fixtures were rolled back. No routes or migrations changed.
 - Full Sail suite passed all 1,104 tests (11,772 assertions). Scoped Pint and
   `git diff --check` passed; the receipt migration applied locally. No real
   payments, customer email sends or gallery releases were performed.
+
+### Separate studio videos, professional names and concert order - 1 October 2026
+
+- Owner confirmed that uploaded studio videos/slideshows are separate concert
+  videos, rather than material that must be mapped into an edited export. Task
+  3.4 now has a default-ticked **Insert studio videos as supplied (no position
+  prefixes)** option. Unticking it reveals a prefix box for every current file;
+  `18a.` places the file after `18. Waiting for tonight` and before item 19.
+- Optional professional names retain the original extension. Live filename
+  previews and the saved complete concert order make the result reviewable.
+  Natural numeric/alphabetical order applies to director review and customer
+  media/downloads. Unnumbered names normally follow numbered items, but no forced
+  end position overrides their actual filenames.
+- Approved, available MP4 originals are included automatically when the editor
+  finishes uploading. Later approvals, new/replaced files and naming changes can
+  be saved in 3.4. Existing export-inclusion records remain compatible. Unsupported,
+  unavailable or unapproved files continue blocking review until resolved.
+- Private media assets reference the original stored bytes without transcoding,
+  copying or another upload. Private S3 operations storage uses short-lived signed
+  original delivery; configured public storage and production-local storage remain
+  rejected. Existing customer, access-code, expiry and family-share checks remain.
+- Saved settings record file UUIDs, actor/time and delivery asset IDs on the batch.
+  Cross-event/stale files, duplicate/unsafe names, stale batches and edits to a
+  released batch are rejected. A replacement needs fresh inclusion. The additive
+  migration was applied locally; down removes only the new settings column and
+  preserves uploaded files/media records.
+- Verification so far: four focused upload/review/release tests passed (100
+  assertions), including professional filenames on customer downloads. Chrome
+  verified checkbox show/hide, live name/prefix previews and desktop layout using
+  synthetic rendered test data. No real concert files, releases or messages were
+  changed. Final regression and private S3 delivery checks are recorded below.
+- Next: review task 3.4 with actual studio submissions; confirm compatible MP4
+  exports and durable private storage during production rollout.
+- Additional verification: 17 focused concert-upload/storage/family tests passed
+  (260 assertions). The production storage test verifies private signed streaming
+  and a correctly named signed download, and rejects public operations storage.
+  Scoped Sail Pint and `git diff --check` passed. The initial full regression
+  passed 1,152 tests / 12,569 assertions; the final run includes the added storage
+  test. No routes changed.
+- Final verification: all 1,153 Sail tests passed (12,576 assertions). Scoped
+  formatting and whitespace checks passed. The local migration is applied and
+  rollback behaviour reviewed. Source files remain unchanged; no commit, email,
+  director approval or live release was performed.
+
+### Grouped 3.5 review emails and shared studio player - 1 October 2026
+
+- Task 3.5 counts every non-cancelled video event for the same studio that is
+  Ready for studio in 3.4 and has not already had a review link sent, queued or
+  scheduled. This spans bookings and dates; it does not use the earlier 20-day
+  booking grouping. Released events and unfinished uploads/checks are excluded.
+- One email lists each selected event's name, date and private review/release
+  link. The ready list is retained when the one-off wording is edited. Existing
+  standard single-event wording renders as grouped wording without overwriting
+  saved templates. `ready_event_count` and `ready_events` are available tokens;
+  grouped `review_url` opens the Studio Hub.
+- A frozen event list, upload batch, review revision and booking fingerprint are
+  stored in the existing delivery workflow context. A studio row lock prevents
+  overlapping sends. Preview changes require reloading, pending messages reserve
+  their listed events, and the worker rechecks every listed event before sending.
+  A changed event cancels the whole frozen message for review, rather than sending
+  inaccurate wording. Newly ready events are included in the next email.
+- Successful delivery completes and audits 3.5 for every included event, and the
+  single recorded message appears in each event's delivery history. Historical
+  single-event deliveries still suppress repeat first-link emails. Failed or
+  cancelled messages do not count as sent. No live email has been sent by this work.
+- Studio review now reuses the customer stream/download player, playlist and
+  download manager. A pinned requirements bar includes the review checklist,
+  corrections link and existing release checkbox/action. Corrections, readiness,
+  revisions and release permissions remain enforced server-side. Owners/directors
+  can stream or download private review originals; office contacts and unrelated
+  customers cannot. Customer release/code access remains separate.
+- Added two authenticated, owner/director-authorised playback/download routes.
+  Verification and visual review results are recorded below. Next: review the
+  multi-event email and pinned studio page with an actual ready studio booking.
+
+### Initial review email gate and corrections wording - 1 October 2026
+
+- Owner confirmed that studio review and release must wait until the initial 3.5 email has successfully sent for that event. Legacy individual sent receipts and grouped receipts both count; queued, scheduled, failed and cancelled deliveries do not. Readiness in 3.4 remains independently available for preparing 3.5 emails. Private playback, downloads, feedback and release enforce the gate; already released concerts retain access.
+- Standard 3.6 wording now says the updated concert is ready to release, retains the updated concert link, and no longer invites another round of checking. The data migration changes known standard wording while retaining custom text and history. Its down method deliberately retains editable wording.
+- Verification is in progress. No real emails or concert releases were triggered.
+- Follow-up wording: initial 3.5 email says “Open your Studio Hub, then watch every item.” The terminology migration replaces only the known old account instruction and preserves other custom content. Local migration applied successfully.
+
+### Studio Hub booking-change cutoff - 1 October 2026
+
+- Request changes greys out at midnight on the event date and stays disabled afterwards. Booking details and existing requests remain visible. The shared action applies the same rule to direct submissions, based on the stored event date in the application timezone. Undated future bookings retain the existing request flow.
+- Email/player session verification: full Sail suite passed (1,156 tests, 12,643 assertions), focused director workflow passed (13 tests, 228 assertions), scoped Pint and route:list passed (726 routes). Fictional rendered-page browser check confirms shared player layout and pinned approval bar. No actual emails or releases were performed. The reported studio-link error needs the user's error/account details; local event is ready but initial email is unsent, and admin accounts are intentionally not studio reviewers.
+- Cutoff verification is in progress; next action is complete targeted and full-suite checks.
+
+### Current concert programme on stream/download pages - 1 October 2026
+
+- Programme links now resolve the event's current prepared PDF, current Studio Hub programme PDF, or protected booking programme instead of depending on an old-system URL. Existing managed concert programmes remain a fallback for concerts without a current attached PDF.
+- Uses the existing protected `concerts.program` route for customer delivery and a new authenticated `customer.concert-review.programme` route for studio review, with private operations storage; no extra file copy or public storage link. Prepared sources must belong to the event's programme, storage keys must be inside that record's folder, and replacement Studio Hub files are followed automatically.
+- Studio review programme access requires the initial 3.5 sent-email gate and owner/director permission; customer delivery retains the concert's release/access-code protection. Admin access retains its existing permission.
+- Confirmed that the local Energy Dance Studio event resolves a current programme and the current protected route. Targeted checks and the full suite are pending for this follow-up.
+
+- Final private programme review uses the same authentication, two-factor and onboarding middleware as studio videos. Fresh focused checks passed (24 tests, 432 assertions); route:list passed (727 routes). Full-suite verification is running against the final code.
+
+### Studio Hub media access and review/download refinements - 2 October 2026
+
+- Owner clarified that every Studio Hub user for the studio gets released concerts automatically in My Gallery; ordinary customer accounts still enter the video access code. Added a distinct automatic grant source using existing storage, with current role checks, expiry, revocation and family isolation. Existing releases and newly linked users synchronise when media/access is opened. See the Studio Hub Released Concert Media ADR.
+- Removed Family sharing settings and released video access codes from the Studio Hub review page, and the sharing-settings card from the customer player. Admin tracker code visibility is retained. Standard release messaging refers to the family email template; the scoped local wording migration was applied successfully and retains custom text/history on rollback.
+- Preview videos remain streamable after 3.5 sends, but download buttons are disabled and the download endpoint refuses requests until studio release. Post-release download links remain available.
+- Stream/download and studio review headings use the actual booking event title (Junior Concert/Senior Concert), while retaining the studio name/logo separately. Confirmed Energy Junior Concert has eight verified delivery files including its studio file; all stored originals exist and it remains unreleased.
+- Reproduced the old Download All cancellation with delayed responses: only one of nine synthetic originals completed. Each download now has an independent browser navigation context, and duplicate playlist/list links are deduplicated. All nine files completed on desktop and mobile; pause/resume/reset also passed (four isolated browser checks). Added individual retry links for browsers that block multiple automatic downloads. Status reports requests rather than falsely claiming completion.
+- Vite build passed; focused Laravel checks passed before the final messaging/code-entry assertions (52 tests, 664 assertions). Final full-suite verification is pending. No actual emails, releases or customer media downloads were triggered by this work.
+
+### Family release handover and 3.5 invoice warnings - 2 October 2026
+
+- Read both pages of the owner-supplied `4.4 Video Approval.pdf`. Retained the family forwarding intent, computer/backup advice, studio-only code distribution and photo reminder; replaced obsolete Watch Now/full-name login with current verified accounts and My Gallery.
+- Added an editable automatic handover template and one delivery per frozen 3.5 group, triggered after all grouped releases commit. Existing mail/message/unread infrastructure is reused; real streaming/download deadlines are preserved and family instructions follow actual studio settings. No automatic historical backfill or family bulk email is performed.
+- Added non-blocking 3.5 invoice warnings for each represented booking, including missing/unsent invoices, outstanding balance and pending settlement, with invoice links.
+- Updated the supplied Studio Hub review guide; its scoped migration preserves customised copy and drafts. See the Concert Family Handover Emails ADR for idempotency, cancellation, recipient and retry decisions.
+- Verification and the owner-requested Jesstudio handover send are in progress. Next: complete grouped-release/mail tests, full Sail suite, local scoped migrations and inspect the captured handover message.
+
+### Further player and tracker refinements - 2 October 2026
+
+- Latest owner instruction restores released video code badges beside photo codes in Studio Hub event cards; codes remain hidden before actual release, and review/player badges and family policy settings remain absent. This supersedes the earlier instruction to hide Studio Hub video codes.
+- Linked the current released native photo gallery from both customer and studio players, with legacy external fallback. Consolidated the boxes into downloads and one resources panel for programme, photographs, private family invitations and help. Removed the generic Edited videos heading and Video subtitle while preserving real show names and known durations.
+- Tracker studio-name links turn green once the full event workflow is complete/not required. The condition uses all tasks before filtering to a phase, so finishing only a visible phase does not incorrectly show a completed process. Code group selection now displays actual booked event titles.
+- Initial final full-suite run became invalid while these new requests changed loaded views/models; its five errors were the already-loaded model missing the newly added gallery helper. A clean focused rerun and final full suite are pending.
+
+### Shared review-group video codes and customer confirmation - 2 October 2026
+
+- Added the optional Video access code field to the 3.5 send/schedule form. It assigns one chosen or generated code to every included concert, using the existing year-specific code-group infrastructure. Draft regrouping is audited; released/wider groups are protected. Approval snapshots now verify group version and concert membership before sending. Legacy already-sent single-event groups retain their existing codes.
+- Customer code entry now redirects to My Gallery with a small green success notification. Released code badges appear in Your actions for Studio Hub event cards, matching the photo-code styling; they remain hidden before release.
+- Owner-requested local send completed: Junior and Senior Concert handovers sent to Jesstudio at studio@dancepro.com.au through Mailpit, with successful simulated delivery records and Studio Hub message history. These were two separate legacy 3.5 groups, so two messages were captured. No external email was sent, no unrelated queue was drained, and no existing concert was released by the agent.
+- Scoped family handover/help migrations applied successfully. Updated template copy follows the supplied PDF and current account/availability/sharing rules. Browser inspection of the captured Senior Concert message confirmed event name, codes, deadlines, account steps, downloads and family details. Final verification is pending below.
+
+### Reused studio codes and gallery video actions - 2 October 2026
+
+- Remember verified customer code entry per studio using a salted password hash.
+  Later independent review groups using that same code appear automatically in
+  My Gallery; new registrants receive earlier available matches as well. Existing
+  deadlines, revocations and studio boundaries remain. Compatible historical
+  password grants establish registrations without inferring rotated codes.
+  Read-only support sessions and Studio Hub role grants remain separate.
+- Applied the customer code-registration migration locally. Its rollback removes
+  remembered code registrations, retaining existing concert grants and deadlines.
+  See the Customer Concert Code Registrations ADR.
+- Added the right-aligned Stream & download this video action to released studio
+  photo album lists and thumbnail pages. The selected album's actual concert is
+  used for the link, and unreleased/unpublished video collections omit it.
+  My Gallery album pages use the right-aligned action without the adjacent small
+  download icon; individual media and album-card download actions are retained.
+- Focused gallery/customer/Studio Hub checks passed: 45 tests, 682 assertions.
+  Expanded historical-code and rotation assertions are included in the final full
+  suite. Scoped Pint and git diff --check passed. Desktop and mobile resource-panel
+  browser checks passed and screenshots were inspected. Final full suite running;
+  next action is to record that result and review the final worktree status.
+
+- Further owner clarification: My Events keeps its photo-gallery destination
+  after video access is added. Native photo galleries take precedence; legacy
+  external photo destinations remain working, and video-only events retain their
+  player link. Both requested Add media boxes now have the small My Events note.
+  Stopped the in-progress full suite before making this follow-up; a fresh full
+  suite will verify the final navigation alongside the code-registration checks.
+
+- Recommended Media is now labelled Recommended Competition Media, with My Studio
+  wording retained consistently. The whole recommendations section is omitted
+  when both tabs are empty; either populated tab keeps it available. Video-only
+  events retain their Stream & Download destination as clarified by the owner.
+- The first clean full run passed 1,165 of 1,166 tests. Its sole failure was an
+  older assertion expecting the previous code-entry redirect; corrected it to the
+  agreed My Gallery destination. Further owner display refinements were applied
+  before the next final full run. Interrupted test processes were explicitly
+  stopped before restarting to prevent shared testing-database collisions.
+
+### Final verification - 2 October 2026
+
+- Final `sail artisan test` passed all 1,166 tests with 12,821 assertions.
+  Latest focused My Media checks passed 25 tests/316 assertions; earlier grouped
+  gallery/Studio Hub checks passed 45 tests/682 assertions. Scoped Sail Pint,
+  `git diff --check` and route registration passed (727 routes).
+- Desktop/mobile resources-panel screenshots were inspected; synthetic Download
+  All checks previously verified every delayed file. Actual authenticated gallery
+  visual review remains for the owner's signed-in browser. Local migrations are
+  applied and rollback behaviour is reviewed. Existing unrelated worktree changes
+  remain untouched; no commit, push or publishing occurred.
+- Owner-requested Jesstudio handovers were captured locally in Mailpit, not sent
+  externally. Junior and Senior retained their separate already-sent review groups.
+  Next: owner review of My Events, My Gallery and recommendation placement, then
+  future grouped studio releases using the optional 3.5 code field.
+
+## Upload readiness and event revenue follow-up — 2 October 2026
+
+3.4 readiness remains per event. All files verified without the remaining editing,
+quality and completion checks now says **Verified · checks pending**. Green Ready
+for studio still requires that event's complete upload queue, 3.2 editing, 3.3
+quality checks and approved studio-file accounting. It does not wait for the
+other events at the studio. Grouped 3.5 review and release rules remain unchanged.
+
+Sales reports is now **Sales dashboard**. Overview has Today / This week /
+This month / This year columns and orders, sales, products, customers, average
+order, refunds, net receipts, GST, discounts and account credit rows.
+
+Event revenue has Competition/Concert views, photo/video/mixed cash, confirmed
+studio invoice shares and unpaid balances, GST-inclusive target variance, days,
+routines, crew wages, expenses and per-day/per-routine working profit. Event cost
+settings accept fractional days, historical wages and routine overrides;
+accommodation/other expense entries can be added and audited and voided. Frozen crew
+invoice amounts are reused; unconfirmed costs are labelled provisional. A shared
+invoice is allocated once across events instead of duplicated per concert.
+
+See `docs/decisions/Event-Revenue-Reporting.md`. The new local reporting migration
+ran successfully; rollback removes only the new reporting tables, in child-first
+order. No past spreadsheet figures were imported. Focused financial checks and
+desktop/mobile table rendering passed; final complete-suite result follows below.
+
+Final session verification: **1,176 Laravel tests / 12,908 assertions passed**;
+**111 Swift tests passed**. Both gallery keyboard regressions passed. Revenue
+rendering passed at 1440px and 390px without page overflow. All **732 routes**
+registered, scoped Pint and `git diff --check` passed, and the rebuilt app's
+code signature verified. No branch, commit, push or production deployment.
+
+Next: owner review of the local dashboard and rebuilt uploader, enter any
+historical costs/partial-day figures, and apply the reviewed published Help
+updates. Real provider payments and a real remote multi-video upload remain
+separate operational checks; this session did not send customer emails for QA.
+
+## Compact shared task header — 3 October 2026
+
+Reduced the shared Concert/Competition task header, removed sticky positioning,
+and put detailed controls/progress behind **Task controls & next steps**.
+Navigation and current status remain visible. Expansion state survives AJAX
+refresh/save. No task, deadline, responsibility, follow-up or status capability
+was removed. Desktop/mobile browser checks cover all 18 concert task pages and
+all eight competition task pages, including dialogs and competition AJAX saves.
+Collapsed height is at most 217px at 1440px and 231px at 390px in these fixtures.
+Focused tracker tests passed (14 tests / 205 assertions). The full Laravel suite
+passed: 1,265 tests / 14,015 assertions. Scoped Pint and diff whitespace checks
+passed. No routes changed. Next: owner review of the local layout.

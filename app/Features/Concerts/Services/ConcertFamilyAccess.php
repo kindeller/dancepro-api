@@ -37,8 +37,8 @@ class ConcertFamilyAccess
     {
         $end = ($share->expires_at ?? $share->invitation_expires_at)->toImmutable();
         $concert = $share->concert;
-        if ($concert->available_until) {
-            $end = $end->min($concert->available_until);
+        if ($concert->availabilityEndsAt()) {
+            $end = $end->min($concert->availabilityEndsAt());
         }
         if ($concert->concert_code_group_id) {
             $groupEnd = $streaming ? $concert->codeGroup?->streamEndsAt() : $concert->codeGroup?->downloadEndsAt();
@@ -91,6 +91,7 @@ class ConcertFamilyAccess
             abort_unless($this->end($share, true)->isFuture() && $this->access->allowsStreaming($share->user, $share->concert), 403, 'Streaming access has ended.');
         }
         abort_unless($this->assets($share->concert)->whereKey($asset->id)->exists(), 404);
+        app(ConcertStoredFiles::class)->assertStudioFileAvailable($asset);
 
         return $share->videos()->where('media_asset_id', $asset->id)->firstOrFail();
     }

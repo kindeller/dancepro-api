@@ -1,4 +1,4 @@
-@if(app()->environment(['local', 'testing']) && auth()->check() && $localSwitchAccounts->flatten(1)->isNotEmpty())
+@if(! request()->attributes->has('support_session') && app()->environment(['local', 'testing']) && auth()->check() && $localSwitchAccounts->flatten(1)->isNotEmpty())
     <div class="local-account-switcher" role="region" aria-label="Local test account switcher">
         <form method="POST" action="{{ route('local.account.switch') }}">
             @csrf

@@ -715,7 +715,11 @@ final class PhotoReviewTests: XCTestCase {
     XCTAssertNil(model.error)
     XCTAssertTrue(model.queuedIDs.isEmpty)
     XCTAssertTrue(model.photos[0].uploaded)
-    XCTAssertEqual(PhotoUploadProtocol.state.paths().count, 6)
+    let paths = PhotoUploadProtocol.state.paths()
+    XCTAssertEqual(paths.count, 7)
+    let address = try XCTUnwrap(paths.firstIndex { $0.hasSuffix("/upload-url") })
+    let content = try XCTUnwrap(paths.firstIndex { $0.hasSuffix("/content") })
+    XCTAssertLessThan(address, content)
     let reopened = try PhotoReviewModel(local: model.local, quietInterval: 0)
     await reopened.refresh()
     XCTAssertTrue(reopened.photos[0].uploaded)
@@ -843,8 +847,8 @@ final class PhotoReviewTests: XCTestCase {
   }
 
   @MainActor
-  func testCompetitionUploadStillRequiresExplicitCompletion() async throws {
-    let (model, client, responses) = try await uploadFixture()
+  private func competitionUploadFixture() async throws -> (PhotoReviewModel, APIClient, [String: Data]) {
+    let (model, client, originalResponses) = try await uploadFixture()
     let original = model.local.manifest
     var programme = original.programme
     programme.eventType = "competition"
@@ -854,8 +858,45 @@ final class PhotoReviewTests: XCTestCase {
       ProgrammeNode(uuid: node.uuid, parentUuid: section.uuid, kind: "item", title: node.title, number: "0\(index + 1)")
     }
     let manifest = PreparedEvent(server: original.server, programme: programme,
-      folders: original.folders, preparedAt: original.preparedAt, hasPdf: false)
-    model.local = LocalEvent(url: model.local.url, manifest: manifest)
+      folders: try FolderPlan(programme: programme).folders, preparedAt: original.preparedAt, hasPdf: false)
+    for (old, new) in zip(original.folders, manifest.folders) {
+      let target = model.local.url.appendingPathComponent(new.relativePath)
+      try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try FileManager.default.moveItem(at: model.local.url.appendingPathComponent(old.relativePath), to: target)
+    }
+    try ProgrammeCoding.encoder().encode(manifest).write(to: model.local.url.appendingPathComponent("preparation.json"))
+    let competition = try PhotoReviewModel(local: LocalEvent(url: model.local.url, manifest: manifest), quietInterval: 0)
+    competition.photographerSelection = model.photographerSelection
+    await competition.refresh()
+    await competition.markReady(section.uuid)
+    let library = try PhotoLibrary(root: competition.local.url, manifest: competition.local.manifest, quietInterval: 0)
+    let prepared = try await library.queuedUploadPhotos()
+    let photo = try XCTUnwrap(prepared.first)
+    func updated(_ value: Any) -> Any {
+      if let entries = value as? [Any] { return entries.map(updated) }
+      guard var fields = value as? [String: Any] else { return value }
+      for (key, entry) in fields { fields[key] = updated(entry) }
+      if fields["photo_uuid"] != nil { fields["photo_uuid"] = photo.photoUuid }
+      if fields["item_uuid"] != nil { fields["item_uuid"] = photo.itemUuid }
+      if fields["sha256"] != nil { fields["sha256"] = photo.sha256 }
+      if fields["byte_count"] != nil { fields["byte_count"] = photo.byteCount }
+      return fields
+    }
+    var responses = try originalResponses.mapValues {
+      try JSONSerialization.data(withJSONObject: updated(JSONSerialization.jsonObject(with: $0)))
+    }
+    let path = try XCTUnwrap(responses.keys.first { $0.hasSuffix("/photo-completion") })
+    var envelope = try XCTUnwrap(JSONSerialization.jsonObject(with: responses[path]!) as? [String: Any])
+    var data = try XCTUnwrap(envelope["data"] as? [String: Any])
+    data["section_uuid"] = section.uuid
+    envelope["data"] = data
+    responses[path] = try JSONSerialization.data(withJSONObject: envelope)
+    return (competition, client, responses)
+  }
+
+  @MainActor
+  func testCompetitionSectionCompletesAutomaticallyWithoutWholeEventCompletion() async throws {
+    let (model, client, responses) = try await competitionUploadFixture()
     PhotoUploadProtocol.state.configure(responses)
     model.startUploads(client: client)
     try await awaitUpload { !model.isUploading }
@@ -863,7 +904,32 @@ final class PhotoReviewTests: XCTestCase {
     XCTAssertTrue(model.photos.allSatisfy(\.uploaded))
     XCTAssertFalse(model.completionRecorded)
     XCTAssertTrue(model.canFinishUploads)
-    XCTAssertFalse(PhotoUploadProtocol.state.paths().contains { $0.hasSuffix("/photo-completion") })
+    XCTAssertEqual(model.syncReceipt?.pendingSectionUploads?.count, 0)
+    XCTAssertTrue(PhotoUploadProtocol.state.paths().contains { $0.hasSuffix("/photo-completion") })
+    XCTAssertFalse(model.needsSectionCompletion)
+  }
+
+  @MainActor
+  func testCompetitionSectionCompletionRetriesAfterRestartWithoutRetransferringPhotos() async throws {
+    let (model, client, responses) = try await competitionUploadFixture()
+    PhotoUploadProtocol.state.configure(responses.filter { !$0.key.hasSuffix("/photo-completion") })
+    model.startUploads(client: client)
+    try await awaitUpload { !model.isUploading }
+    XCTAssertTrue(model.photos.allSatisfy(\.uploaded))
+    XCTAssertTrue(model.needsSectionCompletion)
+    XCTAssertTrue(model.canStartPhotoUpload)
+    XCTAssertEqual(model.syncReceipt?.pendingSectionUploads?.count, 1)
+    let reopened = try PhotoReviewModel(local: model.local, quietInterval: 0)
+    await reopened.refresh()
+    reopened.photographerSelection = model.photographerSelection
+    XCTAssertTrue(reopened.needsSectionCompletion)
+    PhotoUploadProtocol.state.configure(responses)
+    reopened.startUploads(client: client)
+    try await awaitUpload { !reopened.isUploading }
+    XCTAssertNil(reopened.error)
+    XCTAssertFalse(reopened.needsSectionCompletion)
+    XCTAssertFalse(reopened.completionRecorded)
+    XCTAssertFalse(PhotoUploadProtocol.state.paths().contains { $0.hasSuffix("/content") })
   }
 
   @MainActor

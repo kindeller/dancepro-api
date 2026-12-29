@@ -1,4 +1,4 @@
-@extends('layouts.admin', ['title' => 'Event bookings', 'heading' => 'Event bookings', 'subheading' => 'View event requests submitted through the booking form.'])
+@extends('layouts.admin', ['title' => 'Event management', 'heading' => 'Event management', 'subheading' => 'View event requests submitted through the booking form.'])
 
 @section('content')
     @include('admin.event-management._tabs')

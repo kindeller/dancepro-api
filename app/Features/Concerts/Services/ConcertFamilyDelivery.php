@@ -25,10 +25,10 @@ class ConcertFamilyDelivery
         $this->lease($share, $request->string('player')->toString());
         $expiry = $this->access->end($share, true)->min(now()->addMinutes(15));
         $localUrl = route('concert-family.media', ['share' => $share, 'asset' => $asset, 'player' => $request->string('player')->toString()]);
-        $source = $this->resolve->execute($asset, $asset->storage_disk !== 's3_concerts_legacy' && $this->cloudFront->canSignCookies());
+        $source = $this->resolve->execute($asset, ! $this->stored->usesStoredOriginal($asset) && $this->cloudFront->canSignCookies());
         if ($this->stored->isLocal($asset->storage_disk)) {
             $data = ['format' => 'progressive', 'url' => $localUrl, 'fallback_url' => null];
-        } elseif ($asset->storage_disk === 's3_concerts_legacy') {
+        } elseif ($this->stored->usesStoredOriginal($asset)) {
             $data = ['format' => 'progressive', 'url' => $this->stored->temporaryUrl($asset->storage_disk, $asset->storage_key, null, $expiry), 'fallback_url' => null];
         } else {
             $data = ['format' => $source->format->value, 'url' => $source->isHls() ? $this->cloudFront->urlFor($source->key)
@@ -52,7 +52,7 @@ class ConcertFamilyDelivery
         $this->access->video($request, $share, $asset, true);
         $this->lease($share, $request->string('player')->toString());
         $expiry = $this->access->end($share, true)->min(now()->addMinutes(15));
-        if ($asset->storage_disk === 's3_concerts_legacy' || $this->stored->isLocal($asset->storage_disk)) {
+        if ($this->stored->usesStoredOriginal($asset) || $this->stored->isLocal($asset->storage_disk)) {
             return $this->stored->response($asset, expiresAt: $expiry);
         }
         $source = $this->resolve->execute($asset, false);
@@ -64,8 +64,9 @@ class ConcertFamilyDelivery
     {
         $video = $this->access->video($request, $share, $asset);
         abort_unless($share->concert->studio->family_downloads_enabled, 403, 'Downloads are not enabled for this studio’s family invitations.');
-        abort_unless(in_array($asset->storage_disk, ['s3_concerts', 's3_concerts_legacy'], true) || $this->stored->isLocal($asset->storage_disk), 503, 'Video delivery is temporarily unavailable. No download request was counted.');
-        abort_unless($asset->storage_disk !== 's3_concerts' || $this->stored->isLocal($asset->storage_disk) || $this->cloudFront->isConfigured(), 503, 'Video delivery is temporarily unavailable. No download request was counted.');
+        $this->stored->ensureAllowed($asset->storage_disk);
+        abort_unless($this->stored->usesStoredOriginal($asset) || in_array($asset->storage_disk, ['s3_concerts', 's3_concerts_legacy'], true) || $this->stored->isLocal($asset->storage_disk), 503, 'Video delivery is temporarily unavailable. No download request was counted.');
+        abort_unless($this->stored->usesStoredOriginal($asset) || $asset->storage_disk !== 's3_concerts' || $this->stored->isLocal($asset->storage_disk) || $this->cloudFront->isConfigured(), 503, 'Video delivery is temporarily unavailable. No download request was counted.');
         abort_unless(Storage::disk($asset->storage_disk)->exists($asset->storage_key), 404, 'This file is temporarily unavailable. No download request was counted.');
 
         return DB::transaction(function () use ($video, $share, $requestUuid) {
@@ -97,7 +98,7 @@ class ConcertFamilyDelivery
         abort_unless($share->concert->studio->family_downloads_enabled && $download->expires_at->isFuture(), 403);
         $name = $this->filenames->for($share->concert, $asset);
         $expiry = $this->access->end($share)->min($download->expires_at);
-        if ($asset->storage_disk === 's3_concerts_legacy' || $this->stored->isLocal($asset->storage_disk)) {
+        if ($this->stored->usesStoredOriginal($asset) || $this->stored->isLocal($asset->storage_disk)) {
             return $this->stored->response($asset, $name, $expiry);
         }
 

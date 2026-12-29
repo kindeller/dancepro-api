@@ -18,6 +18,7 @@
         const url = new URL(link.href, location.href);
         if (url.origin !== location.origin || url.pathname !== trackerPath) return null;
         const saved = readPosition();
+        if (saved && (new URL(saved.url, location.href).searchParams.get('kind') || 'concert') !== (url.searchParams.get('kind') || 'concert')) return null;
         if (saved) link.href = saved.url;
         return saved;
     };

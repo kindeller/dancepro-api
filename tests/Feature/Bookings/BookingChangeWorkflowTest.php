@@ -34,6 +34,7 @@ class BookingChangeWorkflowTest extends TestCase
 
     public function test_applying_a_request_updates_all_linked_records_and_retains_original_submission(): void
     {
+        $this->travelTo(now()->setDate(2026, 9, 1));
         Queue::fake();
         [$booking, , $staff, $customer] = $this->fixture();
         app(ApproveConcertBooking::class)->execute($booking, $staff, null);
@@ -72,6 +73,7 @@ class BookingChangeWorkflowTest extends TestCase
 
     public function test_request_cannot_be_completed_without_changes_or_against_another_booking(): void
     {
+        $this->travelTo(now()->setDate(2026, 9, 1));
         [$booking, , $staff, $customer] = $this->fixture();
         app(ApproveConcertBooking::class)->execute($booking, $staff, null);
         $booking->refresh()->load('items.schedulingEvent', 'items.venue');

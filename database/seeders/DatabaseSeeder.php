@@ -6,6 +6,7 @@ use App\Features\Concerts\Models\Concert;
 use App\Features\Studios\Models\Studio;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use RuntimeException;
 
 class DatabaseSeeder extends Seeder
 {
@@ -14,7 +15,9 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
+        if (! app()->environment(['local', 'testing'])) {
+            throw new RuntimeException('DatabaseSeeder contains fictional data and may only run locally or in tests.');
+        }
 
         User::factory()->create([
             'name' => 'Test User',

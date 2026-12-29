@@ -37,6 +37,7 @@ final class VideoUploadModel: ObservableObject {
   @Published var status = "Choose the video source folder for this event."
   @Published var error: String?
   @Published var busy = false
+  let mobilePreparation = MobileVideoPreparationModel()
   private let local: LocalEvent
   private var sourceAccess = false
   private var sourceKey: String { "competition-video-source-\(local.manifest.programme.eventUuid)" }
@@ -101,10 +102,36 @@ final class VideoUploadModel: ObservableObject {
         size: Int64(size)))
     }
     videos = found.sorted { $0.match.relativePath.localizedStandardCompare($1.match.relativePath) == .orderedAscending }
+    mobilePreparation.invalidateIfSourcesChanged(videos.map(\.url))
     status = "\(videos.count) finished video file\(videos.count == 1 ? "" : "s") found. Files changed in the last two minutes are skipped."
   }
 
+  @discardableResult
+  func prepareMobileVersions() async -> Bool {
+    guard !busy, let source else { return false }
+    busy = true; error = nil
+    defer { busy = false }
+    do {
+      guard !videos.isEmpty else { throw PreparationError.invalid("Scan for finished videos first.") }
+      try await mobilePreparation.prepare(videos.map(\.url), in: source)
+      status = mobilePreparation.status
+      return true
+    } catch {
+      self.error = error is CancellationError ? nil : error.localizedDescription
+      status = mobilePreparation.status
+      return false
+    }
+  }
+
   func upload(client: APIClient, roleUuid: String) async {
+    guard await prepareMobileVersions() else { return }
+    error = MobileVideoPreparationModel.pairedUploadMessage
+    status = "Both versions are ready locally. Upload is waiting for paired-video API support."
+  }
+
+  // Retained original transport for the paired contract integration; never used
+  // as a silent fallback by the new upload button.
+  func uploadOriginals(client: APIClient, roleUuid: String) async {
     guard !busy, !videos.isEmpty, let source else { return }
     busy = true
     error = nil
@@ -222,9 +249,11 @@ struct CompetitionVideoUploadView: View {
       HStack {
         Text(video.source?.path ?? "No source folder selected").lineLimit(2).textSelection(.enabled)
         Spacer()
-        Button("Choose Folder…") { Task { await video.chooseSource() } }
+        Button("Choose Folder…") { Task { await video.chooseSource() } }.disabled(video.busy)
         Button("Scan") { video.scan() }.disabled(video.source == nil || video.busy)
       }
+      MobileVideoPreparationPanel(model: video.mobilePreparation, busy: video.busy,
+        hasSource: video.source != nil, prepare: { await video.prepareMobileVersions() })
       List(video.videos) { file in
         HStack {
           Image(systemName: file.match.itemUuid == nil ? "exclamationmark.triangle" : "film")
@@ -245,7 +274,7 @@ struct CompetitionVideoUploadView: View {
           .font(.caption).foregroundStyle(.secondary)
         Spacer()
         if video.busy { ProgressView() }
-        Button("Upload Videos") { confirmBatch = true }
+        Button("Prepare & Upload Both") { confirmBatch = true }
         .buttonStyle(.borderedProminent).tint(.blue)
         .disabled(video.busy || video.videos.isEmpty)
       }
@@ -253,14 +282,14 @@ struct CompetitionVideoUploadView: View {
     .padding(24)
     .sheet(isPresented: $showRoles) { PhotographerSelectionView(model: review, refresh: refreshRoles) }
     .onDisappear { video.stopAccess() }
-    .confirmationDialog("Upload and complete this video batch?", isPresented: $confirmBatch) {
-      Button("Upload \(video.videos.count) Videos") {
+    .confirmationDialog("Prepare both versions of this video batch?", isPresented: $confirmBatch) {
+      Button("Prepare \(video.videos.count) Videos") {
         guard let role = review.photographerSelection?.selected?.roleUuid else { return }
         Task { await upload(video, role) }
       }
       Button("Cancel", role: .cancel) {}
     } message: {
-      Text("Confirm all clips for these routines are in the source folder. Files still being recorded are excluded. Put any incomplete routine on HOLD in Competition Videos before uploading.")
+      Text("Confirm all clips for these routines are in the source folder. Files still being recorded are excluded. Put any incomplete routine on HOLD in Competition Videos before uploading. The current server needs paired-video upload support before either version can be transferred.")
     }
     .task { await refreshRoles() }
   }

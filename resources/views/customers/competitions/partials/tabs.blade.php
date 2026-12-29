@@ -8,7 +8,7 @@
             .competition-tab:focus-visible { outline:3px solid #078bc4; outline-offset:-3px; }
             .competition-tab-icon { display:block; width:19px; height:19px; flex:0 0 19px; stroke:currentColor; stroke-width:1.8; fill:none; stroke-linecap:round; stroke-linejoin:round; }
             .competition-tab-logo { display:block; width:21px; height:21px; flex:0 0 21px; border-radius:4px; background:#fff; object-fit:contain; }
-            .competition-tab-count { display:inline-grid; min-width:20px; height:20px; place-items:center; border-radius:10px; background:#d7edf7; color:#07587d; font-size:11px; padding:0 5px; }
+            .competition-tab-count { display:inline-grid; min-width:20px; height:20px; place-items:center; border-radius:10px; background:var(--notification-red); color:#fff; font-size:11px; padding:0 5px; }
             .competition-selection-links { display:flex; flex:0 0 auto; gap:7px; margin-left:auto; padding-left:18px; }
             .competition-selection-links .competition-tab { min-height:42px; margin:3px 0 5px; border:1px solid #bfd0d8; border-radius:9px; background:#fff; }
             .competition-selection-links .competition-tab:hover,.competition-selection-links .competition-tab:focus-visible { border-color:#078bc4; background:#e7f7fe; }
@@ -39,21 +39,25 @@
         @endif
         <span>Whole Event</span>
     </a>
+    @if($hasDancerRoutines ?? true)
     <a class="competition-tab" href="{{ route($competitionTabRoutes['dancers'], $event) }}" @if($activeTab === 'dancers')aria-current="page"@endif>
         <svg class="competition-tab-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3.5"/><path d="M4.5 20c.5-4.3 3.2-6.5 7.5-6.5s7 2.2 7.5 6.5"/></svg>
         <span>My Dancers’ Routines</span>
     </a>
+    @endif
+    @if($hasStudioRoutines ?? true)
     <a class="competition-tab" href="{{ route($competitionTabRoutes['studios'], $event) }}" @if($activeTab === 'studios')aria-current="page"@endif>
         @if($studioLogoUrl)<img class="competition-tab-logo" src="{{ $studioLogoUrl }}" alt="">@else
             <svg class="competition-tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 10h1m4 0h1M9 14h1m4 0h1M10 21v-4h4v4"/></svg>
         @endif
         <span>My Studios’ Routines</span>
     </a>
+    @endif
     <a class="competition-tab" href="{{ route($competitionTabRoutes['improvisation'], $event) }}" @if($activeTab === 'improvisation')aria-current="page"@endif>
         <svg class="competition-tab-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4.5" r="2"/><path d="m10 9 3 2 3-1 3-3M13 11l-3 4-5 2m8-6 3 5 4 3M10 15l-1 6"/></svg>
         <span>Improvisation</span>
     </a>
-    @if($usesAccountSelections)<span class="competition-selection-links">@endif
+    @unless($usesAccountSelections)
     <a class="competition-tab" data-favourites-tab href="{{ $favouritesUrl }}" @if(!$usesAccountSelections && $activeTab === 'favourites')aria-current="page"@endif>
         <svg class="competition-tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.5c0 5-8.8 11-8.8 11s-8.8-6-8.8-11a4.6 4.6 0 0 1 8.8-1.8 4.6 4.6 0 0 1 8.8 1.8Z"/></svg>
         <span>Favourites</span>
@@ -64,5 +68,5 @@
         <span>Cart</span>
         @if(($cartCount ?? 0) > 0)<span class="competition-tab-count">{{ $cartCount }}</span>@endif
     </a>
-    @if($usesAccountSelections)</span>@endif
+    @endunless
 </nav>

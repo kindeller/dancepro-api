@@ -42,9 +42,12 @@ try {
     };
     $media = ['notifications' => collect(), 'selectionCounts' => ['favourites' => 0, 'cart' => 0], 'creditBalance' => 0,
         'dancers' => collect([$dancer]), 'studios' => collect([$studio]), 'availableEvents' => collect([$event]),
-        'videoYears' => collect([2026]), 'recommendations' => ['dancers' => [], 'studios' => []], 'mediaLibrary' => ['photos' => [], 'videos' => []], 'events' => []];
+        'videoYears' => collect([2026]), 'recommendations' => ['dancers' => [], 'studios' => []], 'mediaLibrary' => ['photos' => [], 'videos' => []], 'events' => [], 'galleryGroups' => collect()];
     $render('media', 'customers.media.index', $media + ['mediaTab' => 'events'], 'customer.media.index');
-    $render('purchases', 'customers.media.index', $media + ['mediaTab' => 'purchases'], 'customer.media.index');
+    $render('purchases', 'customers.media.index', $media + ['mediaTab' => 'gallery'], 'customer.media.index');
+    if (getenv('HELP_SCREENSHOT_MEDIA_ONLY')) {
+        return;
+    }
     $profile = app(CustomerMediaProfile::class)->editor($user);
     $profile['availableStudios'] = collect([$studio]);
     foreach (['studios', 'dancers', 'preferences'] as $tab) {

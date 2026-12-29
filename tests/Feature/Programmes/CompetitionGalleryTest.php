@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Programmes;
 
+use App\Features\Auth\Support\TokenAbility;
+use App\Features\CompetitionContacts\Models\CompetitionContact;
 use App\Features\Crew\Models\CrewRole;
 use App\Features\Customers\Models\CustomerCompetitionRegistration;
 use App\Features\Customers\Models\CustomerDancer;
@@ -10,7 +12,12 @@ use App\Features\Customers\Models\CustomerStudio;
 use App\Features\Customers\Services\CompetitionOrderCatalogue;
 use App\Features\Customers\Services\CustomerCompetitionAccess;
 use App\Features\Customers\Services\CustomerRecommendedMedia;
+use App\Features\Customers\Services\PhotoDeliveryUrls;
+use App\Features\Media\Models\MediaAsset;
+use App\Features\Media\Models\MediaCollection;
+use App\Features\Programmes\Models\CompetitionGallerySetting;
 use App\Features\Programmes\Models\CompetitionProgrammeAddition;
+use App\Features\Programmes\Models\CompetitionRoutineStudio;
 use App\Features\Programmes\Models\Programme;
 use App\Features\Programmes\Models\ProgrammePhotoContribution;
 use App\Features\Programmes\Models\ProgrammePhotoFile;
@@ -21,6 +28,9 @@ use App\Features\Studios\Models\Studio;
 use App\Features\Studios\Services\StudioMemberships;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -92,6 +102,21 @@ class CompetitionGalleryTest extends TestCase
         $this->get($this->url($f))->assertOk()->assertSee(route('admin.competition-gallery.index'), false);
         $this->actingAs(User::factory()->create(['type' => 'crew', 'is_admin' => false]));
         $this->get(route('admin.competition-gallery.index'))->assertForbidden();
+    }
+
+    public function test_gallery_access_settings_accept_short_codes_without_changing_internal_event_reference(): void
+    {
+        $f = $this->fixture();
+        $contact = CompetitionContact::create(['name' => 'Express Dance Challenge', 'code' => 'EDC', 'organiser_name' => 'Test organiser', 'organiser_email' => 'organiser@example.test', 'organiser_phone' => '0400000000']);
+        $f['event']->update(['competition_contact_id' => $contact->id, 'event_date' => '2026-11-06']);
+        $url = route('admin.competition-gallery.settings.update', $f['event']);
+        $this->post($url, ['action' => 'login_code', 'version' => 0, 'login_code' => 'edc'])->assertSessionHasNoErrors();
+        $setting = CompetitionGallerySetting::where('scheduling_event_id', $f['event']->id)->firstOrFail();
+        $this->assertTrue(Hash::check('EDC', $setting->login_code_hash));
+        $this->assertFalse(Hash::check('EDC1126', $setting->login_code_hash));
+        $this->assertSame('EDC1126', $f['event']->fresh()->eventCode());
+        $this->post($url, ['action' => 'login_code', 'version' => 1, 'login_code' => 'ED'])->assertSessionHasErrors('login_code');
+        $this->assertSame(1, $setting->fresh()->version);
     }
 
     public function test_gallery_title_is_independent_audited_and_protected_from_stale_updates(): void
@@ -221,11 +246,11 @@ class CompetitionGalleryTest extends TestCase
         $this->actingAs($customer);
         $url = route('customer.competitions.selections.store', $f['event']);
         $album = route('customer.competitions.show', ['schedulingEvent' => $f['event'], 'folder' => $f['item']]);
-        $this->get($album)->assertOk()->assertSee('All photos from this routine')
-            ->assertSee('Photos + video package')->assertSee('Individual photos')
-            ->assertSee('Individual video from this routine')->assertSee('Video available for cart when ready')->assertSee('$10')
+        $this->get($album)->assertOk()->assertDontSee('All photos from this routine')
+            ->assertSeeInOrder(['Individual photos', 'Individual video', 'Photo &amp; video package', 'Bulk discounts'], false)
+            ->assertSee('Best value')->assertDontSee('Video not yet available')->assertSee('$10')
             ->assertSee('data-start-selection="add"', false)->assertSee('data-start-selection="favourite"', false)
-            ->assertSee('data-tooltip="Add to cart · $40"', false)->assertSee('data-tooltip="Add to favourites"', false)
+            ->assertSee('data-tooltip="Add to cart · $45"', false)->assertSee('data-tooltip="Add to favourites"', false)
             ->assertSee('Add to cart · $10')->assertSee('gallery-viewer-photo-frame')
             ->assertSee('data-viewer-cart', false)->assertSee('data-viewer-favourite', false)
             ->assertDontSee('data-select-action', false)->assertSee("event.key === 'Escape'", false)
@@ -335,11 +360,17 @@ class CompetitionGalleryTest extends TestCase
         $this->readyForPreview($f);
         $f['event']->update(['logo_path' => 'events/test-logo.png']);
         $studio = Studio::factory()->create(['logo_path' => 'studios/test-logo.png']);
+        $snapshot = $f['plan']->snapshot;
+        $snapshot['nodes'][1]['title'] = 'Jazz Small Group 12 & Under';
+        $f['plan']->update(['snapshot' => $snapshot]);
+        CompetitionRoutineStudio::create(['scheduling_event_id' => $f['event']->id,
+            'item_uuid' => $f['item'], 'studio_id' => $studio->id]);
         $customer = User::factory()->customer()->create();
         CustomerCompetitionRegistration::create(['user_id' => $customer->id,
             'scheduling_event_id' => $f['event']->id, 'access_verified_at' => now()]);
         CustomerStudio::create(['user_id' => $customer->id, 'studio_id' => $studio->id,
             'access_verified_at' => now()]);
+        CustomerDancer::create(['user_id' => $customer->id, 'name' => 'Jessica Smith']);
         $this->actingAs($customer);
 
         $album = $this->get(route('customer.competitions.show', ['schedulingEvent' => $f['event'], 'folder' => $f['item']]))->assertOk();
@@ -348,11 +379,62 @@ class CompetitionGalleryTest extends TestCase
             ->assertSee('Whole Event')->assertSee('Favourites')->assertSee('Cart')
             ->assertSee($studio->logoUrl(), false)->assertSee($f['event']->crewLogoUrl(), false)
             ->assertSee('href="'.route('customer.competitions.show', $f['event']).'" aria-current="page"', false);
-        $album->assertSee(route('customer.media.favourites', ['focus_kind' => 'competition', 'focus_event' => $f['event']->uuid]))
-            ->assertSee(route('customer.media.cart', ['focus_kind' => 'competition', 'focus_event' => $f['event']->uuid]));
+        $album->assertSee(route('customer.media.favourites'))
+            ->assertSee(route('customer.media.cart'));
         $this->get(route('customer.competitions.favourites', $f['event']))->assertRedirect(
             route('customer.media.favourites', ['focus_kind' => 'competition', 'focus_event' => $f['event']->uuid])
         );
+    }
+
+    public function test_competition_tabs_hide_empty_personal_routines_per_event_and_live_release(): void
+    {
+        Storage::fake('local');
+        $f = $this->fixture();
+        $this->photo($f, 'competition-photographer-p1');
+        $this->readyForPreview($f);
+        $customer = User::factory()->customer()->create();
+        CustomerCompetitionRegistration::create(['user_id' => $customer->id,
+            'scheduling_event_id' => $f['event']->id, 'access_verified_at' => now()]);
+        $dancer = CustomerDancer::create(['user_id' => $customer->id, 'name' => 'Someone Else']);
+        $studio = Studio::factory()->create(['name' => 'Test Dance Studio']);
+        $membership = CustomerStudio::create(['user_id' => $customer->id, 'studio_id' => $studio->id,
+            'membership_confirmed_at' => now()]);
+        $url = route('customer.competitions.show', $f['event']);
+        $dancerLink = 'href="'.route('customer.competitions.dancers', $f['event']).'"';
+        $studioLink = 'href="'.route('customer.competitions.studios', $f['event']).'"';
+        $this->actingAs($customer);
+        $this->get($url)->assertOk()->assertSee('Whole Event')->assertSee('Improvisation')
+            ->assertDontSee($dancerLink, false)->assertDontSee($studioLink, false);
+
+        $dancer->update(['programme_names' => ['Jessica Smith']]);
+        $this->get($url)->assertOk()->assertSee($dancerLink, false)->assertDontSee($studioLink, false);
+        $snapshot = $f['plan']->snapshot;
+        $snapshot['nodes'][1]['title'] = 'Jazz Small Group 12 & Under';
+        $f['plan']->update(['snapshot' => $snapshot]);
+        CompetitionRoutineStudio::create(['scheduling_event_id' => $f['event']->id,
+            'item_uuid' => $f['item'], 'studio_id' => $studio->id]);
+        $this->get($url)->assertOk()->assertSee($dancerLink, false)->assertSee($studioLink, false);
+        $dancer->update(['programme_names' => []]);
+        $this->get($url)->assertOk()->assertDontSee($dancerLink, false)->assertSee($studioLink, false);
+        $membership->update(['membership_confirmed_at' => null]);
+        $this->get($url)->assertOk()->assertDontSee($studioLink, false);
+        $membership->update(['access_verified_at' => now()]);
+        $dancer->update(['programme_names' => ['Jessica Smith']]);
+        $this->readyForPreview($f, false);
+        $this->get($url)->assertOk()->assertDontSee($dancerLink, false)->assertDontSee($studioLink, false);
+        $this->readyForPreview($f);
+        $other = $this->fixture();
+        $this->photo($other, 'competition-photographer-p1');
+        $this->readyForPreview($other);
+        $snapshot = $other['plan']->snapshot;
+        $snapshot['nodes'][2]['title'] = 'Unrelated Dancer';
+        $other['plan']->update(['snapshot' => $snapshot]);
+        CustomerCompetitionRegistration::create(['user_id' => $customer->id,
+            'scheduling_event_id' => $other['event']->id, 'access_verified_at' => now()]);
+        $this->actingAs($customer)->get(route('customer.competitions.show', $other['event']))->assertOk()
+            ->assertDontSee('href="'.route('customer.competitions.dancers', $other['event']).'"', false)
+            ->assertDontSee('href="'.route('customer.competitions.studios', $other['event']).'"', false);
+        $this->get($url)->assertOk()->assertSee($dancerLink, false)->assertSee($studioLink, false);
     }
 
     public function test_ready_competition_photos_enter_an_idempotent_private_order_catalogue(): void
@@ -380,6 +462,46 @@ class CompetitionGalleryTest extends TestCase
         }
     }
 
+    public function test_remote_competition_originals_can_be_catalogued_without_local_original_copies(): void
+    {
+        Storage::fake('local');
+        Storage::fake('remote-photos');
+        config(['filesystems.disks.remote-photos.driver' => 's3']);
+        $f = $this->fixture();
+        $photo = $this->photo($f, 'competition-photographer-p1');
+        $bytes = Storage::disk('local')->get($photo->storage_key);
+        Storage::disk('remote-photos')->put($photo->storage_key, $bytes);
+        Storage::disk('local')->delete($photo->storage_key);
+        $photo->update(['storage_disk' => 'remote-photos']);
+        $this->readyForPreview($f);
+
+        $catalogue = app(CompetitionOrderCatalogue::class)->readyRoutine($f['event'], $f['item']);
+        $this->assertSame('remote-photos', $catalogue['collection']->storage_disk);
+        $this->assertSame('remote-photos', $catalogue['assets']->first()->storage_disk);
+        Storage::disk('local')->assertExists($catalogue['assets']->first()->thumbnail_storage_key);
+        $this->assertSame($bytes, Storage::disk('remote-photos')->get($photo->storage_key));
+    }
+
+    public function test_catalogue_does_not_reassign_an_original_already_attached_to_another_album(): void
+    {
+        Storage::fake('local');
+        $f = $this->fixture();
+        $photo = $this->photo($f, 'competition-photographer-p1');
+        $this->readyForPreview($f);
+        $album = MediaCollection::factory()->create();
+        $asset = MediaAsset::factory()->create([
+            'media_collection_id' => $album->id, 'storage_disk' => $photo->storage_disk,
+            'storage_key' => $photo->storage_key,
+        ]);
+        try {
+            app(CompetitionOrderCatalogue::class)->readyRoutine($f['event'], $f['item']);
+            $this->fail('Conflicting photo identity must be rejected.');
+        } catch (HttpException $exception) {
+            $this->assertSame(409, $exception->getStatusCode());
+        }
+        $this->assertSame($album->id, $asset->fresh()->media_collection_id);
+    }
+
     public function test_improvisation_view_lists_only_ready_matching_routines_for_registered_customers(): void
     {
         Storage::fake('local');
@@ -400,7 +522,34 @@ class CompetitionGalleryTest extends TestCase
         $this->get($list)->assertOk()->assertSee('No ready improvisation routines yet')->assertDontSee($album, false);
     }
 
-    public function test_recommended_routine_is_visible_before_event_login_but_full_gallery_stays_locked(): void
+    public function test_mobile_improvisation_reuses_ready_web_routines_and_cover_access(): void
+    {
+        Storage::fake('local');
+        $f = $this->fixture();
+        $photo = $this->photo($f, 'competition-photographer-p1');
+        $this->readyForPreview($f);
+        $snapshot = $f['plan']->snapshot;
+        $snapshot['nodes'][1]['title'] = 'Improvisation 12 & Under';
+        $f['plan']->update(['snapshot' => $snapshot]);
+        $customer = User::factory()->customer()->create();
+        $customer->customerProfile()->create(['registration_source' => 'mobile', 'terms_accepted_at' => now(), 'privacy_accepted_at' => now(), 'policy_version' => config('customer.policy_version')]);
+        Auth::forgetGuards();
+        $this->withToken($customer->createToken('customer-mobile:test', [TokenAbility::CustomerMobile->value])->plainTextToken);
+        $path = route('api.v1.customer.competitions.improvisation', $f['event']);
+        $this->getJson($path)->assertForbidden();
+        $this->getJson('/api/v1/customer/media')->assertOk()->assertJsonPath('data.available_competitions.0.thumbnail_url', null);
+        CustomerCompetitionRegistration::create(['user_id' => $customer->id, 'scheduling_event_id' => $f['event']->id, 'access_verified_at' => now()]);
+        $cover = app(PhotoDeliveryUrls::class)->competition($f['event'], $photo->uuid, 'cover');
+        $this->getJson($path)->assertOk()->assertJsonCount(1, 'data.routines')->assertJsonPath('data.routines.0.uuid', $f['item'])
+            ->assertJsonPath('data.routines.0.day_uuid', $f['day'])->assertJsonPath('data.routines.0.section_uuid', $f['section'])
+            ->assertJsonPath('data.routines.0.thumbnail_url', $cover)->assertJsonPath('data.ordering', 'programme');
+        $this->getJson('/api/v1/customer/media')->assertOk()->assertJsonPath('data.available_competitions.0.thumbnail_url', $cover);
+        $this->readyForPreview($f, false);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.routines', []);
+        $this->getJson('/api/v1/customer/media')->assertOk()->assertJsonPath('data.available_competitions.0.thumbnail_url', null);
+    }
+
+    public function test_recommended_event_card_is_visible_before_event_login_but_full_gallery_stays_locked(): void
     {
         Storage::fake('local');
         $f = $this->fixture();
@@ -410,7 +559,7 @@ class CompetitionGalleryTest extends TestCase
         CustomerDancer::create(['user_id' => $customer->id, 'name' => 'Jessica Smith']);
         $this->actingAs($customer);
         $thumbnail = route('customer.media.recommendations.thumbnail', ['schedulingEvent' => $f['event'], 'item' => $f['item'], 'photo' => $photo->uuid]);
-        $this->get(route('customer.media.index'))->assertOk()->assertSee('03 Jessica Smith')
+        $this->get(route('customer.media.index'))->assertOk()->assertSee($f['event']->name)->assertDontSee('03 Jessica Smith')
             ->assertSee('Add event login to view')->assertSee($thumbnail, false);
         $this->get($thumbnail)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
         $this->get(route('customer.competitions.show', ['schedulingEvent' => $f['event'], 'folder' => $f['item']]))->assertForbidden();
@@ -418,6 +567,66 @@ class CompetitionGalleryTest extends TestCase
         $this->readyForPreview($f, false);
         $this->actingAs($customer)->get($thumbnail)->assertNotFound();
         $this->get(route('customer.media.index'))->assertOk()->assertDontSee('03 Jessica Smith');
+    }
+
+    public function test_recommendations_group_events_and_filter_ready_routines_with_overlap_deduplicated(): void
+    {
+        Storage::fake('local');
+        $f = $this->fixture();
+        $snapshot = $f['plan']->snapshot;
+        $snapshot['nodes'][1]['title'] = 'Jazz Group';
+        $ids = [$f['item'], (string) Str::uuid(), (string) Str::uuid(), (string) Str::uuid()];
+        foreach ([1 => 'Jessica Smith Duo', 2 => 'Studio Team', 3 => 'Other Routine'] as $index => $title) {
+            $snapshot['nodes'][] = ['uuid' => $ids[$index], 'kind' => 'item', 'number' => (string) ($index + 3),
+                'title' => $title, 'parent_uuid' => $f['section']];
+        }
+        $f['plan']->update(['snapshot' => $snapshot]);
+        foreach ($ids as $id) {
+            $routine = array_replace($f, ['item' => $id]);
+            $this->photo($routine, 'competition-photographer-p1');
+            $this->readyForPreview($routine);
+        }
+        $studio = Studio::factory()->create(['name' => 'Recommended Studio']);
+        foreach ([$ids[0], $ids[2]] as $id) {
+            CompetitionRoutineStudio::create(['scheduling_event_id' => $f['event']->id,
+                'item_uuid' => $id, 'studio_id' => $studio->id]);
+        }
+        $customer = User::factory()->customer()->create();
+        CustomerDancer::create(['user_id' => $customer->id, 'name' => 'Jessica Smith']);
+        CustomerStudio::create(['user_id' => $customer->id, 'studio_id' => $studio->id, 'access_verified_at' => now()]);
+        File::ensureDirectoryExists(storage_path('app/browser-qa'));
+        $locked = $this->actingAs($customer)->get(route('customer.media.index'))->assertOk()
+            ->assertSee('data-recommendation-filter="studios"', false);
+        File::put(storage_path('app/browser-qa/recommended-events-locked.html'), $locked->getContent());
+        CustomerCompetitionRegistration::create(['user_id' => $customer->id, 'scheduling_event_id' => $f['event']->id, 'access_verified_at' => now()]);
+        $service = app(CustomerRecommendedMedia::class);
+        $cards = $service->eventCards($service->forUser($customer));
+        foreach (['all', 'dancers', 'studios'] as $filter) {
+            $this->assertCount(1, $cards[$filter]);
+        }
+        $response = $this->actingAs($customer)->get(route('customer.media.index'))->assertOk()
+            ->assertSee('recommended-all-tab')->assertSee('My dancers')->assertSee('My studio')->assertDontSee('03 Jessica Smith');
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        foreach (['all', 'dancers', 'studios'] as $filter) {
+            $this->assertSame(1, $xpath->query('//*[@id="recommended-'.$filter.'"]//*[@data-recommended-event]')->length);
+        }
+        foreach (['all' => array_slice($ids, 0, 3), 'dancers' => array_slice($ids, 0, 2), 'studios' => [$ids[0], $ids[2]]] as $filter => $expected) {
+            $page = $this->get(route('customer.competitions.recommended', ['schedulingEvent' => $f['event'], 'filter' => $filter]))->assertOk();
+            $this->assertEqualsCanonicalizing($expected, array_column($service->forEvent($customer, $f['event'], $filter)['routines'], 'uuid'));
+            foreach ($ids as $id) {
+                $link = route('customer.competitions.show', ['schedulingEvent' => $f['event'], 'folder' => $id]);
+                in_array($id, $expected, true) ? $page->assertSee($link, false) : $page->assertDontSee($link, false);
+            }
+            if ($filter === 'all') {
+                File::ensureDirectoryExists(storage_path('app/browser-qa'));
+                File::put(storage_path('app/browser-qa/recommended-routines.html'), $page->getContent());
+            }
+        }
+        File::put(storage_path('app/browser-qa/recommended-events.html'), $response->getContent());
+        $this->getJson(route('customer.competitions.recommended', ['schedulingEvent' => $f['event'], 'filter' => 'invalid']))->assertUnprocessable();
+        $this->actingAs(User::factory()->customer()->create())->get(route('customer.competitions.recommended', $f['event']))->assertForbidden();
     }
 
     public function test_studio_recommendations_do_not_require_event_code_but_photos_and_videos_do(): void
@@ -614,6 +823,21 @@ class CompetitionGalleryTest extends TestCase
         $this->get($this->url($f, $f['section']))->assertOk()->assertSeeInOrder(['03 Jessica Smith', '10 Late competitor']);
         $this->get($this->url($f, $f['item']))->assertOk()->assertSee('No verified photos uploaded');
         $this->get($this->url($f, $f['day']))->assertNotFound();
+    }
+
+    public function test_undated_programme_days_keep_printed_labels_and_order(): void
+    {
+        $f = $this->fixture(true);
+        $snapshot = $f['plan']->snapshot;
+        foreach ($snapshot['nodes'] as &$node) {
+            if ($node['kind'] === 'day') {
+                unset($node['date']);
+            }
+        }
+        unset($node);
+        $f['plan']->update(['snapshot' => $snapshot]);
+        $f['revision']->update(['snapshot' => $snapshot]);
+        $this->get($this->url($f))->assertOk()->assertSeeInOrder(['01 Friday', '02 Saturday']);
     }
 
     public function test_multiple_days_and_breadcrumbs_match_capture_layout(): void

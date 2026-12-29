@@ -12,10 +12,18 @@ use Illuminate\Validation\ValidationException;
 
 class CreateStudioBookingChange
 {
+    public function canRequest(SchedulingEvent $event): bool
+    {
+        return ! $event->cancelled_at && (! $event->event_date || $event->event_date->toDateString() > today()->toDateString());
+    }
+
     public function execute(SchedulingEvent $event, User $requestedBy, array $data): StudioBookingChangeRequest
     {
         if ($event->cancelled_at) {
             throw ValidationException::withMessages(['booking' => 'This event has been cancelled and cannot receive a change request.']);
+        }
+        if (! $this->canRequest($event)) {
+            throw ValidationException::withMessages(['booking' => 'Booking changes close on the event date and remain closed afterwards.']);
         }
         $data = isset($data['booking']) ? $this->bookingChanges($event, $data) : $data;
 

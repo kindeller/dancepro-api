@@ -41,7 +41,7 @@ class CustomerEvents
         $grants = $this->concertAccess->grants($user)->with('concert.studio', 'concert.bookingItem')->get();
         foreach ($grants as $grant) {
             $concert = $grant->concert;
-            if (! $concert || ! $concert->isPubliclyAvailable() || ! $this->concertAccess->matches($grant, $concert)) {
+            if (! $concert || ! $concert->hasReleasedVideo() || ! $this->concertAccess->matches($grant, $concert)) {
                 continue;
             }
             $key = 'concert:'.$concert->id;

@@ -1,4 +1,4 @@
-@props(['title', 'image' => null, 'logo' => false, 'subtitle' => null, 'href' => null, 'action' => 'View gallery'])
+@props(['title', 'image' => null, 'logo' => false, 'subtitle' => null, 'href' => null, 'action' => 'View gallery', 'unseen' => false])
 
 @if($href)
 <a {{ $attributes->class(['card', 'gallery-navigation-card', 'gallery-hover-card']) }} href="{{ $href }}">
@@ -6,6 +6,7 @@
 <article {{ $attributes->class(['card', 'gallery-navigation-card', 'gallery-hover-card']) }}>
 @endif
     <div class="gallery-nav-image {{ $logo ? 'is-logo' : '' }}">
+        @if($unseen)<x-recommendation-badge :count="1" :dot="true" :overlay="true" />@endif
         @if($image)<img src="{{ $image }}" alt="" loading="lazy">
         @else<span aria-hidden="true">{{ mb_substr($title, 0, 1) }}</span>@endif
     </div>

@@ -35,9 +35,9 @@ class AdminTopPics
 
     public function counts(): Builder
     {
-        return $this->files()->selectRaw('galleries.scheduling_event_id, COUNT(*) as top_pic_count,
+        return $this->files()->join('crew_roles as top_pic_roles', 'top_pic_roles.id', '=', 'contributions.crew_role_id')->selectRaw('galleries.scheduling_event_id, COUNT(*) as top_pic_count,
             COALESCE(MAX(CASE WHEN programme_photo_files.id = galleries.top_pic_cover_photo_id
-                THEN programme_photo_files.uuid END), MIN(programme_photo_files.uuid)) as cover_uuid')
+                THEN programme_photo_files.uuid END), MIN(CASE WHEN top_pic_roles.code LIKE ? THEN programme_photo_files.uuid END), MIN(programme_photo_files.uuid)) as cover_uuid', ['%-p1'])
             ->groupBy('galleries.scheduling_event_id');
     }
 

@@ -38,6 +38,9 @@
 @endpush
 
 @section('content')
+@if($trackerBar ?? null) @include('admin.tracking._task-bar', ['bar' => $trackerBar]) @endif
+@include('admin.tracking._photo-workspace-tabs', ['photoEvent' => $event, 'photoTab' => 'gallery'])
+
 @include('admin.media._backend-gallery-styles')
 <x-admin.gallery-heading title="Albums" :studio="$event->studio" :event="$event" :release="true"
     description="Open an album to view its photos. Use the settings cog to edit its title, order or cover."

@@ -213,7 +213,7 @@ class BookingDeliveryConnectionsTest extends TestCase
         Mail::assertSent(ConcertTrackerMessage::class, 1);
     }
 
-    public function test_hub_shows_current_photo_and_video_codes_only_to_studio_managers(): void
+    public function test_hub_shows_photo_and_released_video_codes_only_to_studio_hub_accounts(): void
     {
         [$booking, $studio, $staff, $customer] = $this->fixture();
         app(ApproveConcertBooking::class)->execute($booking, $staff, null);

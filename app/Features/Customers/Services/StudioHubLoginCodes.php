@@ -4,6 +4,7 @@ namespace App\Features\Customers\Services;
 
 use App\Features\Concerts\Models\Concert;
 use App\Features\Studios\Models\Studio;
+use App\Shared\Support\MediaAccessCode;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Hash;
@@ -45,6 +46,6 @@ class StudioHubLoginCodes
             $code = null;
         }
 
-        return ['label' => $label, 'value' => filled($code) && Hash::check($code, $model->{$hashField}) ? $code : null];
+        return ['label' => $label, 'value' => filled($code) && (Hash::check($code, $model->{$hashField}) || Hash::check(MediaAccessCode::normalize($code), $model->{$hashField})) ? $code : null];
     }
 }

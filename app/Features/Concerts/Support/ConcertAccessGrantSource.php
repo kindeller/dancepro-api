@@ -10,4 +10,5 @@ enum ConcertAccessGrantSource: string
     case Order = 'order';
     case LegacyImport = 'legacy_import';
     case AdminSupport = 'admin_support';
+    case StudioHub = 'studio_hub';
 }

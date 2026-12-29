@@ -7,6 +7,7 @@ use App\Features\Customers\Models\CustomerSupportMessage;
 use App\Features\Customers\Models\GuestGalleryAccess;
 use App\Features\Customers\Models\GuestGalleryRegistration;
 use App\Features\Customers\Models\GuestStudioSubscription;
+use App\Features\Customers\Models\MediaAccessCodeFailure;
 use App\Features\Families\Models\CustomerFamily;
 use App\Features\Families\Models\CustomerFamilyMember;
 use App\Models\User;
@@ -33,6 +34,7 @@ class CustomerPrivacyData
             $data[$table] = DB::table($table)->where('user_id', $customer->id)->get()
                 ->map(fn ($row) => collect((array) $row)->except(['session_identifier', 'storage_key', 'storage_disk', 'fingerprint', 'deduplication_key'])->all())->all();
         }
+        $data['media_access_code_failures'] = MediaAccessCodeFailure::where('user_id', $customer->id)->get()->map(fn ($failure) => $failure->makeVisible('entered_code')->toArray())->all();
         $data['family_membership'] = CustomerFamilyMember::where('user_id', $customer->id)->get()->toArray();
         $data['managed_family'] = CustomerFamily::where('manager_user_id', $customer->id)->with('members')->get()->toArray();
         $data['customer_support_messages'] = CustomerSupportMessage::whereHas('conversation', fn ($query) => $query->where('user_id', $customer->id))->get()->map(fn ($message) => ['uuid' => $message->uuid, 'direction' => $message->direction, 'body' => $message->body, 'sent_at' => $message->sent_at, 'attachment_name' => data_get($message->attachment, 'name')])->all();
@@ -57,6 +59,7 @@ class CustomerPrivacyData
     /** Redact account/contact records, preserving order amounts and media identities. */
     public function redact(User $customer, string $anonymousEmail): void
     {
+        MediaAccessCodeFailure::where('user_id', $customer->id)->delete();
         CustomerFamily::where('manager_user_id', $customer->id)->delete();
         CustomerFamilyMember::where('user_id', $customer->id)->orWhere('email', $customer->email)->delete();
         ConcertFamilyShare::where('user_id', $customer->id)

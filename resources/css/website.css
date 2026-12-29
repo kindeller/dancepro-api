@@ -80,7 +80,7 @@
 .website-public .web-crew-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:28px}.website-public .web-bio{border-top:1px solid #c4d2dc;padding-top:22px}
 .website-public .web-bio h3{font-size:23px;margin:18px 0 16px}.website-public .web-bio p{font-size:14px;line-height:1.8;white-space:pre-line;color:#42545f}
 .website-public .web-bio-mark{background:#e1edf3;color:#336581;width:100%;height:180px;display:grid;place-items:center;font-size:48px;font-weight:850;letter-spacing:-.08em;margin-bottom:20px}
-.website-public .website-avatar{width:100%;height:240px;object-fit:cover;margin-bottom:20px}.website-public .website-placeholder-label{background:#fff0c2;font-size:11px;color:#705315;padding:5px 8px}
+.website-public .website-avatar{display:block;width:180px;height:180px;max-width:100%;aspect-ratio:1;border-radius:50%;object-fit:cover;margin-bottom:24px;border:4px solid #fff;box-shadow:0 0 0 1px #c4d2dc}.website-public .website-placeholder-label{background:#fff0c2;font-size:11px;color:#705315;padding:5px 8px}
 .website-public .website-preview{padding:15px;background:#fff0c2;text-align:center;color:#4e3800}
 .website-public .help-search{padding:22px;background:#fff;border:1px solid #dbe5e9}.website-public .help-search button{background:#031c40;color:#fff;border:0;padding:12px 22px;cursor:pointer}
 .website-public .article-groups{gap:45px}.website-public .help-article{box-shadow:none;border-radius:3px}.website-public .help-article summary{padding:22px}.website-public .article-content{line-height:1.8}

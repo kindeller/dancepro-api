@@ -15,7 +15,8 @@ class ConcertTrackerRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'view' => ['nullable', Rule::in(['date', 'studio'])],
+            'kind' => ['nullable', Rule::in(['concert', 'competition'])],
+            'view' => ['nullable', Rule::in(['date', 'studio', 'organiser'])],
             'year' => ['nullable', 'integer', 'between:2000,2100'],
             'phase' => ['nullable', Rule::in(['booking', 'preparation', 'editing', 'completion', 'all'])],
             'attention' => ['nullable', 'boolean'],

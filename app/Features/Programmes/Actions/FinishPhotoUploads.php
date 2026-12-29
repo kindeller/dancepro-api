@@ -20,6 +20,10 @@ class FinishPhotoUploads
 
     public function execute(SchedulingEvent $event, User $user, array $input): array
     {
+        if (isset($input['section_uuid'])) {
+            return app(FinishCompetitionSectionUploads::class)->execute($event, $user, $input);
+        }
+
         return DB::transaction(function () use ($event, $user, $input): array {
             // Same lock order as registration and receipt: later reservations reopen
             // completion only after this transaction has finished.
@@ -30,7 +34,7 @@ class FinishPhotoUploads
             abort_if($gallery && $gallery->programme_upload_plan_id !== $plan->id, 409, 'This event uses a different working programme. Completion has not been recorded.');
             $person = collect($this->photographers->forEvent($event)['roles'])->first(fn ($entry) => $entry['role_uuid'] === $input['role_uuid']);
             abort_unless($person && $person['media_type'] === 'photo', 409, 'Choose a photo role configured for this event.');
-            $items = array_keys($this->scope->items($plan, $person));
+            $items = array_keys($this->scope->items($plan, $person, $event));
             abort_if($items === [], 409, 'No programme items match this photographer’s shifts.');
             // Includes empty items once per role, without repetitive folder prompts.
             $links = $this->register->execute($event, $user, $input + ['item_uuids' => $items]);

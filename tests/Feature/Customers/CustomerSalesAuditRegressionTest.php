@@ -18,6 +18,7 @@ use App\Features\Orders\Models\OrderRefund;
 use App\Features\Payments\Models\CustomerMediaNotification;
 use App\Features\Payments\Notifications\CustomerMediaEmail;
 use App\Features\Payments\Services\CustomerMediaNotifications;
+use App\Features\Reporting\Services\EventRevenueReport;
 use App\Features\Reporting\Services\MediaSalesReport;
 use App\Features\Scheduling\Models\SchedulingEvent;
 use App\Features\Studios\Models\Studio;
@@ -77,6 +78,10 @@ class CustomerSalesAuditRegressionTest extends TestCase
         $this->assertSame(1500, $report['summary']['refunds']);
         $this->assertSame(3000, $report['summary']['net_receipts']);
         $this->assertSame(4500, $report['products']->sum('sales'));
+        $revenue = app(EventRevenueReport::class)->report(['kind' => 'competition']);
+        $this->assertSame(3000, $revenue['totals']['actual']);
+        $this->assertSame(1500, $revenue['totals']['refunds']);
+        $this->assertSame(0, $revenue['unallocated_media']);
         $this->assertFalse($report['events']['rows']->contains('uuid', $concert->uuid));
         $metrics = app(CustomerAccountIntelligence::class)->metrics($customer);
         $this->assertSame(1, $metrics['order_count']);

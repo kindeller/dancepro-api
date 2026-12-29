@@ -155,7 +155,48 @@ Customers can:
 
 Extra features within the same customer website and app for authorised studio directors.
 
+### Competition codes
+
+Owner clarification, 3 October 2026: media access code **EDC** is customer-facing;
+competition code **EDC1126** is the internal event reference formed from the
+access-code prefix, event month and two-digit year. Preserve existing media
+folder/reference names. Every event of the same franchise shares one media access code, including
+future events. It defaults to the saved franchise prefix; replacements are
+hashed centrally. Access codes support three characters and remain
+case-insensitive. Customer registrations remain event-scoped.
+
 ### Tracker
+
+Owner decision, 2 October 2026: the entry point is **Event tracker**, with a
+Concert/Competition toggle. Competition outcomes derive from existing records
+rather than a second manual checklist. Finance remains a live recorded-figure
+summary and is not proof of external expense/payment completion. Individual
+competition tasks use the concert-style tracker bar and eight navigation tabs.
+Crew and Follow-ups have dedicated pages; other tasks keep their existing
+workspaces. Due dates, task responsibility and follow-up notes are optional
+administrative fields; completion remains automatic. See the
+[workflow decision](../decisions/Event-Tracker-Competition-Workflow.md).
+
+Owner decision, 3 October 2026: apply shared tracker/workspace improvements to
+both Competition and Concert, preserving their completion and release rules.
+Use phase/task navigation, visible source progress, contextual next actions and
+shared crew/photo/follow-up layouts. Competition videos can be completed by an
+administrator only after the current plan's files are verified and matched.
+Concert studio-file approval in 2.5 and delivery names/order in 3.4 stay separate,
+with direct links both ways. Reminder resolution does not complete source work;
+concert invoice settlement remains separate from informational event revenue.
+See [Event tracker handbook](../handbook/Event-Tracker.md#shared-workspaces--3-october-2026).
+
+Owner decision, 3 October 2026: competition guest registrations receive a warm
+opening email on the first ready section containing verified photos. Account
+holders use unseen recommended-routine badges instead. Mark routines seen only
+when visible, preserving support Act as read state. The whole registered event
+remains available from My Events. Final Guest/Account/Organiser messages use an
+admin review/send task after the event has ended and all required media is ready;
+the organiser receives event access/account QR, share wording and private Top Pics
+with licence information. Promo artwork follows later. Incomplete earlier sections
+are flagged with missing photographer roles when later sections are ready. See
+[Competition release communications](../decisions/Competition-Release-Communications.md).
 
 A separate top-level overview across modules, showing what is complete, outstanding, waiting or overdue, with direct links to the relevant work.
 
@@ -437,7 +478,18 @@ An admin must be able to resolve legitimate exceptions.
 
 Empty folders should not create repetitive crew confirmation steps.
 
-A role-level **Upload Complete** action confirms completion once its uploads are verified. It must not release concert galleries or override video HOLDs.
+For competitions, **Ready + Upload** closes the selected section's upload batch
+for that role after all reserved photos are verified. The uploader saves the
+reservation identities before transfer, confirms sections independently as they
+finish, and retries pending confirmations after Pause/restart. The server checks
+all reserved section/role files, including other Macs and earlier attempts; merely
+receiving a photo never completes a section. Other sections remain outstanding.
+New reservations reopen completed contributions. Missing P1/P2 still blocks release.
+
+The role-level **Finished entire event** action (previously labelled Upload Complete)
+confirms that role has finished the whole competition, including empty items. It
+is not needed to release individual ready sections. It must not release concert
+galleries or override video HOLDs.
 
 If additional files are later added, the system must make the renewed work visible.
 
@@ -632,7 +684,13 @@ Competition event → day → section → competitor/routine album.
 
 One competitor performing one routine is the purchasing unit.
 
-Improvisation is treated like other routines but may lack useful competitor or studio names.
+Owner clarification, 2 October 2026: each improvisation section has one shared
+routine/album, numbered `1` and titled `Improvisation`, rather than individual
+competitors. Programme extraction supplies it even when no entrants are printed
+and does not split printed improvisation entrants into separate albums. The
+capture folder within its numbered section is `01 Improvisation`, following the
+owner's subsequent clarification that single-digit competition folder numbers
+use a leading zero. Printed/programme numbers remain unchanged.
 
 Customers need:
 
@@ -798,6 +856,17 @@ Protect previews without claiming screenshots can be made impossible. Do not rel
 
 Choose preview dimensions, processing and caching after quality and cost testing.
 
+Owner-approved photo processing update (8 October 2026): the native uploader
+prepares unchanged-original packages with watermarked 1600-edge previews,
+480-edge thumbnails and P1 Top Pic 600-edge branded covers (crop 3:2 before
+branding). P2 prepares no initial covers. Current profiles/artwork come from the
+backend, which verifies packages and keeps later regeneration/manual choices.
+Verified generated local versions are cleaned after receipt acknowledgement;
+originals and small receipts remain. See the prepared-photo decision/handbook.
+Paired video processing transport remains separate from this implemented photo
+flow; production provider/operator rehearsals remain outstanding.
+
+
 ---
 
 ## 15. Concert video access and approval
@@ -846,8 +915,12 @@ photo archive workflows.
 
 ### Access periods
 
-- Streaming: six months.
-- Downloads: 12 months.
+- Streaming: six months (advertised deadline).
+- Downloads: 12 months (advertised deadline).
+- Concert access ends at 11:59pm seven calendar days after each advertised date,
+  in Australia/Perth time. Family release emails show dates only. The buffer
+  also applies to an earlier concert availability cutoff; it does not extend
+  invitation durations, manual account restrictions or revoked access.
 - Downloaded/offline copies remain usable indefinitely.
 - Customers are encouraged to download and keep the videos.
 
@@ -1122,6 +1195,16 @@ Prefer complete-order downloads so customers do not accidentally leave media beh
 
 Use temporary download packages where appropriate rather than storing permanent duplicate ZIPs unnecessarily.
 
+Owner clarification (1 October 2026): completed photo orders offer background-prepared
+ZIP parts no larger than 1 GB for more than ten ready photos; ten or fewer use
+individual downloads. The original purchased bytes remain unchanged. Show that
+media is saved in My Media, with actual download deadlines and a choice to download
+now or return later. Concert videos retain individual/multiple-file downloads. Order
+review keeps the cart item details, a Back to cart/discount reminder and a paid-order
+tax invoice download. Invoice item lines show only product type, quantity and price;
+matching products at the same unit price are combined. See
+`docs/decisions/Order-Photo-ZIP-Downloads.md`.
+
 The app should provide optional automatic local saving, controlled in the profile/device settings because phone storage is limited.
 
 A customer may already have downloaded on a laptop and not want automatic phone copies.
@@ -1169,6 +1252,8 @@ Concert confirmation event details show the submitted reserved row and seat numb
 - Each event has one current programme. A replacement keeps the earlier submission in its audit history rather than silently deleting it.
 - The upload screen asks the studio for a PDF programme, but accepts other document, image and archive formats. A non-PDF programme is marked **Needs conversion** for DancePro and is not sent to automatic programme extraction until a PDF replacement is available.
 - Each concert event can receive multiple studio videos, slideshows, opening sequences or presentation files. New files append to the event submission; they do not replace another video implicitly.
+- Final concert delivery includes approved studio MP4 videos/slideshows as separate videos alongside edited concert items. In task 3.4, **Insert studio videos as supplied (no position prefixes)** is ticked by default. Unticking it enables an optional prefix for every file, such as `18a.` to follow item 18, Waiting for tonight. Optional professional names retain the uploaded extension, with a final filename preview. Natural numeric/alphabetical filename order controls studio review and customer delivery. Unnumbered names usually follow numbered items; their actual filename determines position.
+- Delivery naming preserves the original upload and private storage reference; no duplicate upload or transcoding is needed. Private S3 operations originals use server-generated short-lived signed delivery; public storage and production-local storage are rejected. Files must be approved and supplied as MP4s. Unsupported/missing files remain readiness blockers. Late or replacement files require saving the current delivery list again; stale selections, duplicate filenames and changes to a released batch are rejected. Existing export-inclusion records remain compatible for already-edited legacy deliveries.
 - Every submission records its original filename, size, type, uploader and upload time. DancePro can download, relabel, approve, replace or remove an individual supplied file without affecting the other event files.
 - Large videos use protected resumable multipart uploads directly to object storage from web and mobile. Upload progress and retry state survive ordinary network interruptions; the application server does not proxy the video body.
 - Tracker state is event-specific and distinguishes **Not received**, **Uploading**, **Received**, **Needs conversion/checking** and **Approved**. Several received videos are shown as a count and list rather than a single completed checkbox.
@@ -1273,6 +1358,12 @@ Do not expose internal crew notes or every operational problem.
 ### Principal photo pricing
 
 Existing authorised directors automatically receive **$1 per photo** for their studio’s eligible concert and dress rehearsal photos.
+The cart, checkout, order details and tax invoice show the $10 full price per
+image and a separate **Studio director discount** of $9 per image. The invoice
+retains its simple Item / Quantity / Price table. Codes, credits, refunds and GST
+continue to use the effective $1 price; director images remain excluded from bulk
+discounts. Order items freeze the director entitlement and discount at checkout;
+later changes to studio membership do not alter a purchased order's breakdown.
 
 These $1 principal photos do not contribute to bulk-discount thresholds or
 bulk-discount amounts. Principal eligibility is granted when the customer's
@@ -2355,8 +2446,7 @@ and title-package downloads. 3.3 saves the owner's 20 quality checks individuall
 as they change, with reviewer/time records and conflict protection. Only actual
 admin accounts have Complete all; staff cannot bulk-complete checks. 3.4 consumes
 the laptop's complete concert-video manifest and verified-file counts, requires
-an explicit Finished Uploading signal, and records which final exports include
-studio videos/slideshows. Readiness also requires editing and quality completion.
+an explicit Finished Uploading signal, and includes approved studio videos/slideshows as separate ordered files, with optional professional names and position prefixes (owner clarification, 1 October 2026). Historical export-inclusion records remain compatible. Readiness also requires editing and quality completion.
 This is a private review workflow; sending and publication remain separate. See
 Concert-Tracker.md for the current MP4 upload size limits and verification.
 
@@ -2511,6 +2601,111 @@ Task 1.3 keeps the family and role-seat badges, using consecutive seat ranges (f
 
 
 Concert-week email (task 1.4) uses the same compact seat formatter as the tracker. Event-detail email blocks list each role on its own line, for example Photographer P1: J15 and Videographer V: J16-20. The shared renderer also keeps other event-detail emails consistent; previously frozen/sent message bodies are retained.
+
+### My Gallery album navigation refinement (1 October 2026)
+
+All, Photos and Videos controls belong on the My Gallery page only. Album pages
+retain the media selection used to open them without repeating the controls.
+Use the same shared breadcrumbs and magnifying-glass preview cursor as the
+customer galleries. Per-file download icons provide individual downloads;
+omit the separate album downloads box and duplicate file list. Eligible larger
+photo albums retain a compact ZIP download action. Show each available file's
+download deadline beneath its thumbnail. Concert streaming/download access
+continues to use the concert video page.
+
+### Studio review email grouping and approval page - owner clarification, 1 October 2026
+
+Task 3.5 counts all events for the same studio that are Ready for studio in 3.4
+and whose initial review links have not been sent, queued or scheduled. It spans
+bookings and dates, excludes cancelled/released events, and sends one message
+listing each event's name, date and private review/release link. Successful
+sending completes 3.5 for every listed event. Late-ready events enter the next
+message; sent links are not implicitly repeated. The exact list is frozen for
+review, checked again before sending, and retained in per-event delivery history.
+One-off message edits retain the mandatory ready-event list.
+
+The studio approval page uses the same player, playlist and original-download
+manager as the customer stream/download page, plus a bar pinned to the top with
+review requirements, corrections and the existing approve/release action.
+Review originals are private to authorised studio owners/directors. Viewing or
+downloading them does not release the concert or grant customer/family access.
+
+Owner clarification, 1 October 2026: studio review and release unlock only after a successfully sent initial 3.5 email covering the event, including events listed in a grouped email. Preparing uploads alone does not unlock studio access. The 3.6 corrections email retains the updated concert link and describes the concert as ready to release without requesting another detailed review.
+
+Studio Hub clarification, 1 October 2026: Request changes for event booking details is disabled from the event date onward, using the application business timezone. The existing event date controls the cutoff; proposing a future replacement date does not bypass it. Existing requested changes remain visible and management can resolve them.
+
+Concert programme clarification, 1 October 2026: the stream/download and studio approval pages open the programme belonging to the current event, using its current prepared PDF or studio/booking attachment through protected delivery. Existing old-system programme URLs must not take precedence over the event's current PDF.
+
+Studio Hub clarification, 2 October 2026: all active Studio Hub accounts for a studio automatically receive its released concerts in My Gallery. Ordinary customer accounts still enter the video access code; Studio Hub roles are not inherited through family membership. Do not display family sharing settings in Studio Hub. The later owner clarification shows released video access codes beside photo codes on the Studio Hub event card; review/player code badges remain hidden. DancePro supplies the family email template. In review/pre-release mode, streaming is available after the initial review email, but video downloads remain disabled until release. Stream/download headings must identify the actual booked event, with the studio shown separately.
+
+Concert release handover clarification, 2 October 2026: once every event frozen in a successfully sent 3.5 email has been released, send one editable studio email containing a ready-to-forward family message and show the sent message in Studio Hub Messages. Include actual event names, access/year/account steps, per-concert streaming and download deadlines, separate-file downloads and backup advice, photographs, and policy-aware private family invitations. Repeated release clicks must not duplicate the message. Legacy single-event review deliveries remain individual groups. 3.5 must also display non-blocking warnings for missing/unsent invoices, unpaid balances and unsettled payments across every included booking.
+
+Further owner refinements, 2 October 2026: link released native concert photo galleries from the stream/download page, retaining external gallery fallback. Combine programme/photos/family/help links in one resources panel beside downloads. Omit the generic Edited videos playlist heading and Video filename subtitle; keep real show headings and available duration. Restore released video code badges on Studio Hub event cards beside photo codes. Tracker studio-name links become green only when every applicable task across the whole process is complete or not required, independently of the selected phase.
+
+Access-code clarification, 2 October 2026: the optional Video access code field belongs in 3.5. Assign one shared chosen or automatic code to all concerts in that review email. Preserve the existing year lookup and start access periods on actual release; do not silently replace codes for already released or wider existing groups. Ordinary customers entering a valid year/code go directly to My Gallery and see a small confirmation that the concert videos were added.
+
+Reused-code clarification, 2 October 2026: when the same studio reuses a concert code for a later release, customers registered to that studio who previously entered that code automatically receive the later concert. New customers entering the code receive all available matching releases. Each release group keeps its own deadlines. Code entry for another studio does not grant access, and revoked or expired concert grants are not restored.
+
+Gallery button clarification, 2 October 2026: released concert videos have a right-aligned Stream & download this video button on the studio photo item-album and thumbnail pages, linking the specific selected event. My Gallery album pages use the same right-aligned action without the small adjacent download button; existing individual media download actions remain.
+
+My Events clarification, 2 October 2026: concert event cards continue opening the photo gallery when photographs are available, even after video access is added. Customers use the right-aligned video action within the native photo gallery to open that event's released video. Events without available photographs retain their video destination. Add small text beneath the competition media and concert video entry boxes: Added events will be available in My Events.
+
+Recommendation clarification, 2 October 2026: label the section Recommended Competition Media, with My Dancers and My Studio tabs. Hide the entire section when both tabs have no recommendations. Retain a populated section when either tab has items.
+
+
+### Owner reporting follow-up — 2 October 2026
+
+Sales dashboard replaces the Sales reports label. Overview uses Today, This week,
+This month and This year columns. Event revenue has Competition/Concert views and
+separate photo/video revenue for both; packages without known component prices
+remain separate. Actual includes customer media cash less completed refunds and
+confirmed studio invoice payments, including part payments; all amounts and the
+loose $2,000/day target include GST. Studio invoices covering multiple concerts
+are allocated once across the group. Historical days/wages/routines can be entered,
+and accommodation/other expenses have audited entries. Profit remains an estimate
+from recorded costs, not a claim that every overhead or tax adjustment is included.
+See `docs/decisions/Event-Revenue-Reporting.md` for definitions and limits.
+
+Act as retains authorised support edits but leaves notifications unread. Requested
+photo ZIP preparations produce a ready account notification and preference-controlled
+email. Media access-code support diagnostics retain encrypted unsuccessful codes
+for 90 days; account passwords and login verification codes are excluded.
+
+
+Recommended competition media refinement, 2 October 2026: My Media uses **All /
+My dancers / My studio**. Show one competition event card per filter when that
+competition has matching ready routines. Opening its card displays the event's
+matching routine cards; All combines both sources and deduplicates overlaps.
+Keep the section hidden when neither source has recommendations. Event codes
+remain required for full media, and registering from a recommendation retains
+the selected filter. Existing name matching, studio assignments, section
+readiness and family access rules remain in force.
+
+## Owner clarification: shared competition names and video ordering (5 October 2026)
+
+Corrected Finder section/competitor names are used throughout the programme and
+customer gallery, and connected P1/P2/V laptops reflect them. This supersedes the
+earlier comparison-only naming decision; stable identities and approved snapshots
+remain unchanged. See ADR-0066.
+
+Individual routine videos and photo/video packages can be ordered once photos are
+orderable, even before the video is uploaded. The gallery and pre-payment review
+show normal products and ordering controls without a video-readiness notice. After
+successful checkout, explain that videos still being prepared will appear in
+My Gallery automatically when released. Existing media-ready notifications and
+readiness-based download periods apply.
+
+
+### Customer cached mobile save clarification — 6 October 2026
+
+The owner confirmed that a complete smaller mobile video may be permanently
+saved from the app's cache after current download authorisation, without sending
+the same media bytes again. The backend identifies the verified mobile rendition
+and records an idempotent save receipt separately from original transfer counts.
+The client verifies its complete local file and promotes it only after success.
+Existing indefinite offline retention applies; streaming chunks are not a saved
+copy. See the [cached-save decision](../decisions/Customer-Mobile-Cached-Video-Saves.md)
+and customer mobile contract for validation and device verification requirements.
 
 
 ### Production storage implementation (1 October 2026)

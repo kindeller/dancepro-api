@@ -2,6 +2,7 @@
 
 namespace App\Features\Payments\Services;
 
+use App\Features\Customers\Models\CustomerMediaArchive;
 use App\Features\Customers\Services\CustomerCommunicationPreferences;
 use App\Features\Media\Services\MediaCommerceSettings;
 use App\Features\Orders\Models\Order;
@@ -44,6 +45,18 @@ class CustomerMediaNotifications
         return $this->dispatch($user, 'media_ready', "ready-entitlement:{$entitlement->id}",
             $this->settings->get('ready_email_subject'), $body, 'View my media', route('customer.checkout.show', $order),
             $order, $entitlement);
+    }
+
+    public function zipReady(User $user, CustomerMediaArchive $archive, string $title, string $url, string $requestKey, ?Order $order = null): CustomerMediaNotification
+    {
+        $body = 'Your requested photo ZIP is ready: '.$title.'.'
+            ."\n\nOpen your media to download it. This prepared ZIP is available until "
+            .$archive->expires_at->timezone(config('app.timezone'))->format('j M Y, g:i a')
+            .'. Your original media access dates still apply.';
+
+        return $this->dispatch($user, 'zip_ready', 'zip-ready:'.$user->id.':'.$requestKey,
+            'Your DancePro photo ZIP is ready', $body, 'Download photo ZIP', $url, $order,
+            metadata: ['archive_uuid' => $archive->uuid]);
     }
 
     public function sendExpiryReminders(): int

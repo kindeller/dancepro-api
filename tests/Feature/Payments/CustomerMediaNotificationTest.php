@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Payments;
 
+use App\Features\Customers\Models\CustomerMediaArchive;
 use App\Features\Customers\Models\CustomerProfile;
 use App\Features\Media\Models\MediaAsset;
 use App\Features\Media\Models\MediaCollection;
@@ -16,11 +17,30 @@ use App\Features\Payments\Services\CustomerMediaNotifications;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class CustomerMediaNotificationTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_requested_zip_notice_is_deduplicated_per_preparation_and_email_respects_preferences(): void
+    {
+        Notification::fake();
+        $customer = User::factory()->customer()->create();
+        CustomerProfile::factory()->for($customer)->create(['preferences' => ['media_ready_email' => false]]);
+        $archive = new CustomerMediaArchive(['uuid' => (string) Str::uuid(), 'expires_at' => now()->addDays(2)]);
+        $service = app(CustomerMediaNotifications::class);
+        $notice = $service->zipReady($customer, $archive, 'My concert photos', route('customer.media.index'), 'preparation-one');
+        $service->zipReady($customer, $archive, 'My concert photos', route('customer.media.index'), 'preparation-one');
+        $this->assertDatabaseCount('customer_media_notifications', 1);
+        $this->assertDatabaseHas('customer_inbox_notifications', ['user_id' => $customer->id, 'subject' => 'Your DancePro photo ZIP is ready']);
+        $email = new CustomerMediaEmail($notice->id, 'ZIP ready', 'Ready', 'Download', route('customer.media.index'));
+        $this->assertFalse($email->shouldSend($customer, 'mail'));
+        $this->assertSame('suppressed', $notice->fresh()->status);
+        $service->zipReady($customer, $archive, 'My concert photos', route('customer.media.index'), 'preparation-two');
+        $this->assertDatabaseCount('customer_media_notifications', 2);
+    }
 
     public function test_receipts_are_queued_once_for_each_paid_order(): void
     {

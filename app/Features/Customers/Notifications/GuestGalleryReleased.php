@@ -3,6 +3,8 @@
 namespace App\Features\Customers\Notifications;
 
 use App\Features\Customers\Models\GuestGalleryRegistration;
+use App\Features\Tracking\Services\CompetitionEmailContent;
+use App\Features\Tracking\Services\EmailBranding;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -26,6 +28,7 @@ class GuestGalleryReleased extends Notification implements ShouldQueue
         $registration = $this->registration->fresh();
 
         return $registration && ! $registration->unsubscribed_at
+            && ($registration->event?->event_type->value !== 'competition' || (! $registration->user_id && ! User::whereRaw('LOWER(email) = ?', [mb_strtolower($registration->email)])->exists()))
             && ! $registration->event?->concertBookingItem?->concert?->mediaCollections()->whereHas('concertPhotoReleaseGroups', fn ($groups) => $groups->whereNotNull('released_at'))->exists()
             && (! $registration->guest_studio_subscription_id || ($registration->studioSubscription && ! $registration->studioSubscription->unsubscribed_at));
     }
@@ -37,6 +40,16 @@ class GuestGalleryReleased extends Notification implements ShouldQueue
         $unsubscribe = $this->registration->guest_studio_subscription_id
             ? URL::temporarySignedRoute('guest-galleries.studios.unsubscribe', now()->addMonths(3), ['subscription' => $this->registration->studioSubscription])
             : URL::temporarySignedRoute('guest-galleries.notifications.unsubscribe', now()->addMonths(3), ['registration' => $this->registration]);
+
+        if ($event->event_type->value === 'competition') {
+            $content = app(CompetitionEmailContent::class);
+            $data = $content->data($event, 'guest', true, $open, $unsubscribe);
+
+            return (new MailMessage)->subject($content->subject($event, true))->view(['html' => 'emails.tracking.concert-message', 'text' => 'emails.competitions.media-text'], $data + [
+                'branding' => app(EmailBranding::class)->for(null),
+                'messageHtml' => view('emails.competitions.media-content', $data)->render(), 'accountUrl' => null, 'openTrackingUrl' => null,
+            ]);
+        }
 
         return (new MailMessage)
             ->subject($event->name.' media is now available')

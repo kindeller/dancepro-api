@@ -7,14 +7,14 @@ use App\Features\Operations\Services\GuardDuty\ScanPlan;
 
 final class ProductionEnvironmentValidator
 {
-    public function __construct(private readonly MediaStorageLayout $mediaStorage) {}
+    public function __construct(private readonly MediaStorageLayout $mediaStorage, private readonly MediaRuntimeCapabilities $mediaRuntime) {}
 
     /**
      * @return list<string>
      */
     public function errors(bool $privateTest = false): array
     {
-        $errors = [];
+        $errors = $this->mediaRuntime->errors();
 
         $this->require(app()->environment('production'), 'APP_ENV must be production.', $errors);
         $this->require(! config('app.debug'), 'APP_DEBUG must be false.', $errors);

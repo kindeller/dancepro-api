@@ -15,6 +15,8 @@ class CompetitionContact extends Model
 {
     use HasPublicUuid, SoftDeletes;
 
+    protected $hidden = ['media_access_code_hash'];
+
     public function events(): HasMany
     {
         return $this->hasMany(SchedulingEvent::class);

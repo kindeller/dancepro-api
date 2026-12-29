@@ -21,3 +21,5 @@
     <p style="margin-top:24px">These suggestions depend on programme names. You can always browse every ready section through <a href="{{ route($competitionRoutes['show'], $event) }}">Whole Event</a>.</p>
 </div></section>
 @endsection
+
+@include('customers.competitions.partials.recommendation-seen')

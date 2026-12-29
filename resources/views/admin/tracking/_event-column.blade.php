@@ -8,7 +8,7 @@
     $communicationsUrl = $columnEvent ? route('admin.concert-tracker.communications.show', $columnEvent) : ($columnStudio ? route('admin.concert-tracker.studio-communications.show', $columnStudio) : null);
     $galleryLogin = $columnStudio ? $galleryLogins->get($columnStudio->id) : null;
 @endphp
-<a @class(['tracker-event-heading', 'tracker-pending-heading' => $row['pending']]) href="{{ $eventUrl }}"><strong>{{ $studioName }}</strong></a>
+<a @class(['tracker-event-heading', 'tracker-pending-heading' => $row['pending'], 'tracker-complete-heading' => $row['processComplete'] ?? false]) href="{{ $eventUrl }}"><strong>{{ $studioName }}</strong></a>
 <span class="tracker-event-title">{{ $eventTitle }}</span>
 <small>{{ $row['event_date']?->format('D j M Y') ?? 'Date not set' }}</small>
 <div class="tracker-event-tools">
@@ -22,3 +22,5 @@
         @else<span>{{ $galleryLogin ? 'Gallery code unavailable' : 'Gallery code not set' }}</span>@endif
     </span>
 </div>
+
+@include('admin.tracking._next-actions')

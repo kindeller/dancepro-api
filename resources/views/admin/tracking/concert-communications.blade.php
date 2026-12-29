@@ -23,7 +23,7 @@
 
 @section('content')
 <div class="toolbar" style="margin-bottom:18px">
-    <a class="button secondary" href="{{ route('admin.concert-tracker.index', ['year' => $event->event_date?->year]) }}">← Concert tracker</a>
+    <a class="button secondary" href="{{ route('admin.concert-tracker.index', ['year' => $event->event_date?->year]) }}">← Event tracker</a>
     <a class="button secondary" href="{{ route('admin.concert-tracker.templates.index') }}">Email templates</a>
     @if($event->studio)<a class="button" href="{{ route('admin.concert-tracker.studio-communications.show', $event->studio) }}">Studio conversation</a>@endif
 </div>

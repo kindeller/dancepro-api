@@ -40,7 +40,7 @@ Keep CloudFront PEM files outside Git with the runtime permissions in the EC2 gu
 - **DEVELOPMENT ONLY**: local Sail, fixtures, browser review or build-tool settings;
   these are commented and are not EC2 application runtime requirements.
 
-The PHP token audit found **307 distinct literal `env()` names**, including local
+The PHP token audit found **318 distinct literal `env()` names**, including local
 configuration and locked Laravel framework defaults. It found no dynamic `env()`
 lookups. Application code uses `config()` rather than direct runtime `env()` calls.
 Manual inspection additionally covered shell scripts, Compose, the Dockerfile,
@@ -327,8 +327,8 @@ assignment in the production example.
 | `BCRYPT_ROUNDS` | OPTIONAL | `vendor/laravel/framework/config/hashing.php:32` | Yes | Locked framework hashing default; benchmark before changing. |
 | `BOOKING_DUPLICATE_WINDOW_MINUTES` | OPTIONAL | `config/concerts.php:4` | Yes | Duplicate-booking protection window. |
 | `CONCURRENCY_DRIVER` | OPTIONAL | `vendor/laravel/framework/config/concurrency.php:18` | No | Inherited framework concurrency driver; not the queue connection. |
-| `CSP_ENABLED` | OPTIONAL | `config/security.php:14` | Yes | Enable included security-header policy. |
-| `CSP_REPORT_ONLY` | OPTIONAL | `config/security.php:15` | Yes | Enforce included CSP after rehearsing Maps/payment/player flows; report-only is not enforcement. |
+| `CSP_ENABLED` | OPTIONAL | `config/security.php:18` | Yes | Enable included security-header policy. |
+| `CSP_REPORT_ONLY` | OPTIONAL | `config/security.php:19` | Yes | Enforce included CSP after rehearsing Maps/payment/player flows; report-only is not enforcement. |
 | `CUSTOMER_POLICY_VERSION` | REQUIRED FOR SPECIFIC FEATURE | `config/customer.php:6` | No | Existing consent identifier; preserve for migrated users. Change only with approved policy reacceptance rollout. |
 | `CUSTOMER_PRIVACY_URL` | REQUIRED FOR SPECIFIC FEATURE | `config/customer.php:5` | No | Published privacy URL for customer policy/onboarding. |
 | `CUSTOMER_TERMS_URL` | REQUIRED FOR SPECIFIC FEATURE | `config/customer.php:4` | No | Published terms URL for customer policy/onboarding; replace old default FAQ URL with the approved page. |
@@ -338,9 +338,10 @@ assignment in the production example.
 | `SANCTUM_EXPIRATION` | REQUIRED FOR LAUNCH | `config/sanctum.php:36` | Yes | Production validator requires 1..43200 minutes; seven-day baseline. |
 | `SANCTUM_STATEFUL_DOMAINS` | OPTIONAL | `config/sanctum.php:16` | Yes | Hostname list only; current bootstrap does not call statefulApi(); not sufficient to enable SPA cookie auth. |
 | `SANCTUM_TOKEN_PREFIX` | OPTIONAL | `config/sanctum.php:44` | No | Optional API token prefix. |
-| `TWO_FACTOR_ENABLED` | REQUIRED FOR LAUNCH | `config/security.php:8` | Yes | Production validator requires staff two-factor capability. |
-| `TWO_FACTOR_ENFORCED` | REQUIRED FOR LAUNCH | `config/security.php:9` | Yes | Production validator requires staff two-factor enforcement. |
-| `TWO_FACTOR_ISSUER` | OPTIONAL | `config/security.php:10` | Yes | Authenticator issuer label. |
+| `SUPPORT_ACCESS_REQUIRE_REASON` | OPTIONAL | `config/security.php:8` | No | Require a reason for audited support sessions. Defaults to false. |
+| `TWO_FACTOR_ENABLED` | REQUIRED FOR LAUNCH | `config/security.php:12` | Yes | Production validator requires staff two-factor capability. |
+| `TWO_FACTOR_ENFORCED` | REQUIRED FOR LAUNCH | `config/security.php:13` | Yes | Production validator requires staff two-factor enforcement. |
+| `TWO_FACTOR_ISSUER` | OPTIONAL | `config/security.php:14` | Yes | Authenticator issuer label. |
 | `VIEW_COMPILED_PATH` | OPTIONAL | `vendor/laravel/framework/config/view.php:31` | No | Keep unset to preserve framework writable-path fallback. |
 
 ### Database/RDS
@@ -358,6 +359,7 @@ assignment in the production example.
 | `DB_DIRECT_USERNAME` | OPTIONAL | `vendor/laravel/framework/config/database.php:106` | No | Framework/commented lookup is overridden or inactive in this repository; see audit findings. Documented only, no template assignment. Documentation only; assignment omitted. |
 | `DB_ENCRYPT` | OPTIONAL | `config/database.php:113 (commented lookup)` | No | Framework/commented lookup is overridden or inactive in this repository; see audit findings. Documented only, no template assignment. Documentation only; assignment omitted. |
 | `DB_FOREIGN_KEYS` | DEVELOPMENT ONLY | `config/database.php:40`<br>`vendor/laravel/framework/config/database.php:41` | No | SQLite-only foreign-key setting; not used by MySQL. |
+| `DB_MASK_BINDINGS` | OPTIONAL | `vendor/laravel/framework/config/database.php:41`<br>`vendor/laravel/framework/config/database.php:63`<br>`vendor/laravel/framework/config/database.php:84`<br>`vendor/laravel/framework/config/database.php:103`<br>`vendor/laravel/framework/config/database.php:127` | No | Framework database exception binding mask. |
 | `DB_HOST` | REQUIRED FOR LAUNCH | `config/database.php:50`<br>`config/database.php:70`<br>`config/database.php:90`<br>`config/database.php:105`<br>`vendor/laravel/framework/config/database.php:52`<br>`vendor/laravel/framework/config/database.php:72`<br>`vendor/laravel/framework/config/database.php:92`<br>`vendor/laravel/framework/config/database.php:115` | Yes | Replace with private RDS endpoint hostname matching its TLS certificate. |
 | `DB_PASSWORD` | REQUIRED FOR LAUNCH | `config/database.php:54`<br>`config/database.php:74`<br>`config/database.php:94`<br>`config/database.php:109`<br>`vendor/laravel/framework/config/database.php:56`<br>`vendor/laravel/framework/config/database.php:76`<br>`vendor/laravel/framework/config/database.php:96`<br>`vendor/laravel/framework/config/database.php:119` | Yes | Provision privately; no sample password. Use dotenv quoting for special characters. |
 | `DB_POOLED` | OPTIONAL | `vendor/laravel/framework/config/database.php:102` | No | Framework/commented lookup is overridden or inactive in this repository; see audit findings. Documented only, no template assignment. Documentation only; assignment omitted. |
@@ -539,6 +541,7 @@ assignment in the production example.
 | `REDIS_CACHE_CONNECTION` | REQUIRED FOR SPECIFIC FEATURE | `config/cache.php:83`<br>`vendor/laravel/framework/config/cache.php:88` | No | Alternative backend/integration only, not used by the selected database/SES baseline. Review packages, permissions and deployment before switching. |
 | `REDIS_CACHE_DB` | REQUIRED FOR SPECIFIC FEATURE | `config/database.php:175`<br>`vendor/laravel/framework/config/database.php:185` | No | Alternative backend/integration only, not used by the selected database/SES baseline. Review packages, permissions and deployment before switching. |
 | `REDIS_CACHE_LOCK_CONNECTION` | REQUIRED FOR SPECIFIC FEATURE | `config/cache.php:84`<br>`vendor/laravel/framework/config/cache.php:89` | No | Alternative backend/integration only, not used by the selected database/SES baseline. Review packages, permissions and deployment before switching. |
+| `REDIS_COMMAND_RETRIES` | OPTIONAL | `vendor/laravel/framework/config/database.php:182`<br>`vendor/laravel/framework/config/database.php:196` | No | Redis command retries when Redis is selected. |
 | `REDIS_CLIENT` | REQUIRED FOR SPECIFIC FEATURE | `config/database.php:148`<br>`vendor/laravel/framework/config/database.php:158` | Yes | Alternative backend/integration only, not used by the selected database/SES baseline. Review packages, permissions and deployment before switching. |
 | `REDIS_CLUSTER` | REQUIRED FOR SPECIFIC FEATURE | `config/database.php:151`<br>`vendor/laravel/framework/config/database.php:161` | No | Alternative backend/integration only, not used by the selected database/SES baseline. Review packages, permissions and deployment before switching. |
 | `REDIS_DB` | REQUIRED FOR SPECIFIC FEATURE | `config/database.php:162`<br>`vendor/laravel/framework/config/database.php:172` | No | Alternative backend/integration only, not used by the selected database/SES baseline. Review packages, permissions and deployment before switching. |
@@ -670,6 +673,7 @@ assignment in the production example.
 | --- | --- | --- | --- | --- |
 | `ABLY_KEY` | REQUIRED FOR SPECIFIC FEATURE | `vendor/laravel/framework/config/broadcasting.php:69` | No | Alternative backend/integration only, not used by the selected database/SES baseline. Review packages, permissions and deployment before switching. |
 | `API_IDEMPOTENCY_RETENTION_HOURS` | OPTIONAL | `config/security.php:5` | Yes | Shared stored idempotency response retention. |
+| `IMAGE_DRIVER` | OPTIONAL | `vendor/laravel/framework/config/images.php:18` | No | Framework image driver. Media processing still requires GD. |
 | `BROADCAST_CONNECTION` | REQUIRED FOR SPECIFIC FEATURE | `vendor/laravel/framework/config/broadcasting.php:18` | Yes | Inherited broadcasting backend. No application broadcast consumer found; a backend alone does not enable realtime features. |
 | `CHROME_PATH` | DEVELOPMENT ONLY | `scripts/help-screenshots/capture.mjs:6` | No | Local Sail/build/browser-review setting or unused legacy example; never part of this EC2 runtime. |
 | `CI` | DEVELOPMENT ONLY | `playwright.config.js:10` | No | Local Sail/build/browser-review setting or unused legacy example; never part of this EC2 runtime. |
@@ -708,6 +712,13 @@ assignment in the production example.
 | `PUSHER_PORT` | REQUIRED FOR SPECIFIC FEATURE | `vendor/laravel/framework/config/broadcasting.php:57` | No | Alternative backend/integration only, not used by the selected database/SES baseline. Review packages, permissions and deployment before switching. |
 | `PUSHER_SCHEME` | REQUIRED FOR SPECIFIC FEATURE | `vendor/laravel/framework/config/broadcasting.php:58`<br>`vendor/laravel/framework/config/broadcasting.php:60` | No | Alternative backend/integration only, not used by the selected database/SES baseline. Review packages, permissions and deployment before switching. |
 | `PWD` | DEVELOPMENT ONLY | `compose.yaml:19` | No | Local Sail/build/browser-review setting or unused legacy example; never part of this EC2 runtime. |
+| `MERCURE_URL` | REQUIRED FOR SPECIFIC FEATURE | `vendor/laravel/framework/config/broadcasting.php:74` | No | Only for the inactive Mercure broadcasting driver. |
+| `MERCURE_PUBLIC_URL` | REQUIRED FOR SPECIFIC FEATURE | `vendor/laravel/framework/config/broadcasting.php:75` | No | Only for the inactive Mercure broadcasting driver. |
+| `MERCURE_JWT_SECRET` | REQUIRED FOR SPECIFIC FEATURE | `vendor/laravel/framework/config/broadcasting.php:76` | No | Only for the inactive Mercure broadcasting driver. |
+| `MERCURE_ENCRYPTION_KEY` | REQUIRED FOR SPECIFIC FEATURE | `vendor/laravel/framework/config/broadcasting.php:77` | No | Only for the inactive Mercure broadcasting driver. |
+| `MERCURE_JWT_ISSUER` | REQUIRED FOR SPECIFIC FEATURE | `vendor/laravel/framework/config/broadcasting.php:79` | No | Only for the inactive Mercure broadcasting driver. |
+| `MERCURE_COOKIE_NAME` | REQUIRED FOR SPECIFIC FEATURE | `vendor/laravel/framework/config/broadcasting.php:82` | No | Only for the inactive Mercure broadcasting driver. |
+| `MERCURE_SUBSCRIBE_EXPIRATION` | REQUIRED FOR SPECIFIC FEATURE | `vendor/laravel/framework/config/broadcasting.php:83` | No | Only for the inactive Mercure broadcasting driver. |
 | `REVERB_APP_ID` | REQUIRED FOR SPECIFIC FEATURE | `vendor/laravel/framework/config/broadcasting.php:37` | No | Alternative backend/integration only, not used by the selected database/SES baseline. Review packages, permissions and deployment before switching. |
 | `REVERB_APP_KEY` | REQUIRED FOR SPECIFIC FEATURE | `vendor/laravel/framework/config/broadcasting.php:35` | No | Alternative backend/integration only, not used by the selected database/SES baseline. Review packages, permissions and deployment before switching. |
 | `REVERB_APP_SECRET` | REQUIRED FOR SPECIFIC FEATURE | `vendor/laravel/framework/config/broadcasting.php:36` | No | Alternative backend/integration only, not used by the selected database/SES baseline. Review packages, permissions and deployment before switching. |

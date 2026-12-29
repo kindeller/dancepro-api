@@ -104,7 +104,7 @@ class ConcertTrackerTaskCatalog
             'final_numbers_email' => [
                 'Review the recipient and email preview, including the link to the Studio Hub.',
                 'Send the email once. A successful send completes 1.2 and sets the 1.3 deadline to 10 days after sending.',
-                'If no email is needed, choose Approved in the status box. This does not send a message or start the email-based deadline. Check delivery history before resending.',
+                'If no email is needed, choose Approved in the status box. This does not send a message or start the email-based deadline. Previously sent, queued or scheduled events are excluded; later-ready events enter the next email.',
             ],
             'final_numbers_received' => [
                 'Count each family once across the booking, including performing siblings and parents. Quoted numbers are estimates until explicitly confirmed.',
@@ -139,7 +139,7 @@ class ConcertTrackerTaskCatalog
             'slideshow_received' => [
                 'Select the concert and review every current studio video, opening clip and slideshow. Admin can upload or replace files received separately.',
                 'Approve each usable file or request a replacement. All current files must be approved for automatic completion.',
-                'If files are held outside the portal, record receipt manually with a note. Choose Not required when no studio media is needed. Confirm their inclusion in the final exports in 3.4.',
+                'If files are held outside the portal, record receipt manually with a note. Choose Not required when no studio media is needed. Check their separate filenames and running-order positions in 3.4.',
             ],
             'photos_uploaded' => [
                 'Check the current working programme and each photographer role. Queued and verified counts come from the laptop uploader.',
@@ -148,7 +148,7 @@ class ConcertTrackerTaskCatalog
             ],
             'concert_edited' => [
                 'Assign the editor in the tracker bar. Download the available programme, published titles and studio videos below.',
-                'Edit the full concert consistently, in programme order, including all required titles and supplied studio media.',
+                'Edit the concert consistently in programme order with the required titles. Supplied studio videos remain separate files in the concert running order.',
                 'Mark the status Complete when the edit is ready for the final quality check. This does not verify uploads, approve the concert or release it to customers.',
             ],
             'quality_check' => [
@@ -157,14 +157,14 @@ class ConcertTrackerTaskCatalog
                 'All checks are required. Complete all is available only to admin accounts. Unchecking a check reopens the task.',
             ],
             'video_uploaded' => [
-                'Register and upload the final concert video queue from the laptop uploader. Wait for every file to be verified and confirm Finished Uploading.',
-                'Complete editing and the quality checklist. Approve the current studio videos/slideshows and record which verified export includes each one.',
+                'Register and upload the final concert video queue from the laptop uploader. Wait for every file to be verified. The uploader records Finished Uploading automatically.',
+                'Complete editing and the quality checklist. Approve the current studio videos/slideshows and include them as separate concert files, with professional names and position prefixes where needed.',
                 'Resolve every readiness reason shown here. The standard deadline is 10 days after this event; the task completes automatically when the current concert is ready for review.',
             ],
             'approval_link_email' => [
                 'Finish the current video uploads, editing, quality checks and studio-media inclusions first. Missing requirements appear above the email action.',
-                'Review the director recipient and private approval link, then send once. Successful delivery completes this email task.',
-                'The director reviews through their account. Sending the link does not release the video. Check delivery history before resending.',
+                'Review the count and list of ready, unsent events for this studio, the director recipient and each private review link. Send one email; successful delivery completes 3.5 for every listed event.',
+                'The director reviews through their account. Sending the link does not release the video. Previously sent, queued or scheduled events are excluded; later-ready events enter the next email.',
             ],
             'director_corrections' => [
                 'Read the director feedback and make the requested changes. Confirm Corrections complete when the edit is finished.',
@@ -184,7 +184,7 @@ class ConcertTrackerTaskCatalog
             'final_release' => [
                 'Ensure the current video is ready for studio review and any requested corrections have been completed, uploaded and emailed.',
                 'The studio owner/director uses Release concert video on their review page. This automatically approves and releases the current version.',
-                'The studio then shares its video Access Code with families. Admin does not manually complete this task; the tracker follows the director release.',
+                'Once every concert in the 3.5 group is released, the studio receives the family information email with access codes and instructions. Admin does not manually complete this task; the tracker follows the studio release.',
             ],
         ];
     }
@@ -203,11 +203,11 @@ class ConcertTrackerTaskCatalog
             'video_titles' => 'Prepare and check the concert video title cards using the approved programme. Video titles ready publishes the JPEG package for the uploader and completes this task.',
             'post_concert_email' => 'Send one post-concert email the day after the final event in its 20-day booking group. Explain Studio Hub uploads, photo access and video review/release; successful delivery completes every included 2.4 cell.',
             'slideshow_received' => 'Obtain and check any studio video, opening sequence or slideshow needed for the finished concert. Uploaded files complete this step automatically once all are approved. Open Review studio files to check them; use manual completion for files received outside the portal, or Not required when none are needed.',
-            'concert_edited' => 'Complete the main concert edit, including the programme order, titles and supplied studio media. Mark complete when the edit is ready for final checking.',
+            'concert_edited' => 'Complete the main concert edit in programme order with the required titles. Supplied studio videos remain separate files in the concert running order. Mark complete when the edit is ready for final checking.',
             'quality_check' => 'Confirm all 20 checks for files, titles, video and audio. Each change saves automatically; every check is required for completion.',
             'video_uploaded' => 'Track the laptop video queue, verified files and Finished Uploading confirmation. Editing, quality checks and studio media inclusions must also be complete before the concert is ready for studio review.',
             'video_holds' => 'Record and resolve anything preventing delivery, such as missing footage, music, titles or replacement exports. Mark not required when there are no holds.',
-            'approval_link_email' => 'Send the director the private video approval link and review instructions. Successful template delivery completes this step.',
+            'approval_link_email' => 'Send one email listing every ready event for this studio whose review link has not been sent, queued or scheduled. Include each event name, date and private review/release link; successful delivery completes this step for every listed event.',
             'director_corrections' => 'Review director feedback, confirm corrections complete and uploaded, then send the corrections email. Successful delivery completes the task; new feedback reopens it.',
             'director_approval' => 'Obtain and record the studio director’s approval of the final concert. Completes automatically when approval is recorded on the concert.',
             'photo_release' => 'Due 48 hours after the final booking event. Select completed events from this studio, release their photos together, then review and send the customer, guest and Studio Hub announcements together.',

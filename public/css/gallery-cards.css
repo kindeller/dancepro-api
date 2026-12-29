@@ -48,7 +48,7 @@
     object-fit: cover;
 }
 .gallery-navigation-card .gallery-nav-image.is-logo img { object-fit: contain; }
-.gallery-navigation-card .gallery-nav-image > span:not(.media-review-badge) { color: #8ddbf7; font-size: 36px; }
+.gallery-navigation-card .gallery-nav-image > span:not(.media-review-badge):not(.recommendation-badge) { color: #8ddbf7; font-size: 36px; }
 .gallery-navigation-card .gallery-nav-body { padding: 16px; }
 .gallery-navigation-card .gallery-nav-title {
     min-height: 0;

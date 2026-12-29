@@ -21,15 +21,21 @@ final class TemporaryWorkspace
         }
     }
 
-    public function download(string $disk, string $key, string $destination): void
+    public function download(string $disk, string $key, string $destination, ?int $maxBytes = null): int
     {
         $input = Storage::disk($disk)->readStream($key);
         $output = null;
         try {
             $output = fopen($destination, 'xb');
-            if (! is_resource($input) || ! is_resource($output) || stream_copy_to_stream($input, $output) === false) {
+            if (! is_resource($input) || ! is_resource($output)) {
                 throw new RuntimeException('Unable to materialise a stored file for processing.');
             }
+            $copied = stream_copy_to_stream($input, $output, $maxBytes === null ? null : $maxBytes + 1);
+            if ($copied === false || ($maxBytes !== null && $copied > $maxBytes)) {
+                throw new RuntimeException('Stored file could not be copied within the processing limit.');
+            }
+
+            return $copied;
         } finally {
             if (is_resource($input)) {
                 fclose($input);

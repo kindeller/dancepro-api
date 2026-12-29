@@ -45,6 +45,9 @@ public struct Programme: Codable, Sendable {
   public var sourceUrl: String?
   public var nodes: [ProgrammeNode]
   public var captureMode: String? = nil
+  public var studioName: String? = nil
+  public var eventTitle: String? = nil
+  public var eventDate: String? = nil
   public var isPortraitSession: Bool { captureMode == "dress_rehearsal" }
 }
 

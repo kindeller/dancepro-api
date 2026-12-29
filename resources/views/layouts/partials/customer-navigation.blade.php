@@ -1,4 +1,5 @@
 @php
+    $recommendationCount = auth()->user()?->canAccessCustomer() ? app(\App\Features\Customers\Services\RecommendationUnread::class)->counts(auth()->user())['total'] : 0;
     $hasMediaAccount = auth()->user()?->canAccessCustomer() ?? false;
     $mediaIsActive = ! $helpIsActive && request()->routeIs('customer.media.*', 'customer.profile.studio', 'customer.competitions.*', 'customer.concerts.*', 'customer.checkout.*', 'customer.concert-family.*', 'concerts.*', 'guest-galleries.*');
     $servicesIsActive = request()->routeIs('website.services') || (request()->routeIs('website.detail') && in_array(request()->route('websiteSlug'), ['book', 'competition', 'portfolio', 'pose', 'shootme', 'promo', 'studio', 'shop'], true));
@@ -6,7 +7,7 @@
 <nav aria-label="Main navigation">
     <a href="{{ route('website.home') }}" @if(request()->routeIs('website.home')) aria-current="page" @endif><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-8h6v8"/></svg>Home</a>
     @if($hasMediaAccount)
-        <a href="{{ route('customer.media.index') }}" @if($mediaIsActive) aria-current="page" @endif><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m10 8 6 4-6 4Z"/></svg>My Media</a>
+        <a href="{{ route('customer.media.index') }}" @if($mediaIsActive) aria-current="page" @endif><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m10 8 6 4-6 4Z"/></svg>My Media <x-recommendation-badge :count="$recommendationCount" /></a>
         <a href="{{ route('customer.messages.index') }}" @if(request()->routeIs('customer.messages.*')) aria-current="page" @endif>
             @if($customerInboxCounts['total'])<span class="inbox-badge" data-unread-count="total" aria-label="{{ $customerInboxCounts['total'] }} unread messages and notifications">{{ $customerInboxCounts['total'] }}</span>@endif
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 6 9 7 9-7"/></svg>My Messages

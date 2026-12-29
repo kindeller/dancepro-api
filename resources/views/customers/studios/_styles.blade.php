@@ -53,6 +53,7 @@
     .check-icon.complete, .check-item.complete .check-icon { background:#dff6e9;color:#167246; }
     .check-item.overdue { border-color:#f0bdc1;background:#fffafa; }
     .check-item p { margin:3px 0 0;color:var(--muted);font-size:13px; }
+    .hub-review-meta {display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;max-width:300px;}
     .hub-review-action { margin:0;align-items:center; }
     .hub-review-action h3 { margin:0;font-size:18px; }
     .hub-review-action.unavailable { background:#f2f4f5;color:var(--muted); }

@@ -6,6 +6,7 @@ use App\Features\Concerts\Models\Concert;
 use App\Features\Studios\Support\StudioStatus;
 use App\Shared\Models\HasPublicUuid;
 use App\Shared\Support\LocalMediaUrl;
+use App\Shared\Support\MediaAccessCode;
 use Database\Factories\StudioFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -31,7 +32,7 @@ class Studio extends Model
         }
 
         // Preserve hash-only legacy studios until an administrator sets their Studio code.
-        return $this->gallery_code_hash && Hash::check(mb_strtoupper(trim($code)), $this->gallery_code_hash);
+        return MediaAccessCode::matches($this, $code, 'gallery_code_hash', 'gallery_code_encrypted');
     }
 
     public function photoAccessFingerprint(): ?string

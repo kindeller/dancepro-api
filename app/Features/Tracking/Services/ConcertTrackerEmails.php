@@ -5,6 +5,7 @@ namespace App\Features\Tracking\Services;
 use App\Features\Concerts\Services\ConcertDirectorReviews;
 use App\Features\Scheduling\Models\SchedulingEvent;
 use App\Features\StudioBilling\Services\InvoiceTrackerWorkflow;
+use App\Features\Tracking\Jobs\SendConcertFamilyHandover;
 use App\Features\Tracking\Models\ConcertTrackerEmailDelivery;
 use App\Features\Tracking\Models\ConcertTrackerEmailTemplate;
 use App\Features\Tracking\Models\ConcertTrackerTask;
@@ -36,7 +37,7 @@ class ConcertTrackerEmails
         if (! $template->is_active || $template->task_key !== $this->catalog->find($task->task_key)['templateKey']) {
             throw ValidationException::withMessages(['recipient_email' => 'This template is not available for the selected task.']);
         }
-        $workflowContext = in_array($task->task_key, ['approval_link_email', 'director_corrections'], true)
+        $workflowContext = $task->task_key === 'director_corrections'
             ? app(ConcertDirectorReviews::class)->emailContext($event, $task->task_key) : null;
         abort_if($task->task_key === 'photo_release', 422, 'Use the registered-account release email page.');
         $invoice = $task->task_key === 'invoice_sent' ? app(InvoiceTrackerWorkflow::class)->forEmail($event) : null;
@@ -46,7 +47,18 @@ class ConcertTrackerEmails
         $rendered['body'] = $recipient['email_body'] ?? $rendered['body'];
         $scheduledAt = filled($recipient['scheduled_at'] ?? null) ? Carbon::parse($recipient['scheduled_at']) : null;
         $delivery = DB::transaction(function () use ($event, $task, $template, $actor, $recipient, $rendered, $scheduledAt, $workflowContext, $invoice): ConcertTrackerEmailDelivery {
-            if (in_array($task->task_key, ConcertTrackerTaskCatalog::GUARDED_EMAIL_TASKS, true)) {
+            if ($task->task_key === 'approval_link_email') {
+                $approval = app(ConcertApprovalEmails::class);
+                $group = $approval->prepare($event, $recipient['approval_context_hash'] ?? null);
+                $workflowContext = $group['context'];
+                abort_unless($actor, 403);
+                $workflowContext['code_groups'] = app(ConcertApprovalCodes::class)->assign($group['events'], $actor, $recipient['video_access_code'] ?? null);
+                $rendered = $this->tracker->renderTemplate($template->subject, $template->body, $event, $task->task_key);
+                $rendered['subject'] = $recipient['email_subject'] ?? $rendered['subject'];
+                $rendered['body'] = $recipient['email_body'] ?? $rendered['body'];
+                $rendered['body'] = $approval->includeListing($rendered['body'], $group['events']);
+            }
+            if ($task->task_key !== 'approval_link_email' && in_array($task->task_key, ConcertTrackerTaskCatalog::GUARDED_EMAIL_TASKS, true)) {
                 ConcertTrackerTask::whereKey($task->id)->lockForUpdate()->firstOrFail();
                 $deliveries = $task->deliveries()->when($invoice, fn ($query) => $query->where('studio_invoice_id', $invoice->id));
                 if ((clone $deliveries)->whereIn('status', ['queued', 'scheduled'])->exists()) {
@@ -60,7 +72,7 @@ class ConcertTrackerEmails
 
             return ConcertTrackerEmailDelivery::create([
                 'scheduling_event_id' => $event->id,
-                'context_hash' => $this->context->hash($event),
+                'context_hash' => $task->task_key === 'approval_link_email' ? null : $this->context->hash($event),
                 'workflow_context' => $workflowContext,
                 'studio_invoice_id' => $invoice?->id,
                 'concert_tracker_task_id' => $task->id,
@@ -91,6 +103,18 @@ class ConcertTrackerEmails
 
     public function resend(ConcertTrackerEmailDelivery $original, User $actor): ConcertTrackerEmailDelivery
     {
+        if ($original->initial_approval_delivery_id) {
+            return DB::transaction(function () use ($original, $actor): ConcertTrackerEmailDelivery {
+                $delivery = ConcertTrackerEmailDelivery::whereKey($original->id)->lockForUpdate()->firstOrFail();
+                if ($delivery->status !== 'failed' || ! app(ConcertFamilyHandoverEmails::class)->deliveryCurrent($delivery)) {
+                    throw ValidationException::withMessages(['delivery' => 'Only a failed, current family handover can be retried. Sent handovers remain in Studio Hub Messages; changed releases need a new release check.']);
+                }
+                $delivery->update(['status' => 'queued', 'created_by_user_id' => $actor->id, 'failed_at' => null, 'failure_message' => null]);
+                SendConcertFamilyHandover::dispatch($delivery->id)->afterCommit();
+
+                return $delivery->refresh();
+            });
+        }
         if ($original->task->task_key === 'photo_release') {
             throw ValidationException::withMessages(['delivery' => 'Use the photo release email page to retry outstanding recipients without duplicating sent announcements.']);
         }

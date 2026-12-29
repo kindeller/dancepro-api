@@ -3,7 +3,7 @@
 Native SwiftUI app, macOS 14 or later. This first slice prepares approved events:
 sign in, select an event, download the programme and original PDF, create media
 folders, and open saved programmes/folders offline. Offline JPEG photo review, Top Pics and Trash/Undo are also implemented.
-Moving photos and uploading are subsequent stages.
+Photo moving and verified uploads are implemented, including local preparation of watermarked photo versions.
 
 ## Run locally
 
@@ -53,7 +53,7 @@ notarization and target architectures remain release work.
 - Concert folders use the server's continuous `01`, `02`, … `99`, `100` sequence.
   Breaks create no folder. Punctuation stays in programme/title-card titles;
   folder titles are cleaned by the server.
-- Competition folders use `<event code>/<07 section title>/<03 competitor name>` for one-day events. Multi-day events include `<01 weekday>` between event and section. Existing day/date layouts remain readable.
+- Competition folders use `<event code>/<07 section title>/<03 competitor name>` for one-day events. Multi-day events include `<01 weekday>` or the printed day label (for example `<01 Day 1>`) between event and section. Calendar dates are optional; undated days keep programme order. Competition uploads do not require programme dates to match roster dates. Existing day/date layouts remain readable.
   Withdrawn competitor gaps stay intact.
 - Root folder: `<event code or name> - v<version> - <revision UUID prefix>`.
   Full server/event/revision/item identities are stored in `preparation.json`.
@@ -244,37 +244,100 @@ MXF names are checked at event, day, section and competitor levels of recognised
 folders. Wrong events, unknown/ambiguous numbers and conflicts with the containing
 competitor/section are flagged. This checks names only: videos are not read, renamed,
 transferred or marked uploaded.
-# Competition video station
+# Video originals and mobile versions
 
-Select the competition V role from the event role picker to open the video upload
-screen. Choose the recording source folder once per event; the app remembers its
-macOS security-scoped bookmark. Scan to review filename matches, then use Upload
-Videos after confirming all clips are present and setting HOLD for incomplete
-routines in the web Competition Videos page. Files changed in the last two minutes
-are skipped. The app verifies each upload and resumes an interrupted open batch.
-Unmatched filenames upload privately and must be assigned in the web view before
-the batch can complete. Direct uploads are currently limited to 5 GiB per file.
+The competition and edited-concert video screens now include **Prepare Mobile
+Versions**, progress/cancellation, actual original/mobile sizes, **Preview Mobile
+Video** and **Show Files**. This is native, offline Mac preparation; FFmpeg and
+cloud processing are not required.
 
+The mobile output must be at least **50% smaller** than its original. Fresh and
+cached files are checked against the same byte budget: the smaller of half the
+original bytes or approximately 3 Mbps averaged over duration. If the target
+cannot be achieved, the copy is not marked ready; the original remains unchanged.
+
+**Concerts** use the `apple-h264-aac-half-size-concert-720-v4` profile. They keep
+720p detail where available, preserve orientation/proportions/frame rate/sound,
+and never upscale smaller sources. They do not drop to 540p/360p to meet the size
+target. The complete bytes and dimensions are checked on encoding and cache reuse;
+a low-resolution copy cannot masquerade as a ready concert rendition. Multi-pass
+encoding requests 90% of the byte budget, allowing more detail than the adaptive
+profile. Actual completed bytes still have to pass the independent saving gate.
+
+**Competition routines** keep the approved
+`apple-h264-aac-half-size-adaptive-v3` settings: up to 720p, adapting to 540p or the
+640×480 bounding preset at lower budgets. Existing approved routine packages are
+reused unchanged. Profile-specific immutable paths prevent the old 360p concert
+copy from being reused for a concert. Both profiles use `stream/fallback.mp4` and
+never change the original or turn it into a mobile delivery fallback.
+
+The actual CLOSE UP 4 concert sample improved from 640×360/0.91 MB to
+1280×720/1.46 MB, still 57.3% smaller than its 3.41 MB original, with sound and
+30 fps retained. The owner approved the three routine samples; the revised
+concert MP4 is saved separately for quality review. Preview actual motion and
+dancer detail before processing the full catalogue. The panel identifies the
+chosen profile, actual size, dimensions and saving percentage.
+
+Originals are read but never changed, moved, or copied into a second local
+original. Generated packages live in a hidden `.dancepro-mobile-videos` directory
+inside the selected source folder. Each immutable content/profile/path package
+contains `stream/fallback.mp4` and `preparation.json`, which points to the original
+and records both SHA-256 checksums (hex and base64), byte counts, media types,
+duration, dimensions and the stable local package UUID. Local paths are local
+state, not fields to transmit to the server.
+
+All videos must have stopped changing for two minutes. Conversion verifies the
+original before and after encoding, checks actual H.264/AAC output, duration,
+orientation/proportions, presence of audio and first/middle/end decoded frames,
+then hashes the completed MP4 before atomically promoting the package. Failed or
+cancelled partial output is removed; completed outputs remain. Retrying checks
+the saved bytes and reuses unchanged packages instead of converting again.
+Changed originals get separate packages; old versions are not overwritten or
+silently removed. Packages on disconnected disks need those disks reconnected.
+A forcibly terminated app can leave a hidden `.preparing-*` directory; inspect
+and remove only that generated partial folder after confirming no preparation
+is running. There is no automatic deletion of user media.
+
+## Competition video station
+
+Select the competition V role and choose the recording source folder. The app
+remembers its security-scoped bookmark. Scan keeps existing filename matching,
+including routine/item identities. Generated mobile MP4s are excluded from scans
+so they are never treated as extra performances. Incomplete clips still require
+HOLD in the web Competition Videos page.
 
 ## Edited concert video uploads
 
-Open a prepared concert and choose **Upload Edited Concert Videos…**. Admin/staff
-or the assigned concert editor can select the folder of final MP4 exports. Include
-opening videos and studio slideshows, either as separate exports or within the
-concert edit. Files must have stopped changing for two minutes; filenames must
-be unique within the queue. This path accepts up to 500 files, each up to 5 GiB.
-Larger individual exports need the multipart upload UI (not implemented here).
+Open a prepared concert and choose **Upload Edited Concert Videos…**. Select the
+complete folder of final MP4 exports, including required opening videos and studio
+slideshows. Original names must be unique within the queue. Preparation handles
+one video at a time and accepts up to 500 concert originals; it has no artificial
+5 GiB input limit. The older original-only upload transport still has that limit.
+Neither preparation nor uploading changes release or studio approval rules.
 
-**Upload / Resume** hashes files, registers the entire queue, transfers missing
-files to private storage and verifies size/checksum. Queues persist across app
-restarts. After all files verify, **Finished Uploading** explicitly records the
-uploader and time. New/changed exports require uploading the current queue first.
-The tracker shows verified-file percentage, not partial-byte transfer percentage.
+## Paired upload dependency — 6 October 2026
 
-Tracker 3.4 separately checks editing, all quality checks and approved studio file
-inclusions before showing Ready for studio. Uploading never sends an email or
-publishes media. Playback uses the existing progressive MP4 fallback; this upload
-path does not generate streaming renditions.
+**Prepare & Upload Both** prepares and verifies the local mobile versions, then
+stops with an explicit unsupported-server message before transferring either
+file. The current concert/competition event APIs accept one original per file;
+they do not attach a second verified mobile rendition to the same asset. The
+uploader does not fall back to originals-only delivery or register mobile output
+as another performance. The existing original-only transport implementation is
+retained internally for the backend integration step and regression checks; the
+new UI does not select it.
+
+The backend project needs a documented paired-upload contract covering both
+variants, stable asset/item association, independent verified retries, current
+permissions and multipart transfer of 15–20 GB originals. Both must verify before
+completion/release. Mobile SHA-256/size/type must be registered in the completed
+asset upload record used by `CustomerMobileVideoVersion`, not just stored as an
+unassociated second object. Generic admin concert ingest cannot replace the
+existing competition role/assignment and concert tracker/studio workflows.
+
+No backend code, routes, database, storage provider configuration, or production
+uploads were changed for this local preparation work. All backend implementation
+belongs to the backend chat. The complete handover is in the customer app's
+`docs/Uploader-Mobile-Video-Preparation-2026-10-06.md`.
 
 ## Concert photos: black-frame import
 
@@ -361,3 +424,52 @@ programme confirmation, title download or separate finish button is needed.
 
 The customer gallery is **Studio → Dress Rehearsal Portraits → images**, with no
 extra parent group or item folder to open. Photos stay private until release.
+
+
+Competition Ready sections now complete per role after all queued photos are
+verified. Section reservations and pending confirmations survive Pause/restart;
+Retry section completion sends no JPEGs again. Sections still wait for required
+P1/P2 contributions. Finished entire event is the separate whole-role action,
+including empty items; it is not needed to release a finished section.
+
+### Shared competition folder corrections
+
+Renaming a numbered section or competitor folder in Finder keeps its identity.
+The uploader reports the correction during Check folders or its 30-second idle
+check. The programme/gallery and connected P1/P2/V uploaders use the shared name.
+Updated uploaders safely rename matching local folders, retaining their numbers,
+photos, Top Pics and upload queue. Old offline names cannot undo a shared correction.
+Conflicting folders are kept and require review; active uploads defer folder moves.
+Shared display names are cached for offline reopening. All laptops need this
+uploader build for automatic shared folder updates.
+
+
+## Prepared photo uploads — 8 October 2026
+
+Upload prepares unchanged-original photo packages with current server-supplied
+watermark settings: 1600-edge previews, 480-edge thumbnails and P1 Top Pic
+600-edge branded covers. P2 prepares no covers. Choose P1 Top Pics before Upload.
+No new upload screen is required. Preparing, uploading and verified receipts use
+the existing queue; Pause/Resume retains generated files for safe retry. Only
+verified packages are marked Uploaded. Original photo folders remain unchanged.
+
+Once complete, the uploader saves a small receipt in `photo-processing-receipts`
+and removes only that exact generated package from `.dancepro-photo-variants`.
+Failed transfers retain their versions. Backend watermark/cover changes, missing
+Top Pics and older uploads retain existing regeneration. Automatic new covers
+prefer P1; explicit administrator choices are retained. The JPEG setting was
+calibrated against the owner's accepted sample batch (ImageIO 0.65 for GD88).
+
+The new local backend migration is applied, and all 143 native / 1,350 Laravel
+tests pass. On this Mac, use `swift test --package-path apps/mac-uploader --parallel
+--num-workers 4` for the complete UI-containing suite. The local app has been
+rebuilt and its ad-hoc signature verified; quit/reopen a running old copy.
+See [the wire contract and verification](../../docs/handbook/Uploader-Prepared-Photo-Packages-2026-10-08.md).
+Cloud/operator/large-event rehearsal and paired video transport remain separate.
+
+
+Confirmed photo cleanup now removes older complete, manifest/checksum-verified
+preparations of the same exact source after the successful receipt and local
+acknowledgement. Unexpected, incomplete, corrupt and other-source files remain.
+The [shared four-version photo audit](../../docs/handbook/Photo-Pipeline-Audit-2026-10-08.md)
+records exact web/API/app byte checks and remaining storage/bandwidth boundaries.

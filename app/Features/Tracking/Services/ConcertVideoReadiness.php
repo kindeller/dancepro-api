@@ -21,8 +21,10 @@ class ConcertVideoReadiness
         $quality = app(ConcertQualityChecklist::class)->summary($tasks->get('quality_check'));
         $verified = $files->whereNotNull('verified_at')->count();
         $inclusions = $batch?->studio_inclusions ?? [];
+        $studioDelivery = app(ConcertStudioDelivery::class)->files($batch);
+        $deliveryFiles = collect($files->all())->merge($studioDelivery)->sort(fn ($a, $b) => strnatcasecmp($a->original_filename, $b->original_filename))->values();
         $missing = $studioFiles->filter(fn ($studioFile) => ! $studioFile->isAvailable() || $studioFile->status !== 'approved'
-            || ! $files->contains(fn ($file) => $file->uuid === ($inclusions[$studioFile->uuid]['file_uuid'] ?? null) && $file->verified_at));
+            || (! $studioDelivery->contains('uuid', $studioFile->uuid) && ! $files->contains(fn ($file) => $file->uuid === ($inclusions[$studioFile->uuid]['file_uuid'] ?? null) && $file->verified_at)));
         $blockers = [];
         $processing = $event->studioFiles()->where('kind', 'studio_video')->where('is_current', false)->whereNotIn('status', ['superseded', 'replacement_conflict', 'withdrawn'])->where('upload_status', 'complete')->count();
         if ($processing) {
@@ -45,20 +47,31 @@ class ConcertVideoReadiness
             $blockers[] = 'Quality check (3.3) has '.$quality['checked'].' of 20 checks confirmed.';
         }
         if ($missing->isNotEmpty()) {
-            $blockers[] = $missing->count().' studio videos/slideshows need approval and confirmation of their inclusion in the final exports.';
+            $blockers[] = $missing->count().' studio videos/slideshows need approval and inclusion as separate concert videos.';
         }
         if (! $event->concertBookingItem?->concert) {
             $blockers[] = 'No concert video record is linked to this event.';
         }
-        if ($batch?->completed_at && $files->contains(fn ($file) => ! $file->asset || $file->asset->status->value !== 'available')) {
+        if ($batch?->completed_at && $deliveryFiles->contains(fn ($file) => ! $file->asset || $file->asset->status->value !== 'available')) {
             $blockers[] = 'One or more uploaded videos are no longer available.';
         }
 
-        return compact('batch', 'files', 'studioFiles', 'inclusions', 'verified', 'blockers') + [
+        $blockerLinks = collect();
+        if (($editing?->status_override ?? $editing?->status) !== 'complete') {
+            $blockerLinks->push(['label' => 'Complete concert editing', 'url' => route('admin.concert-tracker.tasks.show', [$event, 'concert_edited'])]);
+        }
+        if (! $quality['complete']) {
+            $blockerLinks->push(['label' => 'Complete quality check', 'url' => route('admin.concert-tracker.tasks.show', [$event, 'quality_check'])]);
+        }
+        if ($missing->isNotEmpty()) {
+            $blockerLinks->push(['label' => 'Review studio videos & slideshows', 'url' => route('admin.concert-tracker.tasks.show', [$event, 'slideshow_received'])]);
+        }
+
+        return compact('blockerLinks', 'batch', 'files', 'deliveryFiles', 'studioFiles', 'inclusions', 'verified', 'blockers') + [
             'queued' => $files->count(), 'percent' => $files->isEmpty() ? 0 : (int) floor(100 * $verified / $files->count()),
             'ready' => $batch && $files->isNotEmpty() && ! $blockers,
             'completedAt' => collect([$batch?->completed_at, $editing?->completed_at, $tasks->get('quality_check')?->completed_at])
-                ->merge($studioFiles->pluck('reviewed_at'))->merge(collect($inclusions)->pluck('confirmed_at'))
+                ->merge(collect($batch?->studio_delivery['files'] ?? [])->pluck('confirmed_at'))->merge($studioFiles->pluck('reviewed_at'))->merge(collect($inclusions)->pluck('confirmed_at'))
                 ->filter()->map(fn ($date) => Carbon::parse($date))->max(),
         ];
     }
@@ -68,7 +81,7 @@ class ConcertVideoReadiness
         $data = $this->page($event);
 
         return ['key' => $data['ready'] ? 'complete' : ($data['batch'] ? 'in_progress' : 'waiting'),
-            'label' => $data['ready'] ? 'Ready for studio' : ($data['queued'] ? $data['verified'].' / '.$data['queued'].' verified' : 'Waiting for uploads'),
+            'label' => $data['ready'] ? 'Ready for studio' : ($data['queued'] && $data['verified'] === $data['queued'] ? 'Verified · checks pending' : ($data['queued'] ? $data['verified'].' / '.$data['queued'].' verified' : 'Waiting for uploads')),
             'detail' => $data['ready'] ? 'All queued videos verified, Finished Uploading recorded, editing and quality checks complete, studio media accounted for.' : implode(' ', $data['blockers']),
             'sourceUrl' => route('admin.concert-tracker.tasks.show', [$event, 'video_uploaded']),
             'completedAt' => $data['ready'] ? $data['completedAt'] : null,

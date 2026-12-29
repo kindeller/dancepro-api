@@ -9,12 +9,14 @@ use App\Features\Crew\Middleware\RequireCompletedCrewOnboarding;
 use App\Features\Crew\Middleware\RequireCrewAccess;
 use App\Features\Customers\Middleware\RequireCustomerMobileAccess;
 use App\Features\Customers\Middleware\RequireCustomerOnboarding;
+use App\Features\SupportAccess\Middleware\ApplySupportAccess;
 use App\Shared\Middleware\AddSecurityHeaders;
 use App\Shared\Middleware\RequireExplicitTokenAbility;
 use App\Shared\Responses\ApiResponse;
 use App\Shared\Uploads\Middleware\ResolveDirectUploadReferences;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Contracts\Session\Middleware\AuthenticatesSessions;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -39,6 +41,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->append(AddSecurityHeaders::class);
         $middleware->appendToGroup('web', AuthenticateSession::class);
+        $middleware->appendToGroup('web', ApplySupportAccess::class);
+        $middleware->appendToPriorityList(AuthenticatesSessions::class, ApplySupportAccess::class);
         $middleware->appendToGroup('web', ResolveDirectUploadReferences::class);
         $middleware->alias([
             'admin.required' => RequireAdminAccess::class,
@@ -135,7 +139,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
             if (! $request->isMethodSafe()) {
                 return back()
-                    ->withInput($request->except(['password', 'password_confirmation']))
+                    ->withInput($request->except([
+                        'password', 'password_confirmation', 'current_password',
+                        'login_code', 'concert_code', 'studio_gallery_code',
+                        'studio_code', 'gallery_code', 'payment_method_nonce',
+                    ]))
                     ->withErrors(['file' => 'The file could not be saved. Please try again.']);
             }
 

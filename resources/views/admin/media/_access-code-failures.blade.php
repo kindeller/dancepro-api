@@ -1,0 +1,6 @@
+<section class="card card-pad"><h2>Unsuccessful access codes</h2>
+<p class="muted">Customer accounts and the media codes they entered, retained for 90 days. A failure may mean the wrong code, year, event or studio association. Login passwords are never included.</p>
+<div class="report-table-wrap"><table><thead><tr><th>Account</th><th>When</th><th>Media access</th><th>Entered code</th><th>Reason</th></tr></thead><tbody>
+@forelse($results['access_codes'] as $failure)<tr><td><a href="{{ route('admin.customers.show', $failure->user) }}"><strong>{{ $failure->user->name }}</strong></a><br><span class="muted">{{ $failure->user->email }}</span></td><td>{{ $failure->occurred_at->format('j M Y, g:i a') }}</td><td>{{ str($failure->scope)->replace('_', ' ')->title() }}@if($failure->event_name)<br>{{ $failure->event_name }}@endif @if($failure->studio_name)<br>{{ $failure->studio_name }}@endif
+@if($failure->year)<br>{{ $failure->year }}@endif</td><td><code>{{ $failure->entered_code }}</code></td><td>{{ $failure->reason }}</td></tr>@empty<tr><td colspan="5" class="report-empty">No unsuccessful access codes match these filters.</td></tr>@endforelse
+</tbody></table></div>{{ $results['access_codes']->links() }}</section>

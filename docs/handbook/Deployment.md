@@ -7,6 +7,9 @@ PHP 8.5 FPM and Nginx, runtime user `dancepro`, separate deployment user `dancep
 8.4 and S3 for durable files. **composer.lock requires PHP >=8.4.1** despite the
 root's older `^8.3` constraint. Sail remains the local development environment.
 
+Verify GD with JPEG, PNG and WebP, EXIF and ZipArchive on both FPM and queue workers.
+Order ZIPs use the existing default worker and the configured private archive disk.
+
 Production environment values remain outside Git. Follow the controlled key
 recovery process in [Sensitive Data Retention and Key Recovery](Sensitive-Data-Retention-and-Key-Recovery.md).
 Use [`.env.production.example`](../../.env.production.example) and the

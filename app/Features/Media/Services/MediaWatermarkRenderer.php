@@ -37,13 +37,30 @@ class MediaWatermarkRenderer
 
             return;
         }
-        $background = imagecolorallocatealpha($image, 255, 255, 255, 36);
-        $foreground = imagecolorallocatealpha($image, 13, 31, 45, 24);
         for ($y = 18; $y < imagesy($image); $y += 100) {
             for ($x = 8; $x < imagesx($image); $x += 240) {
-                imagestring($image, 5, $x + 1, $y + 1, $watermark['text'], $background);
-                imagestring($image, 5, $x, $y, $watermark['text'], $foreground);
+                $this->textAt($image, $watermark['text'], $x, $y);
             }
         }
+    }
+
+    public function textTile(string $text): GdImage
+    {
+        $tile = imagecreatetruecolor(max(240, imagefontwidth(5) * strlen($text) + 10), 100);
+        imagealphablending($tile, false);
+        imagesavealpha($tile, true);
+        imagefill($tile, 0, 0, imagecolorallocatealpha($tile, 0, 0, 0, 127));
+        imagealphablending($tile, true);
+        $this->textAt($tile, $text, 8, 18);
+
+        return $tile;
+    }
+
+    private function textAt(GdImage $image, string $text, int $x, int $y): void
+    {
+        $background = imagecolorallocatealpha($image, 255, 255, 255, 36);
+        $foreground = imagecolorallocatealpha($image, 13, 31, 45, 24);
+        imagestring($image, 5, $x + 1, $y + 1, $text, $background);
+        imagestring($image, 5, $x, $y, $text, $foreground);
     }
 }

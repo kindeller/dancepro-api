@@ -6,6 +6,8 @@ use App\Features\Concerts\Models\Concert;
 use App\Features\Concerts\Models\ConcertAccessGrant;
 use App\Features\Concerts\Models\ConcertCodeGroup;
 use App\Features\Concerts\Support\ConcertAccessGrantStatus;
+use App\Features\Customers\Services\ConcertCodeRegistrations;
+use App\Features\Customers\Services\MediaCodeFailures;
 use App\Features\Families\Services\FamilyGalleryAccess;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +16,12 @@ use Illuminate\Validation\ValidationException;
 class AddCustomerConcertVideo
 {
     public function execute(User $user, string $code, int $year): int
+    {
+        return app(MediaCodeFailures::class)->attempt($user, 'concert_code', $code,
+            ['scope' => 'concert', 'year' => $year], fn () => $this->add($user, $code, $year));
+    }
+
+    private function add(User $user, string $code, int $year): int
     {
         abort_unless($user->canAccessCustomer(), 403);
         $studios = app(FamilyGalleryAccess::class)->studios($user)
@@ -47,10 +55,12 @@ class AddCustomerConcertVideo
                 }
                 if (! $grant) {
                     $grant = new ConcertAccessGrant(['user_id' => $user->id, 'concert_id' => $concert->id,
-                        'source' => 'password', 'status' => 'active', 'claimed_at' => now(), 'expires_at' => $concert->available_until]);
+                        'source' => 'password', 'status' => 'active', 'claimed_at' => now(), 'expires_at' => $concert->availabilityEndsAt()]);
                 }
                 $grant->metadata = array_merge($grant->metadata ?? [], ['code_fingerprint' => hash('sha256', $concert->access_password_hash)]);
+                $grant->metadata = [...($grant->metadata ?? []), 'code_registered' => true];
                 $grant->save();
+                app(ConcertCodeRegistrations::class)->record($user, $concert->studio_id, $code);
                 $count++;
             }
             if ($count === 0) {
@@ -85,7 +95,9 @@ class AddCustomerConcertVideo
                             'source' => 'password', 'status' => 'active', 'claimed_at' => now(), 'expires_at' => $group->downloadEndsAt()]);
                         $grant->concert_code_group_id = $group->id;
                     }
+                    $grant->metadata = [...($grant->metadata ?? []), 'code_registered' => true];
                     $grant->save();
+                    app(ConcertCodeRegistrations::class)->record($user, $group->studio_id, $code);
                     $count++;
                 }
             }

@@ -76,15 +76,15 @@ class WebsiteRefreshTest extends TestCase
         $this->get('/')->assertDontSee('Upcoming Concert Events');
     }
 
-    public function test_full_service_content_and_placeholder_bios_are_editable_without_creating_crew(): void
+    public function test_full_service_content_and_supplied_bios_are_editable_without_creating_crew(): void
     {
         $this->assertSame(0, CrewProfile::count());
         foreach (['book', 'competition', 'portfolio', 'pose', 'shootme', 'promo', 'studio', 'shop', 'terms', 'privacy'] as $slug) {
             $this->get(route('website.detail', $slug))->assertOk();
         }
         $this->get('/book')->assertSee('$800')->assertSee('$600')->assertSee('$4,500')->assertSee('XLR')
-            ->assertSee('48 hours')->assertSee('Family sharing')->assertDontSee('forms.gle')->assertDontSee('WeTransfer');
-        $this->get('/about')->assertSee('Western Australian Academy')->assertSee('Placeholder biography');
+            ->assertSee('48 hours')->assertSee('My Family')->assertSee('Share this concert with relatives')->assertDontSee('forms.gle')->assertDontSee('WeTransfer');
+        $this->get('/about')->assertSee('Western Australian Academy')->assertSee('Sabrina')->assertDontSee('Placeholder biography');
         $this->get('/pose')->assertDontSee('9th of March 2025');
         $this->get('/shootme')->assertDontSee('15th October 2023');
         $this->get('/help')->assertSee('My order has not arrived')->assertSee('Australian Consumer Law');

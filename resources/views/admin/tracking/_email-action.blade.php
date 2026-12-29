@@ -4,11 +4,29 @@
     if (!$template || !$template->is_active) $emailBlockers[] = 'The email template is missing or inactive. Activate the template before sending.';
     $guardedEmail = in_array($definition['key'], \App\Features\Tracking\Support\ConcertTrackerTaskCatalog::GUARDED_EMAIL_TASKS, true);
     $actionDeliveries = isset($invoice) ? $task->deliveries->where('studio_invoice_id', $invoice->id) : $task->deliveries;
-    $sentEmail = $guardedEmail ? $actionDeliveries->where('status', 'sent')->sortByDesc('id')->first() : null;
-    $pendingEmail = $guardedEmail ? $actionDeliveries->whereIn('status', ['queued', 'scheduled'])->sortByDesc('id')->first() : null;
+    $sentEmail = $guardedEmail && $definition['key'] !== 'approval_link_email' ? $actionDeliveries->where('status', 'sent')->sortByDesc('id')->first() : null;
+    $pendingEmail = $guardedEmail && $definition['key'] !== 'approval_link_email' ? $actionDeliveries->whereIn('status', ['queued', 'scheduled'])->sortByDesc('id')->first() : null;
     $postConcertRecommended = $definition['key'] === 'post_concert_email' ? app(\App\Features\Tracking\Services\ConcertEventGroups::class)->postConcertDueDate($event) : null;
     $postConcertWaiting = $postConcertRecommended?->isFuture() ?? false;
 @endphp
+@if($definition['key'] === 'approval_link_email' && isset($approvalGroup))
+<section class="card card-pad" style="margin-bottom:18px">
+<h2>{{ $approvalGroup['events']->count() }} {{ $approvalGroup['events']->count() === 1 ? 'event ready' : 'events ready' }} for review &amp; release</h2>
+<p>One email includes every ready event for this studio whose review link has not been sent, queued or scheduled. Successful delivery completes 3.5 for each listed event and unlocks studio review and release. Open these review links through Studio Hub.</p>
+<ul>@foreach($approvalGroup['events'] as $readyEvent)<li><strong>{{ $readyEvent->name }}</strong> · {{ $readyEvent->event_date?->format('j M Y') }} · <a href="{{ route('customer.concert-review.show', $readyEvent) }}">Studio review link</a></li>@endforeach</ul>
+</section>
+@endif
+@if($definition['key'] === 'approval_link_email' && !empty($approvalGroup['invoiceWarnings']))
+<section class="card card-pad" role="status" style="margin-bottom:18px;border:2px solid #e3b341;background:#fff7df">
+<h2>Invoice warning before sending approval links</h2>
+@foreach($approvalGroup['invoiceWarnings'] as $warning)
+<p><strong>{{ $warning['events'] }}</strong></p>
+<ul>@foreach($warning['messages'] as $message)<li>{{ $message }}</li>@endforeach</ul>
+@if($warning['url'])<a class="button secondary" href="{{ $warning['url'] }}">Open booking invoice</a>@endif
+@endforeach
+<p>Check the invoice before sending this review email. This warning does not block sending.</p>
+</section>
+@endif
 @if($definition['key'] === 'concert_week_email' && ($concertWeekGroup ?? collect())->isNotEmpty())
 <p class="muted">One email covers these events in the same 20-day booking group: <strong>{{ $concertWeekGroup->map(fn ($item) => ($item->title ?: 'Event').' · '.$item->event_date->format('j M Y'))->join('; ') }}</strong>. Successful delivery completes 1.4 for all of them. The standard send date is ten days before the first event, including dress rehearsals.</p>
 @endif
@@ -42,7 +60,7 @@
 </section>
 @endif
         @if($template && $status['key'] !== 'not_required')
-        <section class="card card-pad"><h2>Email action</h2><p class="muted">{{ $definition['key'] === 'confirmation_information_email' ? 'Send the confirmation as the final step of 1.1 Booking & services. The exact message and delivery result are recorded below.' : ($definition['key'] === 'invoice_sent' ? 'Sending starts the 14-day payment deadline. This task completes when the invoice is paid. Resending does not extend the deadline.' : ($definition['key'] === 'slideshow_received' ? 'Sending this request records the message. The task completes when the received files are approved, or you confirm receipt outside the portal.' : 'Sending this email records the exact rendered message and completes the manual task after successful delivery.')) }}</p>
+        <section class="card card-pad"><h2>Email action</h2><p class="muted">{{ $definition['key'] === 'confirmation_information_email' ? 'Send the confirmation as the final step of 1.1 Booking & services. The exact message and delivery result are recorded below.' : ($definition['key'] === 'invoice_sent' ? 'Sending starts the 14-day payment deadline. This task completes when the invoice is paid. Resending does not extend the deadline.' : ($definition['key'] === 'slideshow_received' ? 'Sending this request records the message. The task completes when the received files are approved, or you confirm receipt outside the portal.' : 'Sending this email records the exact rendered message and completes the task after successful delivery.')) }}</p>
             @if($pendingEmail || !empty($emailBlockers))
             <div class="email-preview"><div style="margin-bottom:16px;padding:14px;background:#101820;color:#fff"><img src="{{ $emailBranding['logoUrl'] }}" alt="{{ $emailBranding['businessName'] }}" style="display:block;width:240px;max-width:100%;height:auto;object-fit:contain"></div><strong>{{ $renderedTemplate['subject'] }}</strong><div class="email-preview-body">{!! app(\App\Features\Tracking\Services\EmailContentFormatter::class)->html($renderedTemplate['body']) !!}</div><div style="margin-top:18px"><p>{{ $emailBranding['signature']['signOff'] }}</p><strong>{{ $emailBranding['signature']['name'] }}</strong>@if($emailBranding['signature']['position'])<br><span class="muted">{{ $emailBranding['signature']['position'] }}</span>@endif</div></div>
             @endif
@@ -53,6 +71,10 @@
             @if($sentEmail)<details style="margin-top:18px"><summary><strong>Send another copy…</strong></summary>@endif
             <form method="post" action="{{ route('admin.concert-tracker.tasks.email.send', [$event, $definition['key']]) }}" class="grid" style="margin-top:14px">@csrf
                 <x-email-send-editor :subject="$renderedTemplate['subject']" :body="$renderedTemplate['body']" />
+                @if($definition['key'] === 'approval_link_email')<input type="hidden" name="approval_context_hash" value="{{ $approvalGroup['fingerprint'] }}">
+                <label>Video access code <span class="muted">(optional)</span><input name="video_access_code" value="{{ old('video_access_code') }}" minlength="6" maxlength="64" pattern="[A-Za-z0-9-]+" autocomplete="off"><small>All concerts in this 3.5 email share this code. Leave blank to assign one automatically. Families receive it after every concert in the group is released.</small></label>
+                @error('video_access_code')<p role="alert">{{ $message }}</p>@enderror
+                @endif
                 @isset($invoice)<input type="hidden" name="studio_invoice_uuid" value="{{ $invoice->uuid }}">@endisset
                 <label>Recipient name<input name="recipient_name" value="{{ old('recipient_name', $recipient['name']) }}"></label>
                 <label>Recipient email<input type="email" name="recipient_email" value="{{ old('recipient_email', $recipient['email']) }}" required></label>

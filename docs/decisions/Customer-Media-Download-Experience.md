@@ -16,3 +16,18 @@ ZIP generation for full albums should be implemented as an asynchronous, cached 
 - Repeat downloads require one additional deliberate action.
 - Download reporting represents issued download handoffs. It cannot prove that a browser completed writing the file.
 - The mobile client can avoid repeat network transfer by retaining an encrypted offline copy.
+
+## Local/S3 readiness check — 2 October 2026
+
+The current gallery ZIP builder reads each original with the asset's recorded
+filesystem disk/key and a read stream, so S3 originals are supported by the
+storage abstraction. A regression check verifies original bytes inside the ZIP,
+cache reuse and download tracking with local and fake S3 disks; this is not a
+live S3 transfer or performance test.
+
+The existing V3 archive service queues galleries at the configured size threshold.
+My Orders queues split photo ZIPs through the same default worker. Both paths
+use the durable private archive disk. Recheck access on each download.
+
+Before launch, measure real S3 reads, scratch space, build times, queue contention
+and recovery for large orders. See [durable storage](../handbook/Durable-Storage.md).

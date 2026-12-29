@@ -2,7 +2,16 @@
 @php($value = fn($key, $default = null) => $editing ? old($key, $default) : $default)
 @php($invitationState = $member?->status === 'pending' && $member->expires_at?->isPast() ? 'expired' : ($member?->status ?? 'new'))
 @php($needsInvite = !$managerForm && !in_array($invitationState, ['active', 'pending']) && ($value('can_view_media', $member?->can_view_media) || $value('can_purchase', $member?->can_purchase)))
-<form id="family-form-{{ $member?->uuid ?? 'new' }}" class="family-form" data-preserve-scroll-form="{{ route('customer.profile.edit', ['tab' => 'family']) }}" data-scroll-group="Profile sections" data-invitation-state="{{ $managerForm ? 'active' : $invitationState }}" data-original-view="{{ $member?->can_view_media ? '1' : '0' }}" data-original-purchase="{{ $member?->can_purchase ? '1' : '0' }}" data-original-email="{{ $member?->email }}" method="POST" action="{{ route('customer.family.store') }}">@csrf
+@php($savedValues = [
+    'first_name' => $member?->user_id ? $member->user->first_name : ($member?->first_name ?? ''),
+    'last_name' => $member?->user_id ? $member->user->last_name : ($member?->last_name ?? ''),
+    'email' => $member?->user?->email ?? $member?->email ?? '',
+    'is_dancer' => (bool) ($member?->is_dancer ?? false),
+    'can_view_media' => (bool) ($member?->can_view_media ?? false),
+    'can_purchase' => (bool) ($member?->can_purchase ?? false),
+    'programme_names' => implode("\n", $member?->dancer?->programme_names ?? []),
+])
+<form id="family-form-{{ $member?->uuid ?? 'new' }}" class="family-form" data-saved-values="{{ json_encode($savedValues) }}" data-preserve-scroll-form="{{ route('customer.profile.edit', ['tab' => 'family']) }}" data-scroll-group="Profile sections" data-invitation-state="{{ $managerForm ? 'active' : $invitationState }}" data-original-view="{{ $member?->can_view_media ? '1' : '0' }}" data-original-purchase="{{ $member?->can_purchase ? '1' : '0' }}" data-original-email="{{ $member?->email }}" method="POST" action="{{ route('customer.family.store') }}">@csrf
     <input type="hidden" name="action" value="{{ $managerForm ? 'manager' : 'save' }}">
     @if($member)<input type="hidden" name="member_uuid" value="{{ $member->uuid }}">@endif
     <div class="family-identity">

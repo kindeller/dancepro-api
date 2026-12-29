@@ -12,6 +12,7 @@
 .family-tip{pointer-events:none;display:none;position:absolute;z-index:10;top:calc(100% + 8px);right:0;width:240px;max-width:calc(100vw - 64px);padding:12px;background:#102a3b;color:#fff;border-radius:8px;box-shadow:0 5px 18px #0002;font-size:13px;font-weight:400;line-height:1.5}
 .family-help:hover + .family-tip,.family-help:focus + .family-tip{display:block}
 .family-form .button,.family-actions .button{min-height:36px;padding:8px 14px;font-size:13px}
+.family-form [data-family-save]:disabled{background:#e4e8eb;border-color:#d0d7dc;color:#6c7881;opacity:1;cursor:default;box-shadow:none}
 .family-names{display:grid;grid-template-columns:1fr 1fr;gap:12px}.family-fields{display:grid;gap:12px;margin-top:12px}
 .family-form input,.family-form textarea{max-width:100%;box-sizing:border-box}.family-form input:not([type=checkbox]):not([type=hidden]){min-height:38px;padding:9px 10px}
 .family-details summary,.family-search summary{cursor:pointer;color:#087fab;font-size:13px;font-weight:700;margin-top:6px}

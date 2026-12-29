@@ -9,6 +9,10 @@ class StudioPrincipalPhotoPricing
 {
     public const PRICE = 100;
 
+    public const FULL_PRICE = 1000;
+
+    public const DISCOUNT = self::FULL_PRICE - self::PRICE;
+
     public function eligible(User $user, Studio $studio): bool
     {
         $email = mb_strtolower(trim($user->email));

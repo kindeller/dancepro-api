@@ -83,9 +83,9 @@
         <div class="event-summary-main">
             <h2>{{ $event->name }}</h2>
             <dl class="detail-list">
-                <dt>Event code</dt><dd>{{ $event->eventCode() ?: 'Not set — no saved organisation code' }}</dd>
+                <dt>Competition code</dt><dd>{{ $event->eventCode() ?: 'Not set — no saved organisation code' }}</dd>
                 <dt>Event type</dt><dd>{{ $event->eventTypeDefinition?->name ?: ucfirst($event->event_type->value) }}</dd>
-                <dt>Event date</dt><dd>{{ $event->event_date?->format('D j M Y') ?: 'TBC' }}</dd>
+                <dt>Event date</dt><dd>{{ $event->displayDateRange() }}</dd>
                 <dt>Venue</dt><dd>{{ $event->venue?->name ?: 'Not supplied' }}</dd>
                 <dt>Organiser</dt><dd>{{ $event->organiser_name ?: 'Not supplied' }}</dd>
                 <dt>Email</dt><dd>@if($event->organiser_email)<a href="mailto:{{ $event->organiser_email }}">{{ $event->organiser_email }}</a>@else Not supplied @endif</dd>

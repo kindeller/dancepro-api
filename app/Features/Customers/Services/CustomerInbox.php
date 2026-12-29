@@ -42,6 +42,9 @@ class CustomerInbox
     public function read(CustomerInboxNotification $notification, User $user): void
     {
         abort_unless($notification->user_id === $user->id, 404);
+        if (request()->attributes->has('support_session')) {
+            return;
+        }
         DB::transaction(function () use ($notification, $user): void {
             $notification->update(['read_at' => $notification->read_at ?? now()]);
             if (str_starts_with($notification->source_key, 'notification:')) {

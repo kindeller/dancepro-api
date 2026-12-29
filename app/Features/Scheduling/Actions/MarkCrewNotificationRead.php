@@ -11,6 +11,10 @@ class MarkCrewNotificationRead
     {
         abort_unless($notification->user_id === $user->id, 404);
 
+        if (request()->attributes->has('support_session')) {
+            return;
+        }
+
         if ($notification->read_at === null) {
             $notification->update(['read_at' => now()]);
         }

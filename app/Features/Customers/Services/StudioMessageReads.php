@@ -20,9 +20,11 @@ class StudioMessageReads
                 ->where('status', 'sent')->where('uuid', $uuid)->firstOrFail(),
             default => abort(404),
         };
-        $message->newQuery()->whereKey($message->id)->whereNull('studio_read_at')->update(['studio_read_at' => now()]);
+        if (! request()->attributes->has('support_session')) {
+            $message->newQuery()->whereKey($message->id)->whereNull('studio_read_at')->update(['studio_read_at' => now()]);
+        }
 
-        return ['studio' => $this->unreadCount($studio)];
+        return ['studio' => $this->unreadCount($studio), 'studio_hub' => app(StudioHubNavigationIndicators::class)->count($user)];
     }
 
     public function unreadCount(Studio $studio): int

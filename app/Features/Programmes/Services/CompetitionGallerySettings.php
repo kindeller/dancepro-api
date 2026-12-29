@@ -34,7 +34,9 @@ class CompetitionGallerySettings
         $cover = $settings?->cover_photo_uuid ? $this->cover($event, $settings->cover_photo_uuid) : null;
 
         return ['title' => $settings?->display_title ?? $event->name, 'display_title' => $settings?->display_title,
-            'login_code_configured' => $settings?->login_code_hash !== null,
+            'login_code_configured' => app(CompetitionMediaAccessCodes::class)->fingerprint($event) !== null,
+            'franchise_code' => $event->competitionContact !== null,
+            'code_version' => app(CompetitionMediaAccessCodes::class)->fingerprint($event),
             'watermark_uuid' => $settings?->watermark?->uuid,
             'watermark_name' => $settings?->watermark?->name ?? 'Default competition watermark',
             'cover_uuid' => $cover?->uuid, 'version' => $settings?->version ?? 0,
@@ -63,6 +65,15 @@ class CompetitionGallerySettings
             $before = $settings->only(['display_title', 'cover_photo_uuid', 'media_watermark_id']);
             if ($input['action'] === 'login_code') {
                 $settings->login_code_hash = Hash::make(strtoupper(trim($input['login_code'])));
+                if ($event->competition_contact_id) {
+                    $contact = $event->competitionContact()->lockForUpdate()->firstOrFail();
+                    $event->setRelation('competitionContact', $contact);
+                    if (isset($input['code_version'])) {
+                        abort_unless(hash_equals(app(CompetitionMediaAccessCodes::class)->fingerprint($event) ?? '', $input['code_version']), 409, 'The franchise access code changed in another window. Reload and try again.');
+                    }
+                    $contact->media_access_code_hash = $settings->login_code_hash;
+                    $contact->save();
+                }
             } elseif ($input['action'] === 'title') {
                 $settings->display_title = $input['display_title'] ?? null;
             } elseif ($input['action'] === 'watermark') {
@@ -82,6 +93,7 @@ class CompetitionGallerySettings
             if ($input['action'] === 'login_code') {
                 // Audit the action, never the submitted code or its hash.
                 $after['login_code_changed'] = true;
+                $after['code_scope'] = $event->competition_contact_id ? 'franchise' : 'event';
             }
             if ($before === $after) {
                 return;

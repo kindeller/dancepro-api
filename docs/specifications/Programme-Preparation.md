@@ -68,7 +68,23 @@ folder names or extraction reading order.
 Competition structure:
 
 - Event -> programme day -> programme section -> competitor/routine entry.
-- Day has a confirmed date and display order; nonconsecutive dates are allowed.
+- Improvisation exception (owner clarification, 2 October 2026): each section
+  contains one shared entry `1 Improvisation`, even when the PDF has no entrants.
+  Printed improvisation entrants are not separate capture folders or albums.
+  Keep the original section number and title; its child capture folder is exactly
+  `01 Improvisation`, using the standard leading zero for competition folders.
+  Re-reading proposes this structure without overwriting
+  saved rows or approved identities.
+- Day has a printed label and display order. A calendar date is optional: weekday
+  headings and Day 1 / Day 2 are valid. Readable dates are stored as ISO dates;
+  nonconsecutive dates are allowed. Never invent dates for undated programmes.
+  Days sort by date only when all have dates; otherwise preserve programme order.
+- Competition upload permission uses event, configured media role and approved
+  programme identities, not a matching roster date. Matching dates may associate
+  shift metadata for reporting. Undated/historical days still expect every configured
+  photographer role before section readiness, with the existing explicit waivers.
+  Missing headings propose Day 1 and a day-grouping review warning; confirmation
+  does not require adding calendar dates.
 - Session label/time is optional grouping metadata within the day. Session 1 on
   different days is not the same session. It need not add another folder level.
 - Section retains its authoritative number and category text. Printed `Item` or

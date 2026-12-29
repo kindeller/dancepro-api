@@ -1,5 +1,62 @@
 # Programme automatic extraction
 
+## 2 October 2026: shared improvisation albums
+
+- Owner clarification: competition improvisation sections do not need competitor
+  rows. Extraction creates one item numbered `1`, titled `Improvisation`, within
+  each section, and ignores any printed entrant list until the next section.
+  Section numbers, days and normal competitor lists remain unchanged.
+- The uploader prepares `01 Improvisation` beneath the numbered section folder,
+  following the owner's subsequent leading-zero clarification. Stable item
+  identities, folder discovery and video filename matching continue using item
+  number 1; all single-digit competition folders use the existing two-digit padding.
+  Leading-zero follow-up verified: all 112 native tests and 1,231 Sail tests
+  (13,529 assertions) passed; the local release uploader was rebuilt and signed.
+  No programme reapproval is needed solely for this folder-formatting change.
+- EDC426 sample: all 20 improvisation sections have exactly one shared item;
+  the event retains 189 sections across three days. Synthetic embedded-text and
+  OCR-coordinate coverage includes empty sections, printed entrant lists,
+  continuation pages, multiple improvisation styles and the next ordinary section.
+- Verification: 15 Python layout tests and 12 Sail ProgrammeExtraction feature
+  tests (62 assertions) passed. All 12 native CompetitionFolders tests passed,
+  including actual folder creation/discovery and `EDC926_07_01.mp4` matching.
+  Full Sail suite passed: 1,231 tests / 13,529 assertions. Full native suite
+  passed: 112 tests; release app rebuilt and locally signed. `git diff --check`
+  passed. No routes or PHP formatting changed. EDC426's 628 ordinary competitor
+  entries are unchanged (section/item numbers, titles and source pages compared).
+- Existing saved/approved programmes and capture folders are not rewritten.
+  Re-read the PDF and review extracted suggestions before approving a corrected
+  revision. For manual entry, add the single `1 Improvisation` row beneath the
+  improvisation section. Next: representative layout benchmarks and replacement
+  reconciliation remain separately scoped.
+
+## 2 October 2026: competitor/section classification
+
+- Reproduced the owner's EDC426 report against the supplied PDF. The numbered
+  category heuristic matched `Over` within `Clover` and `Age` within `Savage`,
+  creating false sections and dropping their anchor competitors. Category words
+  now require word boundaries; explicit Item/Section headings remain supported.
+- Section/competitor tables now use the printed column boundary for section
+  numbers and continuing competitor rows, instead of a fixed page percentage.
+  Narrow tables cannot turn unnumbered award recipients into numbered sections.
+- EDC426 now produces 189 sections and 699 competitors over three programme days,
+  compared with 207 sections and 672 competitors before the fix. No duplicate
+  section numbers remain. Blank/no-entry pages 28 and 32 still prompt review;
+  no missing section numbers or competitors are invented.
+- Final parser output is unchanged for the saved EDC626, EDC926, SNS626 and BUN625
+  samples (kind, printed number, title and source page compared). BUN625 remains
+  unsupported by the current layout parser and produces no entries; this check
+  does not claim it is readable.
+- Verification: 14 synthetic Python layout tests passed, including embedded-text
+  and OCR-coordinate name regressions, multi-column competitors and a narrow
+  section table. All 12 ProgrammeExtraction feature tests passed (62 assertions).
+  Full `./vendor/bin/sail artisan test` passed: 1,231 tests / 13,529 assertions.
+  `git diff --check` passed; no PHP formatting or routes changed.
+- Existing drafts and approved identities are not rewritten. Use **Read PDF
+  again** and **View extracted suggestions** to correct saved running orders;
+  approval remains explicit. Next: continue representative layout benchmarks
+  and the separately scoped replacement reconciliation workflow.
+
 ## Implemented workflow
 
 - Event programme page begins with PDF upload or reading the existing attachment.
@@ -177,3 +234,14 @@ nine synthetic Python layout cases and real PDF extraction with progress reporti
 Scoped Sail Pint, Vite build and whitespace checks passed. Browser checks verified
 progress recovery after a failed request and the tracker audit display. No routes or
 migrations changed; no live emails were sent and no programme was approved.
+
+
+## Optional competition dates — 5 October 2026
+
+Standalone weekday and Day 1 / Day 2 headings now create separate programme days
+without dates. Supported printed dates remain normalised; no unreadable date is
+invented. Sections without readable day headings propose Day 1 with a grouping
+review warning. Confirmation accepts undated days. See the Programme Preparation
+specification and Mac Uploader milestone for upload permission/readiness details.
+Synthetic layout checks are included in the full passing Sail suite: **1,274 tests /
+14,072 assertions**. Real programmes still require review of proposed grouping.

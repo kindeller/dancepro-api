@@ -10,6 +10,22 @@ The application is not launch-ready until every required item below has an
 owner, has been tested in the final production environment and is marked
 complete in the private deployment record.
 
+## Web sales and media readiness
+
+- [ ] Resolve the open items in [Web launch audit — 5 October 2026](Web-Launch-Audit-2026-10-05.md).
+- [ ] Implement and rehearse live **customer media checkout**. The local test
+  gateway and the separate studio invoice Braintree integration do not make
+  customer media orders chargeable in production.
+- [ ] Verify settlement, reconciliation and refund behaviour, and each enabled
+  wallet, against the intended provider environment before offering them.
+- [ ] Explicitly enable native programme photos after private storage checks;
+  use durable private `CUSTOMER_ARCHIVE_DISK` storage and reconcile existing local
+  original/operational file records before migrating a development database.
+- [ ] Test real remote previews, P1/P2 section release, deferred video delivery,
+  a large order and queued ZIP-ready email on the production configuration.
+- [ ] Verify GD/JPEG/PNG/WebP, EXIF and ZipArchive in the web and worker runtimes,
+  with memory, upload, request-time and temporary-disk limits sized for real files.
+
 ## Production ownership
 
 - [ ] Production host and support responsibility are identified.
@@ -63,6 +79,8 @@ complete in the private deployment record.
   errors and `uploads:retry-scans` scheduler recovery. Do not grant CloudFront
   access to pending studio files or enable destructive lifecycle cleanup implicitly.
 - [ ] No local-development credentials or fictional demo data are present.
+  The default `DatabaseSeeder` refuses non-local/non-testing environments; this
+  does not remove demo records already copied into a database.
 - [ ] Customer paid-sales scope is explicit: the current customer gateway is
   disabled in production and requires a live implementation before paid checkout
   can launch. Studio Braintree invoice payments are configured and rehearsed

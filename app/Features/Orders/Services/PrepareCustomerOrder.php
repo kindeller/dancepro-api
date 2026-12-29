@@ -7,6 +7,7 @@ use App\Features\Customers\Services\CustomerAccountMediaSelections;
 use App\Features\Customers\Services\CustomerCompetitionAccess;
 use App\Features\Customers\Services\CustomerCompetitionCart;
 use App\Features\Customers\Services\CustomerConcertPhotoCart;
+use App\Features\Customers\Services\StudioPrincipalPhotoPricing;
 use App\Features\Families\Services\FamilyAccess;
 use App\Features\Media\Models\MediaAsset;
 use App\Features\Media\Models\MediaCollection;
@@ -60,7 +61,7 @@ class PrepareCustomerOrder
                     abort_unless($this->competitionAccess->allows($user, $event), 403);
                     $groupComponents = $this->competitionComponents($event, $group['selections'], $group['lineAmounts']);
                 } else {
-                    $groupComponents = $this->concertComponents($group['selections'], $group['lineAmounts']);
+                    $groupComponents = $this->concertComponents($group['selections'], $group['lineAmounts'], $group['principalPrice'] ?? false);
                     foreach ($groupComponents as &$component) {
                         $component['metadata']['cart_group_key'] = $this->groupKey($group);
                     }
@@ -156,10 +157,14 @@ class PrepareCustomerOrder
                 if (in_array($product, ['routine_video', 'routine_package'], true)
                     && ! ($product === 'routine_package' && $price !== $packagePrice)) {
                     [$collection, $assets] = $this->readyCompetitionVideo($event, $selection->item_uuid);
-                    if ($product === 'routine_video') {
-                        $this->requireAssets($assets);
+                    if ($product === 'routine_video' && $assets->isEmpty()) {
+                        $routine = $this->competitionCatalogue->readyRoutine($event, $selection->item_uuid);
                     }
-                    $components[] = $this->component('video', $videoPrice, $collection, $assets, $metadata, $taxRate);
+                    $videoComponent = $this->component('video', $videoPrice, $collection, $assets, $metadata, $taxRate);
+                    if ($assets->isEmpty()) {
+                        $videoComponent['snapshot_display_name'] = $routine['collection']->name;
+                    }
+                    $components[] = $videoComponent;
                 }
             }
 
@@ -186,7 +191,8 @@ class PrepareCustomerOrder
                 $priceList = $this->priceLists->concert($selection->concert, $asset->collection);
                 $components[] = $this->component('photo', $price, $asset->collection, collect([$asset]),
                     ['product' => 'concert_photo', 'concert_uuid' => $selection->concert->uuid,
-                        'principal_price' => $quote['principalPrice']],
+                        'principal_price' => $quote['principalPrice'],
+                        'studio_director_discount_per_unit' => $quote['principalPrice'] ? StudioPrincipalPhotoPricing::DISCOUNT : 0],
                     $priceList->productIncludesGst('concert_photo') ? $priceList->gst_rate_basis_points : 0);
             }
 
@@ -236,17 +242,21 @@ class PrepareCustomerOrder
             if (in_array($product, ['routine_video', 'routine_package'], true)
                 && ! ($product === 'routine_package' && $price !== $packagePrice)) {
                 [$collection, $assets] = $this->readyCompetitionVideo($event, $selection->item_uuid);
-                if ($product === 'routine_video') {
-                    $this->requireAssets($assets);
+                if ($product === 'routine_video' && $assets->isEmpty()) {
+                    $routine = $this->competitionCatalogue->readyRoutine($event, $selection->item_uuid);
                 }
-                $components[] = $this->component('video', $videoPrice, $collection, $assets, $metadata, $taxRate);
+                $videoComponent = $this->component('video', $videoPrice, $collection, $assets, $metadata, $taxRate);
+                if ($assets->isEmpty()) {
+                    $videoComponent['snapshot_display_name'] = $routine['collection']->name;
+                }
+                $components[] = $videoComponent;
             }
         }
 
         return $components;
     }
 
-    private function concertComponents(Collection $selections, array $lineAmounts): array
+    private function concertComponents(Collection $selections, array $lineAmounts, bool $principalPrice): array
     {
         $components = [];
         foreach ($selections as $selection) {
@@ -256,6 +266,8 @@ class PrepareCustomerOrder
             $components[] = $this->component('photo', $price, $asset->collection, collect([$asset]), [
                 'product' => 'concert_photo', 'concert_uuid' => $selection->concert->uuid,
                 'event_kind' => 'concert', 'event_uuid' => $selection->concert->uuid,
+                'principal_price' => $principalPrice,
+                'studio_director_discount_per_unit' => $principalPrice ? StudioPrincipalPhotoPricing::DISCOUNT : 0,
             ], $priceList->productIncludesGst('concert_photo') ? $priceList->gst_rate_basis_points : 0);
         }
 
@@ -297,7 +309,7 @@ class PrepareCustomerOrder
             'snapshot_storage_disk' => $first?->storage_disk,
             'snapshot_storage_key' => $first?->storage_key,
             'snapshot_filename' => $first?->original_filename,
-            'snapshot_display_name' => $collection?->name ?? $first?->display_name ?? 'Pending routine video',
+            'snapshot_display_name' => $collection?->name ?? $first?->display_name ?? 'Routine video',
             'item_type' => $type,
             'quantity' => 1,
             'unit_price_amount' => $price,
@@ -410,6 +422,7 @@ class PrepareCustomerOrder
             $order->items()->create($line);
         }
         $order->update(['tax_amount' => $taxAmount]);
+        app(CustomerOrderPresentation::class)->snapshot($order);
 
         return $order->load('items');
     }

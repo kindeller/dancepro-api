@@ -7,6 +7,7 @@ use App\Features\Customers\Notifications\GuestGalleryReleased;
 use App\Features\Customers\Services\GuestGalleryCatalogue;
 use App\Features\Customers\Services\GuestStudioSubscriptions;
 use App\Features\Scheduling\Models\SchedulingEvent;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 
@@ -26,6 +27,9 @@ class SendGuestGalleryReleaseNotifications
             ->with(['event.concertBookingItem.concert.bookingItem', 'user'])
             ->chunkById(250, function ($registrations) use (&$sent): void {
                 foreach ($registrations as $registration) {
+                    if ($registration->event->event_type->value === 'competition' && ($registration->user_id || User::whereRaw('LOWER(email) = ?', [mb_strtolower($registration->email)])->exists())) {
+                        continue;
+                    }
                     if (! $this->catalogue->eventIsReleased($registration->event)) {
                         continue;
                     }

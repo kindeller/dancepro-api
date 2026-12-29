@@ -35,7 +35,7 @@ class CustomerMediaEmail extends Notification implements ShouldQueue
         $user = $notifiable->fresh();
         $delivery = CustomerMediaNotification::find($this->deliveryId);
         $preference = match ($delivery?->type) {
-            'media_ready' => 'media_ready_email',
+            'media_ready', 'zip_ready' => 'media_ready_email',
             'expiry_reminder' => 'expiry_reminders_email',
             default => null,
         };

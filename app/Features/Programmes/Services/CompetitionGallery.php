@@ -43,11 +43,14 @@ class CompetitionGallery
         $nodes = collect($plan ? $this->programmeNodes->nodes($plan) : ($snapshot['nodes'] ?? []))
             ->filter(fn ($node) => empty($node['merged_into_uuid']) && in_array($node['kind'], ['day', 'section', 'item'])
                 && ($node['item_kind'] ?? 'dance') !== 'break')->keyBy('uuid');
-        $days = $nodes->where('kind', 'day')->sortBy('date')->values();
+        $days = $nodes->where('kind', 'day')->values();
+        if ($days->every(fn ($day) => filled($day['date'] ?? null))) {
+            $days = $days->sortBy('date')->values();
+        }
         $showDays = $days->count() > 1;
         $nodes = $nodes->map(function ($node) use ($days) {
             $node['label'] = $node['kind'] === 'day'
-                ? sprintf('%02d', $days->search(fn ($day) => $day['uuid'] === $node['uuid']) + 1).' '.CarbonImmutable::parse($node['date'])->locale('en')->dayName
+                ? sprintf('%02d', $days->search(fn ($day) => $day['uuid'] === $node['uuid']) + 1).' '.(filled($node['date'] ?? null) ? CarbonImmutable::parse($node['date'])->locale('en')->dayName : $node['title'])
                 : $this->label($node);
 
             return $node;
@@ -57,7 +60,7 @@ class CompetitionGallery
         $children = $nodes->filter(fn ($node) => $selected
             ? ($node['parent_uuid'] ?? null) === $selected['uuid']
             : $node['kind'] === ($showDays ? 'day' : 'section'))->values()->all();
-        usort($children, fn ($a, $b) => $a['kind'] === 'day' ? strcmp($a['date'], $b['date']) : strnatcasecmp($a['number'] ?? '', $b['number'] ?? ''));
+        usort($children, fn ($a, $b) => $a['kind'] === 'day' ? ($days->search(fn ($day) => $day['uuid'] === $a['uuid']) <=> $days->search(fn ($day) => $day['uuid'] === $b['uuid'])) : strnatcasecmp($a['number'] ?? '', $b['number'] ?? ''));
         if ($withFolderCovers) {
             $children = $this->folderCovers->apply($children, $nodes, $event);
         }
@@ -88,7 +91,6 @@ class CompetitionGallery
         abort_unless($event->event_type->value === 'competition', 404);
         $gallery = ProgrammePhotoGallery::where('scheduling_event_id', $event->id)->firstOrFail();
         $file = $this->files($gallery)->where('programme_photo_files.uuid', $uuid)->firstOrFail();
-        // The current transport stores verified originals only on the private local disk.
         abort_unless($file->storage_disk && Storage::disk($file->storage_disk)->exists($file->storage_key), 404);
 
         return Storage::disk(config('durable-storage.disks.derivatives'))->response($this->previews->key($file, $size, $event), $file->uuid.'-'.$size.'.jpg', [
