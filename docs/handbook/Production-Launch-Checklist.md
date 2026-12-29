@@ -10,6 +10,26 @@ The application is not launch-ready until every required item below has an
 owner, has been tested in the final production environment and is marked
 complete in the private deployment record.
 
+The owner's current sequence defers payment/mail/online storage integration
+until the mobile app is running. Keep the checks below open for that stage;
+local completion does not waive production verification.
+
+## Web sales and media readiness
+
+- [ ] Resolve the open items in [Web launch audit — 5 October 2026](Web-Launch-Audit-2026-10-05.md).
+- [ ] Implement and rehearse live **customer media checkout**. The local test
+  gateway and the separate studio invoice Braintree integration do not make
+  customer media orders chargeable in production.
+- [ ] Verify settlement, reconciliation and refund behaviour, and each enabled
+  wallet, against the intended provider environment before offering them.
+- [ ] Explicitly enable native programme photos after private event-disk checks;
+  use durable private `MEDIA_ARCHIVE_DISK` storage and reconcile existing local
+  original/operational file records before migrating a development database.
+- [ ] Test real remote previews, P1/P2 section release, deferred video delivery,
+  a large order and queued ZIP-ready email on the production configuration.
+- [ ] Verify GD/JPEG/PNG/WebP, EXIF and ZipArchive in the web and worker runtimes,
+  with memory, upload, request-time and temporary-disk limits sized for real files.
+
 ## Production ownership
 
 - [ ] Production host and support responsibility are identified.
@@ -49,6 +69,8 @@ complete in the private deployment record.
 - [ ] ClamAV or a compatible clamd service is private to the application network,
   current, supervised and configured through `UPLOAD_MALWARE_SCAN_*`.
 - [ ] No local-development credentials or fictional demo data are present.
+  The default `DatabaseSeeder` refuses non-local/non-testing environments; this
+  does not remove demo records already copied into a database.
 
 ## Data, media and recovery
 

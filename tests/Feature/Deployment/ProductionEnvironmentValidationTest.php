@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Deployment;
 
+use App\Features\Deployment\Services\MediaRuntimeCapabilities;
+use Mockery;
 use Tests\TestCase;
 
 class ProductionEnvironmentValidationTest extends TestCase
@@ -36,6 +38,18 @@ class ProductionEnvironmentValidationTest extends TestCase
             ->expectsOutputToContain('SANCTUM_EXPIRATION must be between 1 and 43200 minutes.')
             ->expectsOutputToContain('MOBILE_TOKEN_EXPIRATION must be between 1 and 43200 minutes.')
             ->expectsOutputToContain('MAIL_MAILER must use a real outbound mail transport.')
+            ->assertFailed();
+    }
+
+    public function test_missing_media_runtime_capabilities_block_production_validation(): void
+    {
+        $this->setSecureProductionConfiguration();
+        $runtime = Mockery::mock(MediaRuntimeCapabilities::class);
+        $runtime->shouldReceive('errors')->once()->andReturn(['The PHP runtime requires ZipArchive for gallery downloads.']);
+        $this->app->instance(MediaRuntimeCapabilities::class, $runtime);
+
+        $this->artisan('production:validate')
+            ->expectsOutputToContain('The PHP runtime requires ZipArchive for gallery downloads.')
             ->assertFailed();
     }
 
@@ -93,6 +107,24 @@ class ProductionEnvironmentValidationTest extends TestCase
             ->assertFailed();
     }
 
+    public function test_enabled_photo_uploads_and_archives_must_use_private_durable_disks(): void
+    {
+        $this->setSecureProductionConfiguration();
+        config([
+            'programme-media.uploads_enabled' => true,
+            'programme-media.competition_disk' => 'local',
+            'programme-media.concert_disk' => 's3_public_uploads',
+            'filesystems.disks.s3_public_uploads.visibility' => 'public',
+            'media.archive_disk' => 'local',
+        ]);
+
+        $this->artisan('production:validate')
+            ->expectsOutputToContain('PROGRAMME_COMPETITION_PHOTO_DISK must use durable shared storage.')
+            ->expectsOutputToContain('PROGRAMME_CONCERT_PHOTO_DISK must use private storage.')
+            ->expectsOutputToContain('MEDIA_ARCHIVE_DISK must use durable shared storage.')
+            ->assertFailed();
+    }
+
     private function setSecureProductionConfiguration(): void
     {
         $this->app['env'] = 'production';
@@ -130,6 +162,9 @@ class ProductionEnvironmentValidationTest extends TestCase
             'logging.channels.daily.level' => 'warning',
             'operations.filesystem_disk' => 's3',
             'uploads.public_disk' => 's3_public_uploads',
+            'media.archive_disk' => 's3',
+            'programme-media.competition_disk' => 's3_competitions',
+            'programme-media.concert_disk' => 's3_concerts',
             'downloads.cloudfront.domain' => null,
             'downloads.cloudfront.key_pair_id' => null,
             'downloads.cloudfront.private_key' => null,

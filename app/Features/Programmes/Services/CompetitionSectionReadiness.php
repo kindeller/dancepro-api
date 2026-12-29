@@ -25,7 +25,7 @@ class CompetitionSectionReadiness
         $nodes = collect($this->nodes->nodes($plan));
         $items = $nodes->where('kind', 'item')->filter(fn ($node) => ($node['item_kind'] ?? 'dance') !== 'break' && empty($node['merged_into_uuid']))->groupBy('parent_uuid');
         $roles = collect($this->roles->forEvent($event)['roles'])->where('media_type', 'photo');
-        $scopes = $roles->mapWithKeys(fn ($role) => [$role['role_uuid'] => $this->scope->items($plan, $role)]);
+        $scopes = $roles->mapWithKeys(fn ($role) => [$role['role_uuid'] => $this->scope->items($plan, $role, $event)]);
         $contributions = ProgrammePhotoContribution::with('role')->where('programme_upload_plan_id', $plan->id)->get();
         $plannedIds = $event->roleRequirements->where('quantity', '>', 0)->pluck('crew_role_id')
             ->merge($contributions->pluck('crew_role_id'));

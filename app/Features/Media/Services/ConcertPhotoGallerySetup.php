@@ -125,7 +125,7 @@ class ConcertPhotoGallerySetup
         $collection = MediaCollection::firstOrCreate(['uuid' => $uuid], [
             'concert_id' => $concert->id, 'name' => $name ?: 'Photo album', 'media_type' => 'photo',
             'catalogue_mode' => 'managed', 'status' => 'draft', 'visibility' => 'private',
-            'storage_disk' => 'local', 'storage_prefix' => 'programme-photo-galleries/'.$gallery->uuid.'/'.$item['uuid'],
+            'storage_disk' => config('programme-media.concert_disk'), 'storage_prefix' => 'programme-photo-galleries/'.$gallery->uuid.'/'.$item['uuid'],
             'sort_order' => $position, 'metadata' => ['source' => 'concert_programme_photo_gallery',
                 'item_uuid' => $item['uuid'], 'scheduling_event_uuid' => $event->uuid],
         ]);
@@ -137,7 +137,7 @@ class ConcertPhotoGallerySetup
 
     private function syncAsset(SchedulingEvent $event, MediaCollection $collection, ProgrammePhotoFile $file, int $index): void
     {
-        abort_unless($file->storage_disk === 'local' && Storage::disk('local')->exists($file->storage_key), 409,
+        abort_unless($file->storage_disk && Storage::disk($file->storage_disk)->exists($file->storage_key), 409,
             $file->file_name.' is missing from private storage.');
         $thumbnail = $this->previews->key($file, 'thumbnail', $event);
         $assetUuid = Uuid::uuid5($file->uuid, 'concert-customer-photo')->toString();
@@ -157,13 +157,25 @@ class ConcertPhotoGallerySetup
             'size_bytes' => $file->byte_count, 'mime_type' => 'image/jpeg', 'extension' => 'jpg',
             'verified_at' => $file->verified_at, 'metadata' => array_merge($asset?->metadata ?? [], [
                 'programme_photo_file_uuid' => $file->uuid,
+                'sha256' => $file->sha256,
                 'is_top_pic' => $file->is_top_pic,
+                'photo_role_code' => $file->contribution->role->code,
             ]),
         ]);
-        if ($collection->cover_media_asset_id === null) {
-            $collection->update(['cover_media_asset_id' => $collection->assets()
-                ->where('media_type', 'photo')->where('status', 'available')->where('is_visible', true)
-                ->orderBy('sort_order')->orderBy('id')->value('id')]);
+        $candidate = $collection->assets()->where('uuid', $assetUuid)->firstOrFail();
+        $metadata = $collection->metadata ?? [];
+        $automatic = $metadata['automatic_photo_cover_uuid'] ?? null;
+        $current = $collection->coverAsset;
+        $p1TopPic = $file->is_top_pic && str_ends_with($file->contribution->role->code, '-p1');
+        // Preserve manual/historical choices. P2 can supply a temporary fallback,
+        // but a new automatic cover upgrades to the first P1 Top Pic when available.
+        $upgrade = $automatic && $current?->uuid === $automatic && $p1TopPic
+            && ! ($metadata['automatic_photo_cover_is_p1_top_pic'] ?? false);
+        if ($candidate->is_visible && ($collection->cover_media_asset_id === null || $upgrade)) {
+            $collection->update(['cover_media_asset_id' => $candidate->id, 'metadata' => array_merge($metadata, [
+                'automatic_photo_cover_uuid' => $candidate->uuid,
+                'automatic_photo_cover_is_p1_top_pic' => $p1TopPic,
+            ])]);
         }
     }
 
@@ -173,6 +185,11 @@ class ConcertPhotoGallerySetup
         abort_unless($event->concertBookingItem?->concert?->id === $collection->concert_id
             && $collection->media_type->value === 'photo' && $collection->published_at === null, 409,
             'Only unreleased photo albums for this concert can be edited.');
+        if (array_key_exists('cover_media_asset_id', $input)) {
+            $metadata = $collection->metadata ?? [];
+            unset($metadata['automatic_photo_cover_uuid'], $metadata['automatic_photo_cover_is_p1_top_pic']);
+            $input['metadata'] = $metadata;
+        }
         $collection->update($input);
     }
 }

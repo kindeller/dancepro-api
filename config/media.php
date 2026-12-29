@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'archive_disk' => env('MEDIA_ARCHIVE_DISK', in_array(env('APP_ENV'), ['local', 'testing'], true) ? 'local' : env('OPERATIONS_FILESYSTEM_DISK', 's3')),
     'upload_disk' => env('MEDIA_UPLOAD_DISK', 's3_concerts'),
     'competition_disk' => env('COMPETITION_MEDIA_DISK', 's3_competitions'),
     'legacy_disk' => env('MEDIA_LEGACY_DISK', 's3_concerts_legacy'),

@@ -3,10 +3,13 @@
 namespace App\Features\Programmes\Actions;
 
 use App\Features\Media\Services\ConcertPhotoGallerySetup;
+use App\Features\Programmes\Models\PreparedPhotoPackage;
 use App\Features\Programmes\Models\ProgrammePhotoContribution;
 use App\Features\Programmes\Models\ProgrammePhotoFile;
 use App\Features\Programmes\Models\ProgrammePhotoGallery;
+use App\Features\Programmes\Services\PhotoProcessingProfiles;
 use App\Features\Programmes\Services\PhotoUploadContext;
+use App\Features\Programmes\Services\PreparedPhotoVariants;
 use App\Features\Programmes\Services\UploadAudit;
 use App\Features\Programmes\Services\VerifyPhotoBytes;
 use App\Features\Scheduling\Models\SchedulingEvent;
@@ -28,6 +31,7 @@ class ReceiveProgrammePhoto
                 // and programme locks until the verified file record is committed.
                 $context = $this->context->validate($event, $file, $user);
                 $file = ProgrammePhotoFile::whereKey($file->id)->lockForUpdate()->firstOrFail();
+                app(PreparedPhotoVariants::class)->assertReady($event, $file, stream_get_meta_data($temp)['uri']);
                 $gallery = ProgrammePhotoGallery::firstOrCreate(['scheduling_event_id' => $event->id], [
                     'programme_upload_plan_id' => $context['plan_id'], 'visibility' => 'private',
                 ]);
@@ -43,7 +47,11 @@ class ReceiveProgrammePhoto
                     ->where('sha256', $file->sha256)->where('byte_count', $file->byte_count)
                     ->where('status', 'verified')->whereNull('duplicate_of_file_id')->where('id', '!=', $file->id)->first();
                 $key = $file->storage_key ?? $duplicate?->storage_key ?? 'programme-photos/'.$event->uuid.'/'.$gallery->uuid.'/'.$file->uuid.'.jpg';
-                $disk = Storage::disk('local');
+                // Retries and duplicates retain their original disk as well as
+                // their key when the deployment's default storage changes.
+                $diskName = $file->storage_disk ?? $duplicate?->storage_disk
+                    ?? config('programme-media.'.$event->event_type->value.'_disk');
+                $disk = Storage::disk($diskName);
                 rewind($temp);
                 if (! $duplicate) {
                     abort_unless($disk->put($key, $temp, ['visibility' => 'private']), 503, 'Unable to save the photo. Retry it.');
@@ -59,7 +67,7 @@ class ReceiveProgrammePhoto
                 }
                 $firstReceipt = $file->status !== 'verified';
                 $file->update([
-                    'programme_photo_gallery_id' => $gallery->id, 'storage_disk' => 'local', 'storage_key' => $key,
+                    'programme_photo_gallery_id' => $gallery->id, 'storage_disk' => $diskName, 'storage_key' => $key,
                     'status' => 'verified', 'verified_at' => $file->verified_at ?? now(),
                     'uploaded_by_user_id' => $firstReceipt ? $user->id : $file->uploaded_by_user_id,
                     'duplicate_of_file_id' => $duplicate?->id ?? $file->duplicate_of_file_id,
@@ -86,6 +94,8 @@ class ReceiveProgrammePhoto
                     'contribution_uuid' => $context['contribution_uuid'],
                     'sha256' => $file->sha256, 'byte_count' => $file->byte_count,
                     'status' => 'verified', 'visibility' => 'private',
+                    'photo_package' => ($package = PreparedPhotoPackage::where('programme_photo_file_id', $file->id)->where('profile', app(PhotoProcessingProfiles::class)->describe($event, $file)['profile'])->whereNotNull('verified_at')->first())
+                        ? app(PreparedPhotoVariants::class)->receipt($file, $package) : null,
                 ];
             });
         } finally {

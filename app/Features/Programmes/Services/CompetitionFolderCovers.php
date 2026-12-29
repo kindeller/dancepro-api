@@ -25,7 +25,7 @@ class CompetitionFolderCovers
             ->where('programme_photo_files.status', 'verified')
             ->whereNotNull('programme_photo_files.verified_at')
             ->whereNotNull('programme_photo_files.storage_key')
-            ->addSelect('contributions.item_uuid')
+            ->addSelect('contributions.item_uuid')->with('contribution.role')
             ->orderBy('programme_photo_files.id')
             ->get()
             ->groupBy('item_uuid');
@@ -37,6 +37,10 @@ class CompetitionFolderCovers
             ));
             $candidates = collect($itemUuids)->flatMap(fn (string $uuid) => $files->get($uuid, collect()));
             $topPics = $candidates->where('is_top_pic', true)->values();
+            $p1TopPics = $topPics->filter(fn ($file) => str_ends_with($file->contribution->role->code, '-p1'));
+            if ($p1TopPics->isNotEmpty()) {
+                $topPics = $p1TopPics->values();
+            }
 
             if ($child['kind'] === 'item') {
                 $cover = $topPics->first() ?? $candidates->first();

@@ -209,7 +209,7 @@ class AdminTopPicsTest extends TestCase
     {
         $this->actingAs(User::factory()->staff()->create());
         $this->get(route('admin.top-pics.index', ['type' => 'concert']))->assertOk()
-            ->assertSee('Publicity')->assertSee('TV Slideshows')
+            ->assertSee('Publicity')->assertSee('TV slideshows')
             ->assertSee(route('admin.publicity.tv-slideshows'), false)
             ->assertSee(route('admin.publicity.sharing.index'), false);
         $this->get(route('admin.publicity.tv-slideshows', ['type' => 'concert']))->assertOk()

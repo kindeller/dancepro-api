@@ -40,4 +40,18 @@ class StorageFailureHandlingTest extends TestCase
                 'errors' => [],
             ]);
     }
+
+    public function test_browser_storage_failure_does_not_flash_access_codes_or_payment_tokens(): void
+    {
+        Route::post('/test/storage-failure-secrets', fn () => throw UnableToWriteFile::atLocation('test.pdf'))
+            ->middleware('web');
+
+        $this->from('/previous-page')->post('/test/storage-failure-secrets', [
+            'title' => 'Retain this', 'current_password' => 'private',
+            'gallery_code' => 'PRIVATE', 'payment_method_nonce' => 'private-token',
+        ])->assertRedirect('/previous-page')->assertSessionHasInput('title', 'Retain this');
+        foreach (['current_password', 'gallery_code', 'payment_method_nonce'] as $key) {
+            $this->assertArrayNotHasKey($key, session()->getOldInput());
+        }
+    }
 }

@@ -13,7 +13,9 @@ class PhotoCompletionController extends Controller
 {
     public function __invoke(FinishPhotoUploadsRequest $request, SchedulingEvent $schedulingEvent, FinishPhotoUploads $finish): JsonResponse
     {
-        return ApiResponse::success('Photographer completion recorded. Gallery remains private.',
+        return ApiResponse::success($request->filled('section_uuid')
+            ? 'Section completion recorded. Availability depends on all required photo roles.'
+            : 'Photographer completion recorded. Gallery remains private.',
             $finish->execute($schedulingEvent, $request->user(), $request->validated()))
             ->header('Cache-Control', 'private, no-store');
     }

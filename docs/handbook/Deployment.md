@@ -45,7 +45,9 @@ The production server should provide:
 - Git
 - MySQL or MariaDB dump client
 - AWS CLI
-- Required PHP extensions
+- Required PHP extensions from Composer, plus GD with JPEG/PNG/WebP support for
+  private previews/covers, EXIF for photo orientation, and ZipArchive for media
+  archives. Check the web/FPM and queue-worker PHP configurations, not only CLI.
 - Laravel writable directories
 - Production `.env` configuration
 
@@ -64,9 +66,10 @@ before generating, recovering or rotating an encryption key.
 
 While the production MySQL/MariaDB database is hosted on the EC2 application
 server, create a compressed logical backup before each deployment. The deployment
-script does **not** create or upload this backup; its confirmation prompt only
-reminds the operator that a verified backup should already exist. This is a
-manual step until a separately tested backup automation is added.
+script also creates and verifies a private database backup after entering
+maintenance mode and before migrations. That automatic backup does not upload
+itself off-server; the manual off-server copy and restore rehearsal below remain
+required. See “Database backups and restoration” for the automated schedule.
 
 Use the existing `dance-pro-db-backup` bucket, after confirming that its access
 and encryption settings meet the production backup policy. The bucket name is
@@ -231,8 +234,9 @@ php artisan queue:restart
 ```
 
 The script does not currently restart queue workers, so handle this separately
-when production workers exist. It also does not build Vite assets; confirm the
-matching frontend build is present before exposing new concert-player changes.
+when production workers exist. It builds Vite assets from the locked Node
+dependencies, verifies the build manifest and removes build-only dependencies
+before reopening the site.
 
 ---
 

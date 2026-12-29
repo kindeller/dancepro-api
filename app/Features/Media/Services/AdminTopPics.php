@@ -35,9 +35,9 @@ class AdminTopPics
 
     public function counts(): Builder
     {
-        return $this->files()->selectRaw('galleries.scheduling_event_id, COUNT(*) as top_pic_count,
+        return $this->files()->join('crew_roles as top_pic_roles', 'top_pic_roles.id', '=', 'contributions.crew_role_id')->selectRaw('galleries.scheduling_event_id, COUNT(*) as top_pic_count,
             COALESCE(MAX(CASE WHEN programme_photo_files.id = galleries.top_pic_cover_photo_id
-                THEN programme_photo_files.uuid END), MIN(programme_photo_files.uuid)) as cover_uuid')
+                THEN programme_photo_files.uuid END), MIN(CASE WHEN top_pic_roles.code LIKE ? THEN programme_photo_files.uuid END), MIN(programme_photo_files.uuid)) as cover_uuid', ['%-p1'])
             ->groupBy('galleries.scheduling_event_id');
     }
 
@@ -113,9 +113,9 @@ class AdminTopPics
         abort_unless(in_array($event->event_type->value, ['competition', 'concert'], true), 404);
         $file = $this->files()->where('galleries.scheduling_event_id', $event->id)
             ->where('programme_photo_files.uuid', $uuid)->select('programme_photo_files.*')->firstOrFail();
-        abort_unless($file->storage_disk === 'local' && Storage::disk('local')->exists($file->storage_key), 404);
+        abort_unless($file->storage_disk && Storage::disk($file->storage_disk)->exists($file->storage_key), 404);
         $this->audit->record($event, $file->contribution->role->uuid, $actor, 'admin_top_pic_download', $file->uuid);
 
-        return Storage::disk('local')->download($file->storage_key, $file->file_name, ['Cache-Control' => 'private, no-store']);
+        return Storage::disk($file->storage_disk)->download($file->storage_key, $file->file_name, ['Cache-Control' => 'private, no-store']);
     }
 }

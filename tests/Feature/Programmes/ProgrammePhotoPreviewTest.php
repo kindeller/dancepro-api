@@ -98,4 +98,25 @@ class ProgrammePhotoPreviewTest extends TestCase
         }
         $this->assertSame([], array_filter(Storage::disk('local')->allFiles('programme-previews'), fn ($path) => str_ends_with($path, '.jpg')));
     }
+
+    public function test_remote_originals_are_staged_privately_and_only_watermarked_derivatives_are_returned(): void
+    {
+        Storage::fake('local');
+        Storage::fake('remote-photos');
+        // Exercise the remote streaming branch with a filesystem fake, never AWS.
+        config(['filesystems.disks.remote-photos.driver' => 's3']);
+        $file = $this->photo(800, 600);
+        $original = Storage::disk('local')->get($file->storage_key);
+        Storage::disk('remote-photos')->put($file->storage_key, $original);
+        $file->storage_disk = 'remote-photos';
+        Storage::disk('local')->delete($file->storage_key);
+        $before = glob(sys_get_temp_dir().'/dancepro-photo-*');
+
+        $key = app(ProgrammePhotoPreview::class)->key($file, 'thumbnail');
+        $bytes = Storage::disk('local')->get($key);
+        $this->assertSame([480, 360], array_slice(getimagesizefromstring($bytes), 0, 2));
+        $this->assertNotSame($original, $bytes);
+        $this->assertSame($original, Storage::disk('remote-photos')->get($file->storage_key));
+        $this->assertSame($before, glob(sys_get_temp_dir().'/dancepro-photo-*'));
+    }
 }

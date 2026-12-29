@@ -34,6 +34,7 @@ use App\Features\Programmes\Controllers\PhotoCompletionController;
 use App\Features\Programmes\Controllers\PhotoContentController;
 use App\Features\Programmes\Controllers\PhotoContributionsController;
 use App\Features\Programmes\Controllers\PhotoFilesController;
+use App\Features\Programmes\Controllers\PhotoPackageController;
 use App\Features\Programmes\Controllers\PhotoTopPicsController;
 use App\Features\Programmes\Controllers\PhotoUploadProgressController;
 use App\Features\Programmes\Controllers\ProgrammeController;
@@ -232,6 +233,12 @@ Route::middleware('auth:sanctum')->group(function (): void {
     });
 
     Route::prefix('staff')->group(function (): void {
+        Route::middleware(['token.ability:concert-media:upload', 'throttle:120,1'])->group(function (): void {
+            Route::get('events/{schedulingEvent}/programme/photo-files/{photoFile}/processing-profile', [PhotoPackageController::class, 'profile']);
+            Route::get('events/{schedulingEvent}/programme/photo-files/{photoFile}/processing-artwork/{kind}', [PhotoPackageController::class, 'artwork']);
+            Route::post('events/{schedulingEvent}/programme/photo-files/{photoFile}/prepared-package', [PhotoPackageController::class, 'reserve']);
+            Route::put('events/{schedulingEvent}/programme/photo-files/{photoFile}/prepared-package/{kind}/content', [PhotoPackageController::class, 'content']);
+        });
         Route::get('events/{schedulingEvent}/programme/photo-progress', PhotoUploadProgressController::class)
             ->middleware(['token.ability:'.TokenAbility::ProgrammeRead->value, 'throttle:60,1']);
         Route::get('events/{schedulingEvent}/programme/upload-roles', ProgrammeUploadRolesController::class)

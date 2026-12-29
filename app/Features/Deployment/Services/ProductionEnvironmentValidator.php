@@ -4,12 +4,14 @@ namespace App\Features\Deployment\Services;
 
 final class ProductionEnvironmentValidator
 {
+    public function __construct(private readonly MediaRuntimeCapabilities $mediaRuntime) {}
+
     /**
      * @return list<string>
      */
     public function errors(): array
     {
-        $errors = [];
+        $errors = $this->mediaRuntime->errors();
 
         $this->require(app()->environment('production'), 'APP_ENV must be production.', $errors);
         $this->require(! config('app.debug'), 'APP_DEBUG must be false.', $errors);
@@ -121,6 +123,11 @@ final class ProductionEnvironmentValidator
         $this->validateLogging($errors);
         $this->validateFilesystem('operations.filesystem_disk', 'OPERATIONS_FILESYSTEM_DISK', $errors, requirePrivate: true, requirePersistent: true);
         $this->validateFilesystem('uploads.public_disk', 'PUBLIC_UPLOAD_DISK', $errors, requirePublic: true, requirePersistent: true);
+        $this->validateFilesystem('media.archive_disk', 'MEDIA_ARCHIVE_DISK', $errors, requirePrivate: true, requirePersistent: true);
+        if (config('programme-media.uploads_enabled')) {
+            $this->validateFilesystem('programme-media.competition_disk', 'PROGRAMME_COMPETITION_PHOTO_DISK', $errors, requirePrivate: true, requirePersistent: true);
+            $this->validateFilesystem('programme-media.concert_disk', 'PROGRAMME_CONCERT_PHOTO_DISK', $errors, requirePrivate: true, requirePersistent: true);
+        }
         $this->validateDownloadSigner($errors);
 
         return $errors;

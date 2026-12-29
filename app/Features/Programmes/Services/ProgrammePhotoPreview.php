@@ -4,6 +4,8 @@ namespace App\Features\Programmes\Services;
 
 use App\Features\Media\Services\MediaWatermarkRenderer;
 use App\Features\Media\Services\MediaWatermarks;
+use App\Features\Media\Services\PhotoOrientation;
+use App\Features\Media\Services\PrivatePhotoSource;
 use App\Features\Programmes\Models\ProgrammePhotoFile;
 use App\Features\Scheduling\Models\SchedulingEvent;
 use GdImage;
@@ -17,7 +19,14 @@ class ProgrammePhotoPreview
     public function key(ProgrammePhotoFile $file, string $size, ?SchedulingEvent $event = null): string
     {
         $edge = $size === 'cover' ? 600 : ($size === 'thumbnail' ? 480 : 1600);
-        $watermark = $size === 'cover' ? $this->watermarks->galleryCover() : $this->watermarks->competition($event);
+        $previewWatermark = $size === 'cover' ? $this->watermarks->galleryCover() : ($event ? app(PhotoProcessingProfiles::class)->watermark($event, $file) : $this->watermarks->competition(null));
+        $prepared = app(PreparedPhotoVariants::class)->key($file->sha256, $previewWatermark, $size);
+        if ($prepared !== null) {
+            abort_unless($file->storage_disk && Storage::disk($file->storage_disk)->exists($file->storage_key), 404);
+
+            return $prepared;
+        }
+        $watermark = $size === 'cover' ? $this->watermarks->galleryCover() : $previewWatermark;
 
         $version = hash('sha256', 'v2:'.$file->sha256.':'.$watermark['fingerprint'].':'.$edge.':88');
 
@@ -33,7 +42,7 @@ class ProgrammePhotoPreview
     private function derivative(ProgrammePhotoFile $file, int $edge, ?array $watermark, string $prefix, string $version, bool $cover = false): string
     {
         $disk = Storage::disk('local');
-        abort_unless($file->storage_disk === 'local' && $disk->exists($file->storage_key), 404);
+        abort_unless($file->storage_disk && Storage::disk($file->storage_disk)->exists($file->storage_key), 404);
         $key = $prefix.'/'.$file->uuid.'/'.$version.'.jpg';
         if ($disk->exists($key)) {
             return $key;
@@ -45,7 +54,8 @@ class ProgrammePhotoPreview
         try {
             abort_unless(flock($lock, LOCK_EX), 503, 'Unable to lock photo preview.');
             if (! is_file($path)) {
-                $this->render($disk->path($file->storage_key), $watermark, $path, $edge, $file->sha256, $cover);
+                app(PrivatePhotoSource::class)->withPath($file->storage_disk, $file->storage_key,
+                    fn (string $source) => $this->render($source, $watermark, $path, $edge, $file->sha256, $cover));
             }
         } finally {
             flock($lock, LOCK_UN);
@@ -73,7 +83,7 @@ class ProgrammePhotoPreview
         imagecopyresampled($preview, $original, 0, 0, 0, 0, $width, $height, $info[0], $info[1]);
         unset($original);
         $exif = function_exists('exif_read_data') ? @exif_read_data($source, 'IFD0') : false;
-        $preview = $this->orient($preview, (int) ($exif['Orientation'] ?? 1));
+        $preview = app(PhotoOrientation::class)->apply($preview, (int) ($exif['Orientation'] ?? 1));
         $width = imagesx($preview);
         $height = imagesy($preview);
         if ($cover) {
@@ -93,19 +103,5 @@ class ProgrammePhotoPreview
                 unlink($temp);
             }
         }
-    }
-
-    private function orient(GdImage $image, int $orientation): GdImage
-    {
-        if (in_array($orientation, [2, 5, 7], true)) {
-            imageflip($image, IMG_FLIP_HORIZONTAL);
-        } elseif ($orientation === 4) {
-            imageflip($image, IMG_FLIP_VERTICAL);
-        }
-        $angle = match ($orientation) {
-            3 => 180, 5, 8 => 90, 6, 7 => -90, default => 0
-        };
-
-        return $angle ? imagerotate($image, $angle, 0) : $image;
     }
 }

@@ -34,7 +34,7 @@ class CompetitionCustomerPreview
         $children = array_values(array_filter($data['children'], fn ($node) => isset($allowed[$node['uuid']])));
         $children = $this->folderCovers->apply($children, $data['nodes'], $event, $allowed);
         $coverUrl = $event->crewLogoUrl();
-        if ($data['selected'] && $data['presentation']['cover_uuid']) {
+        if ($data['presentation']['cover_uuid']) {
             $photoGallery = ProgrammePhotoGallery::where('scheduling_event_id', $event->id)->first();
             $item = $photoGallery ? ProgrammePhotoFile::inGallery($photoGallery)
                 ->where('programme_photo_files.uuid', $data['presentation']['cover_uuid'])->addSelect('contributions.item_uuid')->first()?->item_uuid : null;

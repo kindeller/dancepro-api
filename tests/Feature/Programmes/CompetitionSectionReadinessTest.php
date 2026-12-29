@@ -75,6 +75,20 @@ class CompetitionSectionReadinessTest extends TestCase
         $this->assertFalse($this->readiness($f)['ready']);
     }
 
+    public function test_undated_days_still_wait_for_both_photo_roles(): void
+    {
+        $f = $this->fixture();
+        $snapshot = $f['plan']->snapshot;
+        unset($snapshot['nodes'][0]['date']);
+        $snapshot['nodes'][0]['title'] = 'Day 1';
+        $f['plan']->update(['snapshot' => $snapshot]);
+        $this->contribution($f, $f['p1']);
+        $this->assertFalse($this->readiness($f)['ready']);
+        $this->assertCount(2, $this->readiness($f)['roles']);
+        $this->contribution($f, $f['p2']);
+        $this->assertTrue($this->readiness($f)['ready']);
+    }
+
     public function test_pending_bytes_block_completion_but_waivers_remain_explicit_exceptions(): void
     {
         $f = $this->fixture();
@@ -118,7 +132,7 @@ class CompetitionSectionReadinessTest extends TestCase
         $this->assertFalse($this->readiness($f)['ready']);
     }
 
-    public function test_scope_follows_section_date_and_missing_setup_is_not_ready(): void
+    public function test_historical_days_wait_for_all_required_roles_without_needing_matching_shifts(): void
     {
         $f = $this->fixture();
         $snapshot = $f['plan']->snapshot;
@@ -132,7 +146,9 @@ class CompetitionSectionReadinessTest extends TestCase
         $this->contribution($f, $f['p2']);
         $all = app(CompetitionSectionReadiness::class)->forPlan($f['event'], $f['plan']);
         $this->assertSame('ready', $all[$f['section']]['status']);
-        $this->assertSame('needs_setup', $all[$otherSection]['status']);
+        $this->assertSame('waiting', $all[$otherSection]['status']);
+        $this->assertCount(2, $all[$otherSection]['roles']);
+        $this->assertFalse($all[$otherSection]['ready']);
         $this->actingAs(User::factory()->staff()->create());
         $this->get(route('admin.competition-gallery.show', ['schedulingEvent' => $f['event'], 'folder' => $f['section']]))
             ->assertOk()->assertSee('Contributions ready')->assertSee('Photos remain private')->assertSee('Competitors complete');

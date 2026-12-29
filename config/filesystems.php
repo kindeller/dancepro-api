@@ -100,6 +100,7 @@ return [
             'use_path_style_endpoint' => env('AWS_COMPETITIONS_USE_PATH_STYLE_ENDPOINT', env('AWS_USE_PATH_STYLE_ENDPOINT', false)),
             'throw' => true,
             'report' => true,
+            'persistent' => true,
         ],
 
         's3_concerts' => [
@@ -115,6 +116,7 @@ return [
             'use_path_style_endpoint' => env('AWS_CONCERT_USE_PATH_STYLE_ENDPOINT', env('AWS_USE_PATH_STYLE_ENDPOINT', false)),
             'throw' => true,
             'report' => true,
+            'persistent' => true,
         ],
 
         's3_concerts_legacy' => [
@@ -130,6 +132,7 @@ return [
             'use_path_style_endpoint' => env('AWS_CONCERT_LEGACY_USE_PATH_STYLE_ENDPOINT', env('AWS_USE_PATH_STYLE_ENDPOINT', false)),
             'throw' => true,
             'report' => true,
+            'persistent' => true,
         ],
 
     ],
