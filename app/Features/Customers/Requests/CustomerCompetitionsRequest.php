@@ -20,6 +20,8 @@ class CustomerCompetitionsRequest extends FormRequest
             'tab' => ['nullable', Rule::in(['overview', 'events', 'files', 'messages'])],
             'focus_kind' => ['nullable', Rule::in(['competition', 'concert'])],
             'focus_event' => ['nullable', 'uuid'],
+            'media' => ['nullable', Rule::in(['all', 'photos', 'videos'])],
+            'downloads' => ['nullable', 'boolean'],
             'routine' => ['nullable', 'uuid'],
         ];
     }

@@ -6,6 +6,7 @@ use App\Features\Admin\Actions\ManageBrandingMedia;
 use App\Features\Concerts\Models\Concert;
 use App\Features\Concerts\Services\ConcertAccessSession;
 use App\Features\Concerts\Services\ConcertCloudFrontSigner;
+use App\Features\Concerts\Services\ConcertProgrammes;
 use App\Features\Media\Services\StoredGalleryCover;
 use App\Features\Studios\Models\Studio;
 use App\Http\Controllers\Controller;
@@ -35,12 +36,11 @@ class PublicBrandingMediaController extends Controller
         return $covers->response($media->disk(), $concert->cover_image_storage_key, $concert->cover_image_revision);
     }
 
-    public function program(Request $request, Concert $concert, ConcertAccessSession $access, ManageBrandingMedia $media, ConcertCloudFrontSigner $cloudFront): RedirectResponse|StreamedResponse
+    public function program(Request $request, Concert $concert, ConcertAccessSession $access, ManageBrandingMedia $media, ConcertCloudFrontSigner $cloudFront, ConcertProgrammes $programmes): RedirectResponse|StreamedResponse
     {
-        if (! $concert->isPubliclyAvailable()) {
-            Gate::authorize('manageConcerts');
-        } elseif (! Gate::allows('manageConcerts')) {
-            abort_unless($access->allows($request, $concert), 403);
+        $programmes->authorize($request, $concert, $access);
+        if ($source = $programmes->source($concert)) {
+            return $programmes->response($source);
         }
 
         return $this->serve($concert->program_storage_key, $concert->program_revision, $concert->program_mime_type, $media->key($concert, 'program'), $media, $cloudFront);

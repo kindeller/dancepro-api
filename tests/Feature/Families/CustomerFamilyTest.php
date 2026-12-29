@@ -138,6 +138,7 @@ class CustomerFamilyTest extends TestCase
         $this->actingAs($recipient)->post($url)->assertSessionHasNoErrors();
         $this->assertSame($asset->id, app(AuthorizePurchasedMediaDownload::class)->execute($recipient, $entitlement, $asset)->id);
         $this->assertContains($manager->id, app(FamilyAccess::class)->purchaseOwnerIds($recipient));
+        $this->get(route('customer.purchases.preview', [$entitlement, $asset]))->assertOk()->assertStreamedContent('photo');
         $this->get(route('customer.media.library.show', ['kind' => 'competition', 'event' => $event->uuid]))->assertOk();
         $this->get(route('customer.media.library.thumbnail', ['kind' => 'competition', 'event' => $event->uuid, 'asset' => $asset->uuid]))->assertOk();
         [$ownOrder, $ownEntitlement, $ownAsset] = $this->purchase($recipient);
@@ -145,6 +146,7 @@ class CustomerFamilyTest extends TestCase
         $this->assertDenied(User::factory()->customer()->create(), $entitlement, $asset, 404);
         $this->actingAs($manager)->post(route('customer.family.store'), ['action' => 'remove', 'member_uuid' => $member->uuid])->assertSessionHasNoErrors();
         $this->assertDenied($recipient, $entitlement, $asset, 404);
+        $this->actingAs($recipient)->get(route('customer.purchases.preview', [$entitlement, $asset]))->assertNotFound();
         $this->assertDenied($manager, $ownEntitlement, $ownAsset, 404);
         $this->assertSame($ownAsset->id, app(AuthorizePurchasedMediaDownload::class)->execute($recipient, $ownEntitlement, $ownAsset)->id);
         $this->assertSame($manager->id, $order->fresh()->user_id);

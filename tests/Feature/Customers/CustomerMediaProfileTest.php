@@ -53,7 +53,9 @@ class CustomerMediaProfileTest extends TestCase
         $this->actingAs($user)->post(route('customer.media.concerts.store'), ['year' => 2026, 'concert_code' => 'test-video-code'])->assertSessionHasErrors('concert_code');
         CustomerStudio::create(['user_id' => $user->id, 'studio_id' => $studio->id, 'access_verified_at' => now()]);
         $this->post(route('customer.media.concerts.store'), ['concert_code' => 'test-video-code'])->assertSessionHasErrors('year');
-        $this->post(route('customer.media.concerts.store'), ['year' => 2026, 'concert_code' => 'test-video-code'])->assertRedirect();
+        $this->post(route('customer.media.concerts.store'), ['year' => 2026, 'concert_code' => 'test-video-code'])
+            ->assertRedirect(route('customer.media.index', ['tab' => 'gallery']))->assertSessionHas('status', 'Concert video added to My Gallery.');
+        $this->get(route('customer.media.index', ['tab' => 'gallery']))->assertOk()->assertSee('Concert video added to My Gallery.')->assertSee('media-success-notice', false);
         $this->assertDatabaseCount('concert_access_grants', 1);
         $this->assertDatabaseHas('concert_access_grants', ['user_id' => $user->id, 'concert_id' => $right->id]);
         $this->get(route('customer.media.index'))->assertSee('2026')->assertSee('2025');

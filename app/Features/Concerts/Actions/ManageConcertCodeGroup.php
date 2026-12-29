@@ -40,7 +40,7 @@ class ManageConcertCodeGroup
             $group = ConcertCodeGroup::whereKey($group->id)->lockForUpdate()->firstOrFail();
             $this->checkVersion($group, $input);
             $concerts = $this->availableConcerts($group->studio, $group->year, $input['concert_uuids']);
-            if ($group->released_at && $concerts->contains(fn (Concert $concert) => $concert->available_until && $concert->available_until->lt($group->downloadEndsAt()))) {
+            if ($group->released_at && $concerts->contains(fn (Concert $concert) => $concert->available_until && $concert->available_until->lt($group->postedDownloadEndsAt()))) {
                 throw ValidationException::withMessages(['concert_uuids' => 'A concert availability end date is earlier than this group’s download period.']);
             }
             Concert::whereIn('id', $concerts->pluck('id'))->update(['concert_code_group_id' => $group->id]);

@@ -4,13 +4,12 @@ namespace App\Features\Customers\Services;
 
 use App\Features\Concerts\Models\Concert;
 use App\Features\Customers\Models\GuestGalleryAccess;
-use App\Features\Programmes\Models\CompetitionGallerySetting;
+use App\Features\Programmes\Services\CompetitionMediaAccessCodes;
 use App\Features\Scheduling\Models\SchedulingEvent;
 use App\Features\Studios\Models\Studio;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
 class GuestGalleryAccessManager
@@ -20,8 +19,9 @@ class GuestGalleryAccessManager
     public function unlockCompetition(Request $request, SchedulingEvent $event, string $email, string $code): GuestGalleryAccess
     {
         abort_unless($this->catalogue->competitionIsReleased($event), 404);
-        $hash = CompetitionGallerySetting::where('scheduling_event_id', $event->id)->value('login_code_hash');
-        $this->verifyCode($hash, $code);
+        if (! app(CompetitionMediaAccessCodes::class)->matches($event, $code)) {
+            throw ValidationException::withMessages(['login_code' => 'The media access code is incorrect. Please check and try again.']);
+        }
 
         return $this->create($request, 'competition', $email, event: $event);
     }
@@ -107,12 +107,5 @@ class GuestGalleryAccessManager
         $access->update(['last_used_at' => now()]);
 
         return $access;
-    }
-
-    private function verifyCode(?string $hash, string $code): void
-    {
-        if (! $hash || ! Hash::check(strtoupper(trim($code)), $hash)) {
-            throw ValidationException::withMessages(['login_code' => 'The gallery or login code is incorrect. Please check and try again.']);
-        }
     }
 }

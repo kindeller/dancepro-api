@@ -37,8 +37,8 @@ class ConcertFamilyAccess
     {
         $end = ($share->expires_at ?? $share->invitation_expires_at)->toImmutable();
         $concert = $share->concert;
-        if ($concert->available_until) {
-            $end = $end->min($concert->available_until);
+        if ($concert->availabilityEndsAt()) {
+            $end = $end->min($concert->availabilityEndsAt());
         }
         if ($concert->concert_code_group_id) {
             $groupEnd = $streaming ? $concert->codeGroup?->streamEndsAt() : $concert->codeGroup?->downloadEndsAt();

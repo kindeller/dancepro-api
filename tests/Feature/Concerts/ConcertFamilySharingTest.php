@@ -222,8 +222,8 @@ class ConcertFamilySharingTest extends TestCase
         $this->assertSame(0, $share->videos()->first()->download_requests);
         $concert->update(['available_until' => now()->addDay()]);
         $end = app(ConcertFamilyAccess::class)->end($share->fresh());
-        $this->assertTrue($end->equalTo($concert->fresh()->available_until));
-        $this->travel(2)->days();
+        $this->assertTrue($end->startOfSecond()->equalTo($concert->fresh()->availabilityEndsAt()->startOfSecond()));
+        $this->travelTo($concert->availabilityEndsAt()->addSecond());
         $this->post(route('concert-family.code', $share))->assertGone();
     }
 

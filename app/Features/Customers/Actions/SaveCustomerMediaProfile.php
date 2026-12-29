@@ -6,6 +6,7 @@ use App\Features\Customers\Models\CustomerDancer;
 use App\Features\Customers\Models\CustomerStudio;
 use App\Features\Customers\Services\CustomerAccountEmailChange;
 use App\Features\Customers\Services\CustomerCommunicationPreferences;
+use App\Features\Customers\Services\MediaCodeFailures;
 use App\Features\Customers\Support\CustomerDancerNameMatcher;
 use App\Features\Families\Services\CustomerFamilies;
 use App\Features\Families\Services\FamilyAccess;
@@ -20,6 +21,19 @@ class SaveCustomerMediaProfile
     public function __construct(private readonly CustomerDancerNameMatcher $nameMatcher, private readonly CustomerAccountEmailChange $emailChange) {}
 
     public function execute(User $user, array $input): void
+    {
+        $field = match ($input['action']) {
+            'studio' => 'studio_code', 'studio_gallery' => 'studio_gallery_code', default => null,
+        };
+        if ($field) {
+            app(MediaCodeFailures::class)->attempt($user, $field, $input[$field],
+                ['scope' => 'studio', 'studio_uuid' => $input['studio_uuid']], fn () => $this->save($user, $input));
+        } else {
+            $this->save($user, $input);
+        }
+    }
+
+    private function save(User $user, array $input): void
     {
         abort_unless($user->canAccessCustomer(), 403);
         DB::transaction(function () use ($user, $input): void {

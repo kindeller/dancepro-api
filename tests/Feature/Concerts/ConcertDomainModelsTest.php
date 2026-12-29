@@ -33,7 +33,7 @@ class ConcertDomainModelsTest extends TestCase
 
     public function test_older_hashed_concert_password_can_be_checked_but_not_retrieved(): void
     {
-        $concert = Concert::factory()->create(['access_password_hash' => 'secret']);
+        $concert = Concert::factory()->create(['access_password_hash' => Hash::make('secret')]);
 
         $this->assertNotSame('secret', $concert->access_password_hash);
         $this->assertTrue(Hash::check('secret', $concert->access_password_hash));

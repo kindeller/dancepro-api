@@ -6,6 +6,7 @@ use App\Features\Contacts\Actions\ExportContactDirectory;
 use App\Features\Contacts\Actions\ImportContactDirectory;
 use App\Features\Customers\Actions\BackfillCustomerInbox;
 use App\Features\Customers\Actions\PruneCustomerMediaArchives;
+use App\Features\Customers\Actions\PruneMediaCodeFailures;
 use App\Features\Customers\Actions\SendGuestGalleryReleaseNotifications;
 use App\Features\Deployment\Actions\MigratePublicUploads;
 use App\Features\Deployment\Services\DatabaseBackup;
@@ -233,3 +234,6 @@ Artisan::command('customers:sync-inbox', function (): void {
 
 Schedule::call(fn () => app(PruneConcertFamilyContactData::class)->execute())
     ->name('concerts:prune-family-contact-data')->daily()->withoutOverlapping()->onOneServer();
+
+Schedule::call(fn () => app(PruneMediaCodeFailures::class)->execute())
+    ->name('customers:prune-media-code-failures')->daily()->withoutOverlapping()->onOneServer();

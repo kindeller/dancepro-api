@@ -13,6 +13,8 @@ use App\Features\Customers\Services\CustomerMediaProfile;
 use App\Features\Customers\Services\StudioCommunicationHistory;
 use App\Features\Families\Services\CustomerFamilies;
 use App\Features\Families\Services\FamilyGalleryAccess;
+use App\Features\Media\Models\MediaAsset;
+use App\Features\Media\Models\MediaCollection;
 use App\Features\Scheduling\Models\SchedulingEvent;
 use App\Features\Studios\Models\Studio;
 use App\Features\Studios\Services\StudioMemberships;
@@ -48,6 +50,8 @@ class FamilyGalleryAccessTest extends TestCase
         $this->studio($manager, $studio);
         $event = $this->competition($manager);
         $concert = Concert::factory()->published()->create(['studio_id' => $studio->id]);
+        $videos = MediaCollection::factory()->for($concert)->create(['media_type' => 'video', 'status' => 'published']);
+        MediaAsset::factory()->for($videos, 'collection')->create(['media_type' => 'video']);
         $this->grant($manager, $concert);
         $access = app(FamilyGalleryAccess::class);
         $this->assertFalse(app(CustomerCompetitionAccess::class)->allows($user, $event));

@@ -4,6 +4,7 @@ namespace Tests\Feature\Customers;
 
 use App\Features\Bookings\Models\ConcertBooking;
 use App\Features\Bookings\Models\ConcertBookingItem;
+use App\Features\CompetitionContacts\Models\CompetitionContact;
 use App\Features\Concerts\Models\Concert;
 use App\Features\Crew\Models\CrewRole;
 use App\Features\Customers\Actions\SendGuestGalleryReleaseNotifications;
@@ -206,6 +207,27 @@ class GuestGalleryAccessTest extends TestCase
         $this->get(route('guest-galleries.concerts.show', $second['concert']))->assertForbidden();
     }
 
+    public function test_guest_uses_one_franchise_code_across_events_but_unlocks_each_event(): void
+    {
+        $first = $this->competition();
+        $second = $this->competition();
+        $contact = CompetitionContact::create([
+            'name' => 'Express Dance Challenge', 'code' => 'EDC', 'organiser_name' => 'Organiser',
+            'organiser_email' => 'organiser@example.test', 'organiser_phone' => '0400000000',
+        ]);
+        foreach ([$first, $second] as $fixture) {
+            $fixture['event']->update(['competition_contact_id' => $contact->id]);
+        }
+        $this->post(route('guest-galleries.competitions.unlock', $first['event']), [
+            'email' => 'guest@example.test', 'login_code' => 'edc',
+        ])->assertRedirect(route('guest-galleries.competitions.show', $first['event']));
+        $this->get(route('guest-galleries.competitions.show', $second['event']))->assertForbidden();
+        $this->post(route('guest-galleries.competitions.unlock', $second['event']), [
+            'email' => 'guest@example.test', 'login_code' => 'EDC',
+        ])->assertRedirect(route('guest-galleries.competitions.show', $second['event']));
+        $this->assertDatabaseCount('guest_gallery_accesses', 2);
+    }
+
     public function test_guest_can_unlock_and_browse_only_ready_competition_media(): void
     {
         $fixture = $this->competition();
@@ -219,8 +241,8 @@ class GuestGalleryAccessTest extends TestCase
         ])->assertRedirect($show);
         $this->get($show)->assertOk()->assertSee('07 Jazz 12 & Under');
         $this->get($album)->assertOk()->assertSee($image, false)
-            ->assertSee('Individual photos')->assertSee('All photos from this routine')
-            ->assertSee('Photos + video package')->assertSee('Individual video from this routine');
+            ->assertSeeInOrder(['Individual photos', 'Individual video', 'Photo &amp; video package', 'Bulk discounts'], false)
+            ->assertDontSee('All photos from this routine')->assertSee('Best value')->assertSee('Save 5%');
         $this->get($image)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
         $selection = route('guest-galleries.competitions.selections', $fixture['event']);
         $this->post($selection, ['product' => 'routine_photos', 'item_uuid' => $fixture['item'], 'action' => 'favourite'])

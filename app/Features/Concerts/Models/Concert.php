@@ -4,7 +4,10 @@ namespace App\Features\Concerts\Models;
 
 use App\Features\Bookings\Models\ConcertBookingItem;
 use App\Features\Bookings\Support\ConcertBookingItemType;
+use App\Features\Concerts\Services\ConcertProgrammes;
+use App\Features\Concerts\Support\ConcertAccessDeadline;
 use App\Features\Concerts\Support\ConcertStatus;
+use App\Features\Customers\Services\CustomerConcertGallery;
 use App\Features\Downloads\Models\DownloadLink;
 use App\Features\Media\Models\MediaCollection;
 use App\Features\Media\Models\MediaPriceList;
@@ -12,6 +15,8 @@ use App\Features\Studios\Models\Studio;
 use App\Models\User;
 use App\Shared\Models\HasPublicUuid;
 use App\Shared\Support\LocalMediaUrl;
+use App\Shared\Support\MediaAccessCode;
+use Carbon\CarbonImmutable;
 use Database\Factories\ConcertFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -102,7 +107,27 @@ class Concert extends Model
             && ($this->concert_booking_item_id === null || $this->bookingItem?->cancelled_at === null)
             && (! $this->requires_approval || $this->approved_at !== null)
             && ($this->available_from === null || $this->available_from->isPast())
-            && ($this->available_until === null || $this->available_until->isFuture());
+            && ($this->available_until === null || $this->availabilityEndsAt()->isFuture());
+    }
+
+    public function hasReleasedVideo(): bool
+    {
+        if (! $this->isPubliclyAvailable() || $this->isDressRehearsal()) {
+            return false;
+        }
+        $booking = $this->bookingItem?->booking;
+        if ($booking && ! $booking->wants_concert_videography) {
+            return false;
+        }
+
+        return $this->mediaCollections()->where('media_type', 'video')->where('status', 'published')
+            ->whereHas('assets', fn ($query) => $query->where('media_type', 'video')
+                ->where('status', 'available')->where('is_visible', true))->exists();
+    }
+
+    public function availabilityEndsAt(): ?CarbonImmutable
+    {
+        return ConcertAccessDeadline::effective($this->available_until);
     }
 
     public function isPhotoGalleryAvailable(): bool
@@ -131,9 +156,27 @@ class Concert extends Model
         return app(LocalMediaUrl::class)->display($this->cover_image_url);
     }
 
+    public function eventName(): string
+    {
+        return trim($this->bookingItem?->title ?? '') ?: $this->name;
+    }
+
     public function programForDisplay(): ?string
     {
+        if (app(ConcertProgrammes::class)->source($this)) {
+            return route('concerts.program', $this);
+        }
+
         return app(LocalMediaUrl::class)->display($this->program_url);
+    }
+
+    public function photoGalleryForDisplay(): ?string
+    {
+        if ($this->isPhotoGalleryAvailable() && app(CustomerConcertGallery::class)->hasNativeAlbums($this)) {
+            return route('customer.concerts.photos.show', $this);
+        }
+
+        return $this->galleryForDisplay();
     }
 
     public function galleryForDisplay(): ?string
@@ -147,12 +190,12 @@ class Concert extends Model
             return $this->codeGroup?->downloadEndsAt()?->isFuture() && $this->codeGroup->matches($password);
         }
 
-        return $this->access_password_hash !== null && Hash::check($password, $this->access_password_hash);
+        return MediaAccessCode::matches($this, $password, 'access_password_hash', 'access_password_encrypted');
     }
 
     protected function accessPasswordHash(): Attribute
     {
-        return Attribute::set(fn (?string $value) => $value === null || Hash::needsRehash($value) ? ($value === null ? null : Hash::make($value)) : $value);
+        return Attribute::set(fn (?string $value) => $value === null || Hash::needsRehash($value) ? ($value === null ? null : Hash::make(MediaAccessCode::normalize($value))) : $value);
     }
 
     protected function casts(): array

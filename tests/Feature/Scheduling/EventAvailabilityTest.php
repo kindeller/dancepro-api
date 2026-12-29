@@ -5,6 +5,8 @@ namespace Tests\Feature\Scheduling;
 use App\Features\CompetitionContacts\Models\CompetitionContact;
 use App\Features\Crew\Models\CrewProfile;
 use App\Features\Crew\Models\CrewRole;
+use App\Features\Programmes\Models\CompetitionGallerySetting;
+use App\Features\Programmes\Services\CompetitionMediaAccessCodes;
 use App\Features\Scheduling\Models\CrewNotification;
 use App\Features\Scheduling\Models\EventTypeDefinition;
 use App\Features\Scheduling\Models\SchedulingEvent;
@@ -14,6 +16,7 @@ use App\Features\Venues\Models\Venue;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -53,6 +56,30 @@ class EventAvailabilityTest extends TestCase
         $this->assertNull($event->fresh()->eventCode());
         $event->update(['event_type' => 'concert']);
         $this->assertNull($event->fresh()->eventCode());
+    }
+
+    public function test_new_competition_inherits_short_access_code_and_january_reference_without_resetting_edits(): void
+    {
+        $competition = CompetitionContact::create([
+            'name' => 'Express Dance Challenge', 'code' => 'EDC', 'organiser_name' => 'Organiser',
+            'organiser_email' => 'organiser@example.test', 'organiser_phone' => '0000',
+        ]);
+        $data = [
+            'name' => 'January Express', 'competition_contact_id' => $competition->id, 'event_type' => 'competition',
+            'organiser_name' => 'Organiser', 'organiser_email' => 'organiser@example.test', 'organiser_phone' => '0000',
+            'roles' => ['competition-videographer'], 'days' => [['date' => '2027-01-09', 'morning' => '1']],
+        ];
+        $this->actingAs(User::factory()->staff()->create())->post(route('admin.scheduling-events.store'), $data)->assertSessionHasNoErrors();
+        $event = SchedulingEvent::firstOrFail();
+        $this->assertSame('EDC127', $event->eventCode());
+        $setting = CompetitionGallerySetting::create(['scheduling_event_id' => $event->id, 'version' => 0, 'login_code_hash' => Hash::make('EDC')]);
+        $this->assertTrue(app(CompetitionMediaAccessCodes::class)->matches($event, 'EDC'));
+        $this->assertFalse(Hash::check('EDC127', $setting->login_code_hash));
+        $setting->update(['login_code_hash' => Hash::make('CUSTOM-TEST')]);
+        $data['name'] = 'January Express updated';
+        $this->put(route('admin.scheduling-events.update', $event), $data)->assertSessionHasNoErrors();
+        $this->assertTrue(Hash::check('CUSTOM-TEST', $setting->fresh()->login_code_hash));
+        $this->assertTrue(app(CompetitionMediaAccessCodes::class)->matches($event->fresh(), 'EDC'));
     }
 
     public function test_event_availability_displays_configured_shift_codes(): void

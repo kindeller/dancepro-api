@@ -13,6 +13,7 @@ class RegisterCustomerCompetitionRequest extends CustomerCompetitionsRequest
 
     public function rules(): array
     {
-        return ['event_uuid' => ['required', 'uuid'], 'login_code' => ['required', 'string', 'max:64']];
+        return ['event_uuid' => ['required', 'uuid'], 'login_code' => ['required', 'string', 'max:64'],
+            'recommendation_filter' => ['nullable', 'in:all,dancers,studios']];
     }
 }

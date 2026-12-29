@@ -97,7 +97,7 @@ class ComplimentaryMediaGrants
 
         $this->activity($customer, $administrator, 'complimentary_media_granted', 'Complimentary media order '.$order->displayNumber().' added.', $order);
         if ($input['notify_customer'] ?? false) {
-            $this->notify($customer, $administrator, 'Complimentary media added to your DancePro account', 'We have added media to your DancePro account at no cost. Sign in to My Media to view and download it.', $order);
+            $this->notify($customer, $administrator, 'Complimentary media added to your DancePro account', 'We have added media to your DancePro account at no cost. Open My Gallery to view and download your photos and videos.', $order);
         }
 
         return $order;
@@ -283,7 +283,7 @@ class ComplimentaryMediaGrants
             'metadata' => ['order_uuid' => $order->uuid, 'kind' => 'complimentary_media'],
         ]);
         try {
-            $customer->notify(new CustomerAccountMessage($subject, $body));
+            $customer->notify(new CustomerAccountMessage($subject, $body, gallery: true));
             $email->update(['status' => 'sent', 'sent_at' => now()]);
         } catch (\Throwable $exception) {
             report($exception);

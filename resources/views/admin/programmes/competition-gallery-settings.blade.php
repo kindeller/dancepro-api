@@ -5,14 +5,17 @@
     <a class="button secondary" href="{{ route('admin.competition-gallery.show', $event) }}">← Back to gallery</a>
 </div>
 <section class="card card-pad" style="margin-bottom:20px">
-    <h2>Event media access code</h2>
-    <p class="muted">{{ $presentation['login_code_configured'] ? 'A login code is set for this event.' : 'Set a login code so customers can access this event after selecting it.' }} This is separate from the media code.</p>
+    <h2>{{ $presentation['franchise_code'] ? 'Franchise media access code' : 'Media access code' }}</h2>
+    @if($presentation['franchise_code'])<p class="muted">Shared by every event for {{ $event->competitionContact->name }}, including future events. Changing it here changes access for the whole franchise; existing verified registrations remain valid.</p>@endif
+    <p class="muted">{{ $presentation['login_code_configured'] ? 'A media access code is set for this event.' : 'Set a media access code so customers can access this event after selecting it.' }} Customers enter the short access code, e.g. EDC. The competition code adds the month and year, e.g. EDC1126, to identify media internally.</p>
+    <p class="muted">Competition code: <strong>{{ $event->eventCode() ?: 'Not set' }}</strong> · Internal event reference.</p>
     <form method="POST" action="{{ route('admin.competition-gallery.settings.update', $event) }}" class="grid">
         @csrf
         <input type="hidden" name="action" value="login_code">
+        @if($presentation['code_version'])<input type="hidden" name="code_version" value="{{ $presentation['code_version'] }}">@endif
         <input type="hidden" name="version" value="{{ $presentation['version'] }}">
-        <label>New event media access code<input type="password" name="login_code" required minlength="6" maxlength="64" autocomplete="new-password"></label>
-        <p class="muted">Use 6–64 letters, numbers or hyphens. Codes are not case-sensitive. Keep a copy to share with customers; saved codes cannot be displayed. Changing the code keeps existing verified registrations.</p>
+        <label>New media access code<input type="password" name="login_code" required minlength="3" maxlength="64" autocomplete="new-password"></label>
+        <p class="muted">Use 3–64 letters, numbers or hyphens. Codes are not case-sensitive. Keep a copy to share with customers; saved codes cannot be displayed. Changing the code keeps existing verified registrations.</p>
         <div><button>Save access code</button></div>
     </form>
 </section>
@@ -58,7 +61,7 @@
         @php($after = json_decode($change->after, true))
         <div style="border-top:1px solid var(--line);padding:10px 0">
             <strong>{{ $change->actor_name ?? 'Former administrator' }}</strong> · {{ $change->created_at }}
-            @if($after['login_code_changed'] ?? false)<div>Changed the event media access code.</div>@endif
+            @if($after['login_code_changed'] ?? false)<div>{{ ($after['code_scope'] ?? 'event') === 'franchise' ? 'Changed the shared franchise media access code.' : 'Changed the media access code.' }}</div>@endif
             @if(($before['display_title'] ?? null) !== ($after['display_title'] ?? null))
                 <div>Title: {{ $before['display_title'] ?? 'Event name' }} → {{ $after['display_title'] ?? 'Event name' }}</div>
             @endif

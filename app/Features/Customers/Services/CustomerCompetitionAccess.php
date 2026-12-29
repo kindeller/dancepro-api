@@ -24,8 +24,8 @@ class CustomerCompetitionAccess
         $events = $registrations->getCollection()->pluck('event');
         $presentation = app(CompetitionGallerySettings::class)->forEvents($events);
 
-        $availableEvents = SchedulingEvent::query()->where('event_type', 'competition')->whereNull('cancelled_at')
-            ->orderByDesc('event_date')->orderBy('name')->get(['id', 'uuid', 'name', 'event_date']);
+        $availableEvents = SchedulingEvent::query()->with('competitionContact')->where('event_type', 'competition')->whereNull('cancelled_at')
+            ->orderByDesc('event_date')->orderBy('name')->get(['id', 'uuid', 'name', 'event_date', 'event_type', 'competition_contact_id', 'logo_path']);
 
         return compact('registrations', 'presentation', 'availableEvents');
     }

@@ -114,7 +114,24 @@ class AdminComplimentaryMediaGrantTest extends TestCase
         ])->assertRedirect();
 
         $order = Order::where('user_id', $customer->id)->sole();
-        Notification::assertSentTo($customer, CustomerAccountMessage::class);
+        Notification::assertSentTo($customer, CustomerAccountMessage::class, function ($notification) use ($customer): bool {
+            $mail = $notification->toMail($customer);
+            $html = $mail->render();
+            $this->assertStringContainsString(route('customer.media.index', ['tab' => 'gallery']), $html);
+            $this->assertStringContainsString('Open My Gallery', $html);
+            $this->assertStringContainsString('dancepro-logo-inverse-landscape.png', $html);
+            $this->assertStringContainsString('background:#0aa0db', $html);
+            $this->assertStringNotContainsString('Sign in to My Media', $html);
+            $text = view($mail->view['text'], $mail->viewData)->render();
+            $this->assertStringContainsString('Open My Gallery: '.route('customer.media.index', ['tab' => 'gallery']), $text);
+            $directory = storage_path('app/browser-qa');
+            if (! is_dir($directory)) {
+                mkdir($directory, 0775, true);
+            }
+            file_put_contents($directory.'/complimentary-email.html', $html);
+
+            return true;
+        });
         $this->assertDatabaseHas('customer_account_emails', ['user_id' => $customer->id, 'status' => 'sent']);
 
         $this->post(route('admin.customers.complimentary-media.revoke', [$customer, $order]), [
