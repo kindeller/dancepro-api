@@ -26,7 +26,7 @@ Please ensure every opening video, slideshow or supplied clip needed in the fini
 {{#if photos}}## Concert photos
 Follow **Photo gallery released** under **DancePro progress**. Once released, it shows the gallery link and **Access Code**. Share these with your dancers and families so they can sign in or create a DancePro account and add your studio in **My Profile → My Studio** using the studio code.
 
-Their studio access also gives them access to its released concert photo galleries, where they can view and order images. Purchased photos are available in **My Media → My Purchases**. Registered accounts will be notified when the gallery release email is sent; this message does not mean the photos have already been released.
+Their studio access also gives them access to its released concert photo galleries, where they can view and order images. Purchased photos are available in **My Media → My Gallery**. Registered accounts will be notified when the gallery release email is sent; this message does not mean the photos have already been released.
 {{/if}}
 
 {{#if video}}## Concert video review & release

@@ -9,12 +9,15 @@ use App\Features\Scheduling\Models\SchedulingEvent;
 use App\Features\Studios\Models\StudioAccountAccess;
 use App\Features\Tracking\Models\ConcertTrackerEmailDelivery;
 use App\Features\Tracking\Models\ConcertTrackerTask;
+use App\Features\Tracking\Services\ConcertApprovalEmails;
+use App\Features\Tracking\Services\ConcertFamilyHandoverEmails;
 use App\Features\Tracking\Services\ConcertVideoReadiness;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class ConcertDirectorReviews
@@ -46,11 +49,57 @@ class ConcertDirectorReviews
             ->where('status', 'sent')->where('workflow_context->revision', $review->revision)
             ->where('workflow_context->batch_id', $uploads['batch']?->id)->latest('id')->first();
 
-        return compact('review', 'uploads', 'checksReady', 'currentMail') + [
-            'canRelease' => $uploads['ready'] && (! $review->revision || ($checksReady && $currentMail)),
+        $initialMailSent = app(ConcertApprovalEmails::class)->history($event)->where('status', 'sent')->exists();
+        $reviewAvailable = $uploads['ready'] && $initialMailSent;
+
+        return compact('review', 'uploads', 'checksReady', 'currentMail', 'initialMailSent', 'reviewAvailable') + [
+            'canRelease' => $reviewAvailable && (! $review->revision || ($checksReady && $currentMail)),
             'released' => $review->released_at && $review->released_batch_id === $uploads['batch']?->id
                 && $event->concertBookingItem?->concert?->isPubliclyAvailable(),
         ];
+    }
+
+    public function player(SchedulingEvent $event, array $data): array
+    {
+        $files = $data['uploads']['deliveryFiles']->filter(fn ($file) => $file->asset);
+        foreach ($files as $file) {
+            $file->asset->display_name = $file->original_filename;
+        }
+        $assets = $files->pluck('asset')->filter()->values();
+        $collections = $assets->groupBy('media_collection_id')->map(function ($group) {
+            $collection = $group->first()->collection;
+            $collection->setRelation('assets', $group);
+
+            return $collection;
+        })->values();
+        $urls = fn (string $route) => $files->mapWithKeys(fn ($file) => [$file->asset->uuid => route($route, [$event, $file->uuid])]);
+
+        $concert = $event->concertBookingItem?->concert;
+        $programmeUrl = $concert && app(ConcertProgrammes::class)->source($concert)
+            ? route('customer.concert-review.programme', $event) : $concert?->programForDisplay();
+
+        return ['concert' => $concert, 'programmeUrl' => $programmeUrl, 'assets' => $assets, 'collections' => $collections,
+            'canStream' => true, 'streamUrls' => $urls('customer.concert-review.video'),
+            'playbackUrls' => $urls('customer.concert-review.playback'), 'canDownload' => (bool) $data['released'],
+            'downloadUrls' => $data['released'] ? $urls('customer.concert-review.download') : collect()];
+    }
+
+    public function programme(SchedulingEvent $event): StreamedResponse
+    {
+        $data = $this->page($event);
+        abort_unless($data['reviewAvailable'] || $data['released'], 404);
+        $concert = $event->concertBookingItem?->concert;
+        $source = $concert ? app(ConcertProgrammes::class)->source($concert) : null;
+        abort_unless($source, 404);
+
+        return app(ConcertProgrammes::class)->response($source);
+    }
+
+    public function playback(SchedulingEvent $event, string $uuid): array
+    {
+        $this->file($event, $uuid);
+
+        return ['format' => 'progressive', 'url' => route('customer.concert-review.video', [$event, $uuid]), 'fallback_url' => null];
     }
 
     public function feedback(SchedulingEvent $event, User $actor, array $input): void
@@ -60,7 +109,7 @@ class ConcertDirectorReviews
             abort_unless($this->canReview($actor, $event), 403);
             $data = $this->page($event);
             $this->current($data, $input);
-            abort_unless($data['uploads']['ready'] && ! $data['released'], 422, 'This concert is not currently open for review.');
+            abort_unless($data['reviewAvailable'] && ! $data['released'], 422, 'This concert is not currently open for review.');
             $review = $data['review'];
             $feedback = $review->feedback ?? [];
             $feedback[] = ['body' => trim($input['feedback']), 'user_id' => $actor->id, 'name' => $actor->name,
@@ -129,6 +178,9 @@ class ConcertDirectorReviews
 
     public function deliveryCurrent(ConcertTrackerEmailDelivery $delivery): bool
     {
+        if ($delivery->task->task_key === 'approval_link_email' && isset($delivery->workflow_context['events'])) {
+            return app(ConcertApprovalEmails::class)->deliveryCurrent($delivery);
+        }
         try {
             $current = $this->emailContext($delivery->event, $delivery->task->task_key);
 
@@ -146,6 +198,7 @@ class ConcertDirectorReviews
             abort_unless($this->canReview($actor, $event), 403);
             $data = $this->page($event);
             $this->current($data, $input);
+            DB::afterCommit(fn () => app(ConcertFamilyHandoverEmails::class)->queueForEvent($event, $actor));
             if ($data['released']) {
                 return;
             }
@@ -158,9 +211,9 @@ class ConcertDirectorReviews
                 ]);
                 $concert->refresh();
             }
-            $assetIds = $data['uploads']['files']->pluck('media_asset_id');
+            $assetIds = $data['uploads']['deliveryFiles']->pluck('media_asset_id');
             $concert->mediaCollections()->where('media_type', 'video')->update(['status' => 'draft', 'visibility' => 'private', 'published_at' => null]);
-            foreach ($data['uploads']['files'] as $file) {
+            foreach ($data['uploads']['deliveryFiles'] as $file) {
                 $file->asset->collection->assets()->whereNotIn('id', $assetIds)->update(['is_visible' => false]);
                 $file->asset->update(['is_visible' => true]);
                 $file->asset->collection->update(['status' => 'published', 'visibility' => 'customer', 'published_at' => now()]);
@@ -176,12 +229,24 @@ class ConcertDirectorReviews
         });
     }
 
-    public function video(SchedulingEvent $event, string $uuid)
+    private function file(SchedulingEvent $event, string $uuid): object
     {
         $data = $this->page($event);
-        abort_unless($data['uploads']['ready'] || $data['released'], 404);
-        $file = $data['uploads']['files']->firstWhere('uuid', $uuid);
+        abort_unless($data['reviewAvailable'] || $data['released'], 404);
+        $file = $data['uploads']['deliveryFiles']->firstWhere('uuid', $uuid);
         abort_unless($file && $file->verified_at && $file->asset, 404);
+
+        return $file;
+    }
+
+    public function video(SchedulingEvent $event, string $uuid, bool $download = false)
+    {
+        $file = $this->file($event, $uuid);
+        if ($download) {
+            abort_unless($this->page($event)['released'], 403, 'Downloads become available after studio release.');
+
+            return app(ConcertStoredFiles::class)->response($file->asset, $file->original_filename);
+        }
         $disk = Storage::disk($file->storage_disk);
         if (config('filesystems.disks.'.$file->storage_disk.'.driver') === 'local') {
             abort_unless($disk->exists($file->storage_key), 404);

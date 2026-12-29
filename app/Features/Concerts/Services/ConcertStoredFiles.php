@@ -10,6 +10,11 @@ use Symfony\Component\HttpFoundation\HeaderUtils;
 
 class ConcertStoredFiles
 {
+    public function usesStoredOriginal(MediaAsset $asset): bool
+    {
+        return $asset->storage_disk === 's3_concerts_legacy' || filled($asset->metadata['studio_event_file_uuid'] ?? null);
+    }
+
     public function playback(MediaAsset $asset, string $localUrl): array
     {
         $this->ensureAllowed($asset->storage_disk);
@@ -35,7 +40,11 @@ class ConcertStoredFiles
 
     public function ensureAllowed(string $disk): void
     {
-        abort_unless(in_array($disk, ['s3_concerts', 's3_concerts_legacy', 'local'], true), 503, 'Concert storage is not configured for delivery.');
+        // Studio submissions may live on the configured private operations disk.
+        $operations = $disk !== 'public' && $disk === config('operations.filesystem_disk', 'local')
+            && config('filesystems.disks.'.$disk.'.driver') === 's3'
+            && config('filesystems.disks.'.$disk.'.visibility', 'private') === 'private';
+        abort_unless($operations || in_array($disk, ['s3_concerts', 's3_concerts_legacy', 'local'], true), 503, 'Concert storage is not configured for delivery.');
         abort_if($disk === 'local' && ! app()->environment(['local', 'testing']), 503);
     }
 

@@ -19,7 +19,7 @@ class SaveConcertTrackerTaskFields
 
     public function execute(string $scopeType, int $scopeId, string $taskKey, User $actor, array $input): ConcertTrackerTask
     {
-        if (in_array($taskKey, ['director_corrections', 'invoice_sent'], true) && (array_key_exists('status', $input) || array_key_exists('status_override', $input))) {
+        if (in_array($taskKey, ['approval_link_email', 'director_corrections', 'invoice_sent'], true) && (array_key_exists('status', $input) || array_key_exists('status_override', $input))) {
             throw ValidationException::withMessages(['status' => 'Complete this task through its source workflow.']);
         }
         if ($taskKey === 'video_titles' && ($input['status_override'] ?? $input['status'] ?? null) === 'complete') {

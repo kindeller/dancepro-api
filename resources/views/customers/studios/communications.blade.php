@@ -4,6 +4,7 @@
 @push('styles')@include('customers.messages._styles')@endpush
 
 @section('content')
+<style>.edit-booking:disabled{background:#e5e7eb;color:#6b7280;border-color:#d1d5db;cursor:not-allowed;opacity:1}</style>
 @include('customers.studios._header')
 @include('customers.studios._tabs')
 
@@ -40,7 +41,8 @@
             </summary>
             <div class="hub-card-content">
                 <form class="booking-change-form" method="post" action="{{ route('customer.studio-events.booking-changes.store', [$studio, $event]) }}">@csrf
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px"><h3 style="margin:0">Booking details</h3><button class="button secondary edit-booking" type="button">Request changes</button></div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px"><h3 style="margin:0">Booking details</h3><button class="button secondary edit-booking" type="button" @disabled(!$card['canRequestBookingChanges'])>Request changes</button></div>
+                    @if(!$card['canRequestBookingChanges'])<p class="meta">Booking changes close on the event date.</p>@endif
                     <div class="booking-panel">
                         <label class="booking-detail"><span>Date</span><input type="date" name="booking[event_date]" value="{{ $event->event_date?->format('Y-m-d') }}" readonly></label>
                         <div class="booking-detail"><span>Event type</span><strong>{{ $card['isConcert'] ? 'Concert' : 'Dress rehearsal / portraits' }}</strong></div>
@@ -121,7 +123,11 @@
                     <div class="check-item hub-review-action {{ $reviewAction['complete'] ? 'complete' : ($reviewAction['url'] ? 'ready' : 'unavailable') }}" @if(!$reviewAction['complete'] && !$reviewAction['url']) aria-disabled="true" @endif>
                         <span class="check-icon" aria-hidden="true">{{ $reviewAction['complete'] ? '✓' : ($reviewAction['url'] ? '!' : '–') }}</span>
                         <div><h3>@if($reviewAction['url'])<a href="{{ $reviewAction['url'] }}">{{ $reviewAction['label'] }}</a>@else{{ $reviewAction['label'] }}@endif</h3><p>{{ $reviewAction['instruction'] }}</p></div>
-                        <span class="check-due">{{ $reviewAction['status'] }}</span>
+                        <div class="hub-review-meta">
+                            @php($videoLoginCode = $card['production']->firstWhere('label', 'Concert video released')['loginCode'] ?? null)
+                            @if($videoLoginCode['value'] ?? null)<span class="hub-login-code" title="{{ $videoLoginCode['label'] }}" aria-label="{{ $videoLoginCode['label'] }}: {{ $videoLoginCode['value'] }}"><span aria-hidden="true">Access Code:</span><code>{{ $videoLoginCode['value'] }}</code></span>@endif
+                            <span class="check-due">{{ $reviewAction['status'] }}</span>
+                        </div>
                     </div>
                     @endif
 
@@ -137,7 +143,7 @@
                             <span class="check-icon">{{ $milestone['status'] === 'complete' ? '✓' : ($milestone['status'] === 'in_progress' ? '•' : '–') }}</span>
                             <div>@if($milestone['url'])<a href="{{ $milestone['url'] }}"><strong>{{ $milestone['label'] }}</strong></a>@else<strong>{{ $milestone['label'] }}</strong>@endif<p>{{ $milestone['detail'] }}</p></div>
                             <div class="hub-progress-meta">
-                                @if($milestone['loginCode']['value'] ?? null)
+                                @if($milestone['label'] !== 'Concert video released' && ($milestone['loginCode']['value'] ?? null))
                                     <span class="hub-login-code" title="{{ $milestone['loginCode']['label'] }}" aria-label="{{ $milestone['loginCode']['label'] }}: {{ $milestone['loginCode']['value'] }}"><span aria-hidden="true">Access Code:</span><code>{{ $milestone['loginCode']['value'] }}</code></span>
                                 @endif
                                 <span class="check-due">{{ str($milestone['status'])->replace('_',' ')->title() }}</span>
@@ -162,6 +168,7 @@
 <script>
 document.querySelectorAll('.booking-change-form').forEach(form => {
     const edit = form.querySelector('.edit-booking');
+    if (edit.disabled) return;
     const actions = form.querySelector('.booking-change-actions');
     const fields = [...form.querySelectorAll('input[name^="booking"]')];
     const originals = fields.map(field => ({ field, value: field.value, checked: field.checked }));

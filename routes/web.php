@@ -837,7 +837,10 @@ Route::get('publicity/studios/{studio}/join', [PublicityJoinController::class, '
 
 Route::middleware(['auth', 'two-factor.required', 'customer.onboarded'])->prefix('my/concert-review/{schedulingEvent}')->name('customer.concert-review.')->group(function (): void {
     Route::get('/', [DirectorReviewController::class, 'show'])->name('show');
+    Route::get('programme', [DirectorReviewController::class, 'programme'])->name('programme');
     Route::get('videos/{file}', [DirectorReviewController::class, 'video'])->whereUuid('file')->name('video');
+    Route::get('videos/{file}/playback', [DirectorReviewController::class, 'playback'])->whereUuid('file')->name('playback');
+    Route::get('videos/{file}/download', [DirectorReviewController::class, 'download'])->whereUuid('file')->name('download');
     Route::post('feedback', [DirectorReviewController::class, 'feedback'])->middleware('throttle:10,1')->name('feedback');
     Route::post('release', [DirectorReviewController::class, 'release'])->middleware('throttle:10,1')->name('release');
 });

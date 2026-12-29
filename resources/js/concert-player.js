@@ -99,7 +99,9 @@ if (player && items.length > 0) {
         const request = ++playbackRequest;
         items.forEach(entry => entry.classList.toggle('active', entry === item));
         playerTitle.textContent = item.dataset.title;
-        playerDownload.href = item.dataset.download;
+        if (playerDownload && !playerDownload.disabled && item.dataset.download) {
+            playerDownload.href = item.dataset.download;
+        }
         playerStatus.textContent = 'Preparing playback…';
         activeFallbackUrl = null;
         fallbackInProgress = false;
@@ -162,11 +164,13 @@ if (player && items.length > 0) {
 }
 
 // Downloads remain available after the streaming window ends, without a player.
-const downloadItems = [...document.querySelectorAll('[data-concert-download]')];
+const downloadItems = [...new Map([...document.querySelectorAll('[data-concert-download]')]
+    .map(item => [item.dataset.concertDownload, item])).values()];
 const startButton = document.querySelector('#download-all');
-if (startButton && downloadItems.length > 0) {
+if (startButton && !startButton.disabled && downloadItems.length > 0) {
     let downloadIndex = 0;
     let downloadTimer;
+    let frameSequence = 0;
     let running = false;
     const downloadStatus = document.querySelector('#download-status');
     const pauseButton = document.querySelector('#download-pause');
@@ -178,7 +182,15 @@ if (startButton && downloadItems.length > 0) {
     function runDownloads() {
         if (!running) return;
 
+        // Each request gets its own navigation context so the next file cannot cancel it.
+        const frame = document.createElement('iframe');
+        frame.hidden = true;
+        frame.name = `concert-download-${++frameSequence}`;
+        frame.title = 'Concert video download';
+        document.body.append(frame);
         const link = document.createElement('a');
+        link.target = frame.name;
+        link.download = '';
         link.href = downloadItems[downloadIndex].dataset.concertDownload;
         document.body.append(link);
         link.click();

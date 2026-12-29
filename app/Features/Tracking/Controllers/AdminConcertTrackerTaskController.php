@@ -122,7 +122,7 @@ class AdminConcertTrackerTaskController extends Controller
                 'trackerBar' => $bar->emailPage($detail, $request->session()->get('concert_tracker_context', [])),
                 'emailBranding' => $branding->for($request->user()->id),
                 'emailBlockers' => $taskKey === 'approval_link_email'
-                    ? app(ConcertDirectorReviews::class)->emailBlockers(app(ConcertDirectorReviews::class)->page($schedulingEvent), $taskKey) : [],
+                    ? ($detail['approvalGroup']['blockers'] ?: []) : [],
             ])->header('Cache-Control', 'private, no-store');
         }
 

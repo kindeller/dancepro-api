@@ -78,7 +78,7 @@ class PublicConcertController extends Controller
         $this->authorizeAsset($request, $concert, $asset, $access, true);
         abort_unless($asset->media_type === MediaType::Video, 404);
 
-        if ($asset->storage_disk === 's3_concerts_legacy') {
+        if ($this->storedFiles->usesStoredOriginal($asset)) {
             return ApiResponse::success('Concert playback source returned.',
                 $this->storedFiles->playback($asset, $this->temporaryPlaybackUrl($concert, $asset)))
                 ->header('Cache-Control', 'private, no-store');
@@ -129,7 +129,7 @@ class PublicConcertController extends Controller
         $this->authorizeAsset($request, $concert, $asset, $access, true);
         abort_unless($asset->media_type === MediaType::Video, 404);
 
-        if ($asset->storage_disk === 's3_concerts_legacy') {
+        if ($this->storedFiles->usesStoredOriginal($asset)) {
             return $this->storedFiles->response($asset);
         }
 
@@ -164,7 +164,7 @@ class PublicConcertController extends Controller
     public function download(Request $request, Concert $concert, MediaAsset $asset, ConcertAccessSession $access, ConcertDownloadFilename $filenames, ConcertCloudFrontSigner $cloudFront): RedirectResponse|BinaryFileResponse
     {
         $this->authorizeAsset($request, $concert, $asset, $access);
-        if ($asset->storage_disk === 's3_concerts_legacy') {
+        if ($this->storedFiles->usesStoredOriginal($asset)) {
             return $this->storedFiles->response($asset, $filenames->for($concert, $asset));
         }
         if (app()->environment('local')) {

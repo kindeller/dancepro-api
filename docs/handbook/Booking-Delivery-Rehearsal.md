@@ -136,3 +136,111 @@ Events in the same booking are grouped in date/time order into fixed 20-day wind
 - Example: dress rehearsal 18 October, concerts 20 and 21 October → email due 8 October; both programmes due 13 October. Another event on 7 November is within the 20-day window; 8 November starts a new group.
 - Email scheduling uses the same first-event date and a default offset of -10 days. Existing automation modes are retained; review-mode messages still need scheduling approval. Yellow starts three days before the due date; red starts after it.
 - Existing sent email history is consolidated without rewriting or resending messages. Queued/scheduled/failed messages prepared under the old individual-event rules are cancelled for review to prevent obsolete or duplicate sends. The content/history migration intentionally retains consolidated history on rollback.
+
+### Competition dates and shift display order (2 October 2026)
+
+Competition day date inputs show the weekday and update it when a date changes.
+The event details summary uses the first and last saved shift dates for a
+multi-day competition; one-day events retain one date and unscheduled dates
+remain TBC. No additional start/end date fields or migration are required.
+
+Event shift relations order by date, then Morning before Afternoon. This applies
+to crew availability (detailed/grid and mobile), admin schedule/roster views and
+other event views using those relations. Admin availability applies the same
+period ordering before pagination, including shifts whose times are TBC. Crew
+upcoming assignments and mobile dashboard use a matching chronological key;
+concerts without a period use their start time. Equipment journeys continue to
+use actual booked start times, because they describe travel and handover timing.
+
+### Consecutive competition shifts and Team Leader controls (2 October 2026)
+
+Event Availability displays an orange outline/background and ⚠️ on draft
+assignments in consecutive competition half-day slots. Morning→afternoon and
+afternoon→the next day's morning count; gaps do not. Checks span roles, events
+and table pages/filters, include published assignments as workload context, and
+exclude cancelled events and concerts. The indicator is advisory and never
+blocks assignment or publication. It disappears on published assignments. Red
+clash/unavailable/equipment warnings retain priority and remain visible.
+
+The crown checkbox is available on concert and competition shifts only to crew
+with an active, approved Team Leader qualification valid on the shift date.
+Selecting a leader hides other candidates' checkboxes in that shift; unticking
+restores them. Saving enforces eligibility and one leader per shift under a
+transaction/row lock. Unticking a different candidate cannot clear the selected
+leader. Existing published-roster acknowledgement resets are preserved.
+
+### Event Availability focus controls (2 October 2026)
+
+The Focus bar offers All events, Studio and Competitions. Studio has a searchable
+single selection; Competitions has searchable event checkboxes, with dates, for
+one or several events. An optional Day limits actual shift dates and pending
+booking event dates. Empty competition selection means all competitions. Studio
+view without a selected studio shows studio-linked events and pending requests.
+
+Apply focus commits the selection. Search, event Type and availability Status
+remain under More filters. Active filters appear as removable chips with the
+result count. Clear focus removes the view/selection/day while retaining More
+filters; Clear all filters removes both. Switching views disables the hidden
+selector so studio and competition choices cannot accidentally intersect.
+Legacy studio links still work without an explicit view parameter.
+
+Focus is stored in the GET URL, preserved through pagination, full-screen links
+and assignment reloads. Competition UUIDs and dates are validated server-side.
+Pending studio requests remain visible in Studio/All views and are excluded from
+competition focus. Scheduling clashes, consecutive-shift warnings and equipment
+journeys continue to use assignments outside the focused table. Keys and bulk
+actions remain available below the bar, with their existing event-wide behaviour.
+
+### Media handover acknowledgement exception (2 October 2026)
+
+Editing Photos/Videos bring, take or notes saves the media responsibility without
+resetting crew acknowledgement, changing roster status, or generating another
+shift-changed acknowledgement reminder. Removing these media responsibilities
+has the same exception. Video kit and backdrop responsibility changes still
+require a new acknowledgement for the affected published assignment. Saving
+identical equipment details or clearing an already-empty responsibility does not
+resend a reminder. Draft assignments remain private; other material shift-change
+rules (times, venue, roles and Team Leader responsibility) are unchanged.
+
+### Changes to review before re-acknowledgement (2 October 2026)
+
+Crew shift cards and shift details show a compact blue Changes to review box
+above Acknowledge shift. New material edits record human-readable before/after
+values for dates, venue, event/role details, arrival/start/finish, setup/set-down,
+Team Leader and large equipment. Repeated edits merge each field from its first
+recorded value to the latest value; reverting a field removes that entry. Media
+handover changes remain excluded. Acknowledging clears the pending list.
+
+The existing event-wide notification/reset behaviour remains. Where a reminder
+affects a shift whose own fields did not change, the box explains the event-wide
+reason without inventing values. Older unrecorded changes retain the existing
+general explanation. Updated allocations clear the previous occupant's pending
+list; re-publishing retains current pending changes until acknowledged. Booking
+synchronisation captures changes as well as direct scheduling edits.
+
+The nullable JSON column migration was applied locally. Rollback drops only the
+new pending-review column; acknowledgement status and other scheduling records
+remain. This pending list is not an immutable audit log.
+
+### Save schedule times together (2 October 2026)
+
+The event Schedule section has Save all times at the top and bottom. Enter start
+and finish times across shifts, then submit once. Both blank fields leave a
+shift unchanged; a partially filled pair or finish not after start is rejected.
+Errors appear beside the affected fields and entered values are retained. All
+rows must belong to the event, and all validation completes before saving.
+Updates run in one transaction; existing arrival/setup/set-down allowances are
+retained. Acknowledgement reset and change summaries run once after the complete
+save, avoiding repeated event-wide reminders for each edited shift. Unchanged
+rows are skipped, preserving custom arrival allowances and existing overnight
+times. Unchanged submissions do not send reminders. The existing individual-shift endpoint remains
+available; the admin Schedule page uses the new event-wide endpoint.
+
+### Competition pre-start checks (2 October 2026)
+
+Pre-start checks apply only to the first shift of each competition event/day.
+A same-day morning shift suppresses afternoon checks, even for crew who only
+work that afternoon. An afternoon-only day still has checks. Concerts keep their
+existing checks. Upcoming shifts and shift details hide the skipped checklist;
+mobile items/progress and checklist update access follow the same rule. Stored
+completion history is retained.

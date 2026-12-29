@@ -8,6 +8,7 @@ use App\Features\Crew\Models\CrewRole;
 use App\Features\Customers\Models\CustomerStudio;
 use App\Features\Scheduling\Models\SchedulingEvent;
 use App\Features\StudioBilling\Models\StudioInvoice;
+use App\Features\Studios\Actions\CreateStudioBookingChange;
 use App\Features\Studios\Models\Studio;
 use App\Features\Studios\Models\StudioAccountAccess;
 use App\Features\Tracking\Mail\StudioConversationReply;
@@ -82,8 +83,32 @@ class StudioCommunicationHistory
 
         $events = $this->studioEvents($studio);
         $hub = $this->hub($events, $communications, $studio, $user);
+        request()->attributes->set($this->notificationCacheKey($user, $studio), $this->countsFromHub($hub));
 
         return compact('studio', 'communications', 'events', 'hub');
+    }
+
+    public function notificationCounts(User $user, Studio $studio): array
+    {
+        $key = $this->notificationCacheKey($user, $studio);
+        if (! request()->attributes->has($key)) {
+            // Reuse the same checklist as the hub, without activating access or reading messages.
+            $hub = $this->hub($this->studioEvents($studio), collect(), $studio, $user);
+            $hub['messageCount'] = app(StudioMessageReads::class)->unreadCount($studio);
+            request()->attributes->set($key, $this->countsFromHub($hub));
+        }
+
+        return request()->attributes->get($key);
+    }
+
+    private function notificationCacheKey(User $user, Studio $studio): string
+    {
+        return 'studio_hub_counts.'.$user->id.'.'.$studio->id;
+    }
+
+    private function countsFromHub(array $hub): array
+    {
+        return ['actions' => $hub['actionCount'], 'messages' => $hub['messageCount'], 'invoices' => $hub['invoiceCount']];
     }
 
     public function reply(User $user, Studio $studio, array $data): StudioConversationMessage
@@ -223,7 +248,7 @@ class StudioCommunicationHistory
     {
         $progress = $this->tracker->statusesForEvents($events);
         $photoLogin = $this->loginCodes->photo($studio);
-        $eventCards = $events->map(function (SchedulingEvent $event) use ($progress, $studio, $photoLogin, $user): array {
+        $eventCards = $events->map(function (SchedulingEvent $event) use ($progress, $photoLogin, $user, $studio): array {
             $sourceTasks = $progress->get($event->id);
             $sourceState = fn (string $key): string => match ($sourceTasks->get($key)['key'] ?? 'not_started') {
                 'complete', 'not_required' => 'complete',
@@ -351,6 +376,7 @@ class StudioCommunicationHistory
                 'crew' => $crew,
                 'production' => $production,
                 'videoReview' => $videoReview,
+                'canRequestBookingChanges' => app(CreateStudioBookingChange::class)->canRequest($event),
                 'changeRequests' => $event->studioBookingChangeRequests,
                 'checklist' => $checklist,
                 'actionCount' => $checklist->where('complete', false)->count(),
@@ -390,7 +416,7 @@ class StudioCommunicationHistory
             'complete' => $released,
             'status' => $released ? 'Complete' : ($ready ? 'Ready for review' : 'Not ready'),
             'releaseDetail' => match (true) {
-                $released => 'Your concert video is available. Share the access code with your dancers and families.',
+                $released => 'Your concert video is available. DancePro will provide an email template to send to your dancers and families.',
                 (bool) $data['canRelease'] => 'Ready for your studio owner or director to review and release in Your actions.',
                 $data['review']->revision > 0 => 'DancePro is preparing the requested corrections. We will email you when the updated video is ready for review.',
                 default => 'Not yet ready for review. DancePro will email you when your concert video is ready for your studio owner or director to review and release.',

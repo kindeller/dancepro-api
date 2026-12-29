@@ -8,7 +8,9 @@ use App\Features\StudioBilling\Services\InvoiceTrackerWorkflow;
 use App\Features\Tracking\Actions\SetSeatsFamiliesDeadline;
 use App\Features\Tracking\Mail\ConcertTrackerMessage;
 use App\Features\Tracking\Models\ConcertTrackerEmailDelivery;
+use App\Features\Tracking\Services\ConcertApprovalEmails;
 use App\Features\Tracking\Services\ConcertEmailRehearsal;
+use App\Features\Tracking\Services\ConcertFamilyHandoverEmails;
 use App\Features\Tracking\Services\PhotoReleaseEmails;
 use App\Features\Tracking\Services\PhotoReleaseMessageContent;
 use App\Features\Tracking\Services\TrackerEmailContext;
@@ -46,6 +48,11 @@ class SendConcertTrackerEmail implements ShouldQueue
 
             return;
         }
+        if ($delivery->initial_approval_delivery_id && ! app(ConcertFamilyHandoverEmails::class)->deliveryCurrent($delivery)) {
+            $delivery->update(['status' => 'cancelled', 'cancelled_at' => now(), 'cancellation_reason' => 'A grouped concert release, access code or deadline changed.']);
+
+            return;
+        }
         if (in_array($delivery->task->task_key, ['approval_link_email', 'director_corrections'], true) && ! app(ConcertDirectorReviews::class)->deliveryCurrent($delivery)) {
             $delivery->update(['status' => 'cancelled', 'cancelled_at' => now(), 'cancellation_reason' => 'The video upload or director feedback changed. Review the current email.']);
 
@@ -75,12 +82,14 @@ class SendConcertTrackerEmail implements ShouldQueue
                     $delivery->body,
                     route('concert-tracker.email-open', $delivery),
                     $releaseAction[0] ?? (in_array($delivery->task->task_key, ['final_numbers_email', 'concert_week_email', 'post_concert_email'], true) ? SeatsFamiliesEmailContent::url($delivery->event) : ($delivery->studio_invoice_id ? route('customer.studio-invoices.show', [$delivery->event->studio, StudioInvoice::findOrFail($delivery->studio_invoice_id)]) : ($delivery->event?->studio ? route($delivery->photo_release_group_id ? 'customer.profile.studio' : 'customer.studio-communications.index', $delivery->event->studio) : route('customer.media.index')))),
-                    $delivery->created_by_user_id,
+                    $delivery->initial_approval_delivery_id ? null : $delivery->created_by_user_id,
                     $releaseAction[1] ?? (in_array($delivery->task->task_key, ['final_numbers_email', 'concert_week_email', 'post_concert_email'], true) ? 'Open Concert events' : 'Log into your DancePro account'),
                     $releaseAction[2] ?? match ($delivery->task->task_key) {
                         'final_numbers_email' => 'Confirm event details, family numbers and reserved seats under Your actions.',
                         'concert_week_email' => 'Check each event and upload programmes, videos and slideshows under Your actions.',
                         'post_concert_email' => 'Check outstanding uploads and follow photo and video progress for each event.',
+                        'family_handover_email' => 'Copy the released concert information from Studio Hub messages and send it to your dancers and families.',
+                        'approval_link_email' => 'Review and release the ready concert events listed in this email from your Studio Hub.',
                         default => 'View event details, messages and replies in one place.',
                     },
                 ));
@@ -92,6 +101,11 @@ class SendConcertTrackerEmail implements ShouldQueue
                 app(SetSeatsFamiliesDeadline::class)->execute($delivery);
                 app(InvoiceTrackerWorkflow::class)->sent($delivery);
                 $task = $delivery->task;
+                if ($task->task_key === 'approval_link_email' && isset($delivery->workflow_context['events'])) {
+                    app(ConcertApprovalEmails::class)->sent($delivery);
+
+                    return;
+                }
                 // A request for studio files is not evidence that those files were received.
                 if (in_array($task->task_key, ['slideshow_received', 'invoice_sent', 'payment_received', 'photo_release'], true)) {
                     return;

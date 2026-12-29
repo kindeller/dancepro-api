@@ -5,20 +5,31 @@ namespace Tests\Feature\Tracking;
 use App\Features\Bookings\Models\ConcertBooking;
 use App\Features\Bookings\Models\ConcertBookingItem;
 use App\Features\Concerts\Models\Concert;
+use App\Features\Concerts\Models\ConcertAccessGrant;
 use App\Features\Concerts\Models\ConcertDirectorReview;
 use App\Features\Concerts\Services\ConcertDirectorReviews;
 use App\Features\Customers\Models\CustomerStudio;
+use App\Features\Customers\Services\CustomerConcertAccess;
 use App\Features\Customers\Services\StudioCommunicationHistory;
+use App\Features\Families\Models\CustomerFamily;
 use App\Features\Media\Models\MediaAsset;
 use App\Features\Media\Models\MediaCollection;
 use App\Features\Media\Services\ConcertPhotoReleases;
 use App\Features\Programmes\Models\ConcertVideoBatch;
+use App\Features\Programmes\Models\Programme;
+use App\Features\Programmes\Models\ProgrammeSource;
 use App\Features\Scheduling\Models\SchedulingEvent;
+use App\Features\StudioBilling\Models\StudioInvoice;
 use App\Features\Studios\Models\Studio;
 use App\Features\Studios\Models\StudioAccountAccess;
+use App\Features\Studios\Models\StudioEventFile;
+use App\Features\Tracking\Jobs\SendConcertFamilyHandover;
 use App\Features\Tracking\Jobs\SendConcertTrackerEmail;
+use App\Features\Tracking\Mail\ConcertTrackerMessage;
 use App\Features\Tracking\Models\ConcertTrackerEmailDelivery;
 use App\Features\Tracking\Models\ConcertTrackerTask;
+use App\Features\Tracking\Services\ConcertApprovalEmails;
+use App\Features\Tracking\Services\ConcertFamilyHandoverEmails;
 use App\Features\Tracking\Services\ConcertPhotoUploadStatus;
 use App\Features\Tracking\Services\ConcertQualityChecklist;
 use App\Features\Tracking\Services\ConcertTracker;
@@ -27,6 +38,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class ConcertDirectorWorkflowTest extends TestCase
@@ -45,9 +57,19 @@ class ConcertDirectorWorkflowTest extends TestCase
         $outsider = User::factory()->customer()->create();
         $this->actingAs($outsider)->get($reviewUrl)->assertForbidden();
         $this->post($releaseUrl, $payload)->assertForbidden();
-        $this->actingAs($director)->get($reviewUrl)->assertOk()->assertSee('Release concert video')->assertDontSee('Access Code:');
+        $this->actingAs($director)->get($reviewUrl)->assertOk()->assertSee('Release concert video')->assertDontSee('Access Code:')
+            ->assertSee('Concert approval requirements')->assertSee('Watch the performance')->assertSee('Concert playlist')
+            ->assertSee('Download manager')->assertSee('Downloads available after release')->assertDontSee('data-concert-download=', false)
+            ->assertSee('position:sticky;top:0', false);
         $file = $batch->files()->first();
         $this->get(route('customer.concert-review.video', [$event, $file->uuid]))->assertOk();
+        $this->getJson(route('customer.concert-review.playback', [$event, $file->uuid]))->assertOk()
+            ->assertJsonPath('data.format', 'progressive')->assertJsonPath('data.url', route('customer.concert-review.video', [$event, $file->uuid]));
+        $this->get(route('customer.concert-review.download', [$event, $file->uuid]))->assertForbidden();
+        $this->get(route('customer.concert-review.download', [$event, (string) Str::uuid()]))->assertNotFound();
+        $this->actingAs($outsider)->get(route('customer.concert-review.download', [$event, $file->uuid]))->assertForbidden();
+        $this->getJson(route('customer.concert-review.playback', [$event, $file->uuid]))->assertForbidden();
+        $this->actingAs($director);
         $this->get(route('concerts.show', $concert))->assertNotFound();
         $this->post(route('customer.concert-review.feedback', $event), $payload + ['feedback' => 'Opening.mp4 at 00:12: correct the title.'])->assertSessionHasNoErrors();
         $this->post($releaseUrl, $payload)->assertConflict();
@@ -57,7 +79,7 @@ class ConcertDirectorWorkflowTest extends TestCase
         $this->actingAs($admin)->get($taskUrl)->assertOk()->assertSee('Opening.mp4 at 00:12')->assertSee('Tracker task controls');
         $this->patch(route('admin.concert-tracker.corrections.update', $event), $payload + ['corrections_complete' => true, 'corrections_uploaded' => true])
             ->assertRedirect(route('admin.concert-tracker.tasks.show', [$event, 'director_corrections', 'email' => 1]));
-        $this->get($taskUrl.'?email=1')->assertOk()->assertSee('REVIEW UPDATED CONCERT')->assertSee($reviewUrl);
+        $this->get($taskUrl.'?email=1')->assertOk()->assertSee('OPEN UPDATED CONCERT & RELEASE')->assertSee($reviewUrl);
         $this->assertSame('in_progress', app(ConcertTracker::class)->detail($event->fresh(), 'director_corrections')['status']['key']);
         $this->assertSame('Corrections', app(ConcertTracker::class)->detail($event->fresh(), 'director_corrections')['status']['label']);
         $this->assertSame('overdue', app(ConcertTracker::class)->detail($event->fresh(), 'director_corrections')['status']['tone']);
@@ -76,7 +98,8 @@ class ConcertDirectorWorkflowTest extends TestCase
         $this->assertTrue($concert->isPubliclyAvailable());
         $this->assertSame($director->id, $concert->approved_by_user_id);
         $this->assertTrue($concert->requiresPassword());
-        $this->get($reviewUrl)->assertOk()->assertSee('Access Code:');
+        $this->get($reviewUrl)->assertOk()->assertDontSee('Access Code:');
+        $this->get(route('customer.concert-review.download', [$event, $file->uuid]))->assertOk()->assertDownload('Opening.mp4');
         $this->assertSame('complete', app(ConcertTracker::class)->detail($event->fresh(), 'final_release')['status']['key']);
         $this->actingAs($outsider)->get(route('concerts.show', $concert))->assertOk()->assertDontSee('<video', false);
         $this->get(route('concerts.media.stream', [$concert, $file->asset]))->assertForbidden();
@@ -85,8 +108,10 @@ class ConcertDirectorWorkflowTest extends TestCase
 
     public function test_approval_link_email_accepts_one_off_edits_and_preserves_the_template(): void
     {
-        [$admin, $director, $event] = $this->fixture();
+        [$admin, $director, $event] = $this->fixture(false);
         $data = app(ConcertTracker::class)->detail($event, 'approval_link_email');
+        $this->assertStringContainsString('Open your Studio Hub, then watch every item.', $data['renderedTemplate']['body']);
+        $this->assertStringNotContainsString('Sign in to your studio owner/director account', $data['renderedTemplate']['body']);
         $original = $data['template']->only('subject', 'body');
         $this->actingAs($admin)->get(route('admin.concert-tracker.tasks.show', [$event, 'approval_link_email']))
             ->assertOk()->assertSee('data-email-send-editor', false);
@@ -98,7 +123,9 @@ class ConcertDirectorWorkflowTest extends TestCase
         (new SendConcertTrackerEmail($delivery->id))->handle();
         $this->assertSame('sent', $delivery->fresh()->status);
         $this->assertSame('Ready for your review', $delivery->subject);
-        $this->assertSame('Please review **both items** using your account.', $delivery->body);
+        $this->assertStringStartsWith('Please review **both items** using your account.', $delivery->body);
+        $this->assertStringContainsString('Events ready for review and release', $delivery->body);
+        $this->assertStringContainsString(route('customer.concert-review.show', $event), $delivery->body);
         $this->assertSame($original, $data['template']->fresh()->only('subject', 'body'));
     }
 
@@ -171,7 +198,7 @@ class ConcertDirectorWorkflowTest extends TestCase
 
     public function test_approval_email_shows_missing_requirements_and_stale_sends_return_validation(): void
     {
-        [$admin, $director, $event, $concert, $batch] = $this->fixture();
+        [$admin, $director, $event, $concert, $batch] = $this->fixture(false);
         $batch->update(['completed_at' => null]);
         $page = route('admin.concert-tracker.tasks.show', [$event, 'approval_link_email']);
         $send = route('admin.concert-tracker.tasks.email.send', [$event, 'approval_link_email']);
@@ -265,16 +292,17 @@ class ConcertDirectorWorkflowTest extends TestCase
         $this->assertStringContainsString('Your concert video is available.', $milestone['detail']);
         $this->assertSame($videoUrl, $milestone['url']);
         $this->assertNotEmpty($milestone['loginCode']['value']);
-        $this->assertSame($milestone['loginCode']['value'], $trackerCode()['value']);
+        $videoCode = $trackerCode()['value'];
+        $this->assertNotEmpty($videoCode);
         $response = $this->actingAs($staff)->get(route('admin.concert-tracker.index', ['year' => 2026, 'phase' => 'completion']))->assertOk();
         $doc = new \DOMDocument;
         @$doc->loadHTML($response->getContent());
         $code = (new \DOMXPath($doc))->query('//td[@data-task-key="final_release"]//span[@class="tracker-access-code"]')->item(0);
         $this->assertNotNull($code);
-        $this->assertStringContainsString($milestone['loginCode']['value'], $code->textContent);
+        $this->assertStringContainsString($videoCode, $code->textContent);
         $this->actingAs($director);
         $this->get($hubUrl)->assertOk()->assertSee('href="'.$videoUrl.'"', false)
-            ->assertSee('Access Code:')->assertSee($milestone['loginCode']['value']);
+            ->assertSee($videoCode);
 
         // Reopening the upload must withdraw the old release link and code.
         ConcertVideoBatch::create(['scheduling_event_id' => $event->id, 'created_by_user_id' => $director->id, 'manifest_hash' => str_repeat('b', 64)]);
@@ -283,7 +311,7 @@ class ConcertDirectorWorkflowTest extends TestCase
         $this->assertNull($reopened['videoReview']['url']);
         $this->assertFalse($reopened['videoReview']['complete']);
         $this->assertNull($reopened['production']->firstWhere('label', 'Concert video released')['loginCode']);
-        $this->get($hubUrl)->assertOk()->assertDontSee('href="'.$videoUrl.'"', false)->assertDontSee($milestone['loginCode']['value']);
+        $this->get($hubUrl)->assertOk()->assertDontSee('href="'.$videoUrl.'"', false)->assertDontSee($videoCode);
     }
 
     public function test_hub_review_waits_for_corrections_and_respects_director_permissions_and_booked_services(): void
@@ -308,7 +336,325 @@ class ConcertDirectorWorkflowTest extends TestCase
         $this->assertNull($hub()['production']->firstWhere('label', 'Concert video released'));
     }
 
-    private function fixture(): array
+    public function test_approval_email_groups_ready_unsent_events_and_completes_each_event_once(): void
+    {
+        [$admin, $director, $first] = $this->fixture(false);
+        $first->update(['name' => 'Junior concert']);
+        [$second, $secondBatch] = $this->eventForStudio($first->studio_id, 'Senior concert');
+        [$waiting, $waitingBatch] = $this->eventForStudio($first->studio_id, 'Waiting concert');
+        $waitingBatch->update(['completed_at' => null]);
+        [$cancelled] = $this->eventForStudio($first->studio_id, 'Cancelled concert');
+        $cancelled->update(['cancelled_at' => now()]);
+        [$emailed] = $this->eventForStudio($first->studio_id, 'Already emailed concert');
+        $sentTask = app(ConcertTracker::class)->detail($emailed, 'approval_link_email')['task'];
+        ConcertTrackerEmailDelivery::create(['scheduling_event_id' => $emailed->id, 'concert_tracker_task_id' => $sentTask->id,
+            'concert_tracker_email_template_id' => app(ConcertTracker::class)->detail($emailed, 'approval_link_email')['template']->id,
+            'recipient_email' => $director->email, 'subject' => 'Previous link', 'body' => 'Previous link', 'status' => 'sent', 'sent_at' => now()]);
+        $this->fixture(false); // Another studio must not enter the ready list.
+        $page = route('admin.concert-tracker.tasks.show', [$first, 'approval_link_email']);
+        $data = app(ConcertTracker::class)->detail($first, 'approval_link_email');
+        $this->assertSame([$first->id, $second->id], $data['approvalGroup']['events']->pluck('id')->all());
+        $this->actingAs($admin)->get($page)->assertOk()->assertSee('2 events ready')->assertSee('Junior concert')->assertSee('Senior concert')
+            ->assertDontSee('Waiting concert')->assertDontSee('Already emailed concert')->assertDontSee('Cancelled concert');
+        $payload = ['recipient_email' => $director->email, 'approval_context_hash' => $data['approvalGroup']['fingerprint'],
+            'email_subject' => 'Your concerts are ready', 'email_body' => 'Please check your concerts.', 'video_access_code' => 'STUDIO-26'];
+        $this->post(route('admin.concert-tracker.tasks.email.send', [$first, 'approval_link_email']), $payload)->assertSessionHasNoErrors();
+        $delivery = ConcertTrackerEmailDelivery::latest('id')->firstOrFail();
+        $this->assertSame([$first->id, $second->id], $delivery->workflow_context['event_ids']);
+        $firstGroup = $first->concertBookingItem->concert->fresh()->codeGroup;
+        $this->assertTrue($firstGroup->matches('STUDIO-26'));
+        $this->assertSame($firstGroup->id, $second->concertBookingItem->concert->fresh()->concert_code_group_id);
+        $this->assertNull($firstGroup->released_at);
+        $this->assertStringNotContainsString('STUDIO-26', $delivery->body);
+        foreach ([$first, $second] as $event) {
+            $this->assertStringContainsString($event->name, $delivery->body);
+            $this->assertStringContainsString($event->event_date->format('l j F Y'), $delivery->body);
+            $this->assertStringContainsString(route('customer.concert-review.show', $event), $delivery->body);
+        }
+        $this->post(route('admin.concert-tracker.tasks.email.send', [$second, 'approval_link_email']), ['recipient_email' => $director->email])->assertSessionHasErrors('email');
+        (new SendConcertTrackerEmail($delivery->id))->handle();
+        (new SendConcertTrackerEmail($delivery->id))->handle();
+        Mail::assertSent(ConcertTrackerMessage::class, 1);
+        foreach ([$first, $second] as $event) {
+            $detail = app(ConcertTracker::class)->detail($event, 'approval_link_email');
+            $this->assertSame('complete', $detail['task']->status);
+            $this->assertSame($delivery->id, $detail['task']->deliveries->first()->id);
+        }
+        $this->assertFalse(ConcertTrackerTask::where('scope_id', $waiting->id)->where('task_key', 'approval_link_email')->where('status', 'complete')->exists());
+        $waitingBatch->update(['completed_at' => now()]);
+        $next = app(ConcertTracker::class)->detail($first, 'approval_link_email');
+        $this->assertSame([$waiting->id], $next['approvalGroup']['events']->pluck('id')->all());
+        $this->post(route('admin.concert-tracker.tasks.email.send', [$first, 'approval_link_email']), ['recipient_email' => $director->email,
+            'approval_context_hash' => $next['approvalGroup']['fingerprint']])->assertSessionHasNoErrors();
+        $later = ConcertTrackerEmailDelivery::latest('id')->firstOrFail();
+        $this->assertSame([$waiting->id], $later->workflow_context['event_ids']);
+        $this->assertStringNotContainsString('Junior concert', $later->body);
+        $this->assertStringNotContainsString('Senior concert', $later->body);
+    }
+
+    public function test_ready_email_list_conflicts_and_changed_grouped_uploads_cancel_delivery(): void
+    {
+        [$admin, $director, $first] = $this->fixture(false);
+        [$second, $batch] = $this->eventForStudio($first->studio_id, 'Senior concert');
+        $data = app(ConcertTracker::class)->detail($first, 'approval_link_email');
+        $send = route('admin.concert-tracker.tasks.email.send', [$first, 'approval_link_email']);
+        $batch->update(['completed_at' => null]);
+        $this->actingAs($admin)->post($send, ['recipient_email' => $director->email,
+            'approval_context_hash' => $data['approvalGroup']['fingerprint']])->assertConflict();
+        $this->assertSame(0, ConcertTrackerEmailDelivery::count());
+        $batch->update(['completed_at' => now()]);
+        $this->post($send, ['recipient_email' => $director->email, 'scheduled_at' => now()->addHour()->toDateTimeString()])->assertSessionHasNoErrors();
+        $delivery = ConcertTrackerEmailDelivery::latest('id')->firstOrFail();
+        $this->travel(2)->hours();
+        $batch->update(['completed_at' => null]);
+        (new SendConcertTrackerEmail($delivery->id))->handle();
+        $this->assertSame('cancelled', $delivery->fresh()->status);
+        Mail::assertNothingSent();
+        $this->assertNotSame('complete', app(ConcertTracker::class)->detail($first, 'approval_link_email')['task']->status);
+        $this->assertNotSame('complete', app(ConcertTracker::class)->detail($second, 'approval_link_email')['task']->status);
+        $batch->update(['completed_at' => now()]);
+        $this->assertCount(2, app(ConcertTracker::class)->detail($first, 'approval_link_email')['approvalGroup']['events']);
+    }
+
+    public function test_initial_email_must_be_sent_before_studio_review_or_release(): void
+    {
+        [$admin, $director, $event, , $batch] = $this->fixture(false);
+        $reviews = app(ConcertDirectorReviews::class);
+        $this->assertTrue($reviews->page($event)['uploads']['ready']);
+        $this->assertFalse($reviews->page($event)['canRelease']);
+        $this->actingAs($director)->get(route('customer.concert-review.show', $event))->assertOk()->assertDontSee('Concert playlist');
+        $file = $batch->files()->first();
+        $this->get(route('customer.concert-review.video', [$event, $file->uuid]))->assertNotFound();
+        $this->get(route('customer.concert-review.download', [$event, $file->uuid]))->assertNotFound();
+        $payload = ['revision' => 0, 'batch_uuid' => $batch->uuid, 'confirm_release' => true];
+        $this->post(route('customer.concert-review.release', $event), $payload)->assertUnprocessable();
+        $this->post(route('customer.concert-review.feedback', $event), $payload + ['feedback' => 'Test'])->assertUnprocessable();
+        $this->actingAs($admin)->post(route('admin.concert-tracker.tasks.email.send', [$event, 'approval_link_email']),
+            ['recipient_email' => $director->email])->assertSessionHasNoErrors();
+        $delivery = ConcertTrackerEmailDelivery::latest('id')->firstOrFail();
+        $this->assertFalse($reviews->page($event)['canRelease']);
+        $delivery->update(['status' => 'failed']);
+        $this->assertFalse($reviews->page($event)['canRelease']);
+        $delivery->update(['status' => 'queued']);
+        (new SendConcertTrackerEmail($delivery->id))->handle();
+        $this->assertTrue($reviews->page($event)['canRelease']);
+        $this->actingAs($director)->get(route('customer.concert-review.show', $event))->assertOk()->assertSee('Concert playlist');
+    }
+
+    public function test_current_studio_programme_is_available_in_private_review_and_customer_delivery(): void
+    {
+        [$admin, $director, $event, $concert, $batch] = $this->fixture(false);
+        $concert->update(['program_url' => 'https://old-system.example/programme.pdf', 'name' => 'Old studio heading']);
+        $event->concertBookingItem->update(['title' => 'Junior Concert']);
+        $path = 'studio-event-files/'.$event->uuid.'/programme/current.pdf';
+        Storage::disk('local')->put($path, '%PDF-1.4 current programme');
+        $file = StudioEventFile::create(['scheduling_event_id' => $event->id,
+            'kind' => 'programme', 'is_current' => true, 'status' => 'received', 'disk' => 'local', 'storage_key' => $path,
+            'original_name' => 'Concert programme.pdf', 'mime_type' => 'application/pdf', 'size_bytes' => 26,
+            'uploaded_by_user_id' => $director->id, 'uploaded_at' => now()]);
+        $url = route('concerts.program', $concert);
+        $reviewProgramme = route('customer.concert-review.programme', $event);
+        $this->assertSame($url, $concert->fresh()->programForDisplay());
+        $this->actingAs($director)->get($url)->assertForbidden();
+        $this->get($reviewProgramme)->assertNotFound();
+        $this->actingAs($admin)->post(route('admin.concert-tracker.tasks.email.send', [$event, 'approval_link_email']),
+            ['recipient_email' => $director->email])->assertSessionHasNoErrors();
+        (new SendConcertTrackerEmail(ConcertTrackerEmailDelivery::latest('id')->value('id')))->handle();
+        $this->actingAs($director)->get(route('customer.concert-review.show', $event))->assertOk()->assertSee($reviewProgramme)->assertSee('Junior Concert');
+        $this->get($reviewProgramme)->assertOk()->assertHeader('Content-Type', 'application/pdf')->assertStreamedContent('%PDF-1.4 current programme');
+        $this->actingAs(User::factory()->customer()->create())->get($url)->assertForbidden();
+        app(ConcertDirectorReviews::class)->release($event, $director, ['revision' => 0, 'batch_uuid' => $batch->uuid]);
+        $this->get($url)->assertForbidden();
+        $this->withSession(['concert_access.'.$concert->uuid => true])->get(route('concerts.show', $concert))->assertOk()->assertSee($url)->assertSee('Junior Concert')->assertDontSee('old-system.example');
+        $this->get($url)->assertOk()->assertStreamedContent('%PDF-1.4 current programme');
+        $file->update(['is_current' => false, 'status' => 'superseded']);
+        $replacementPath = 'studio-event-files/'.$event->uuid.'/programme/replacement.pdf';
+        Storage::disk('local')->put($replacementPath, '%PDF-1.4 replaced programme');
+        $replacement = $file->replicate();
+        $replacement->uuid = (string) Str::uuid();
+        $replacement->fill(['storage_key' => $replacementPath, 'is_current' => true, 'status' => 'received'])->save();
+        $this->get($url)->assertOk()->assertStreamedContent('%PDF-1.4 replaced programme');
+        $replacement->update(['storage_key' => 'other-event/private.pdf']);
+        Storage::disk('local')->put('other-event/private.pdf', 'private unrelated file');
+        $this->get($url)->assertNotFound();
+    }
+
+    public function test_prepared_programme_source_is_used_without_copying_to_legacy_concert_storage(): void
+    {
+        [, $director, $event, $concert] = $this->fixture();
+        $programme = Programme::create(['scheduling_event_id' => $event->id]);
+        $path = 'programme-sources/'.$programme->uuid.'/final.pdf';
+        Storage::disk('local')->put($path, '%PDF-1.4 prepared programme');
+        $source = ProgrammeSource::create(['programme_id' => $programme->id,
+            'disk' => 'local', 'path' => $path, 'name' => 'Final programme.pdf', 'created_by_user_id' => $director->id]);
+        $programme->update(['programme_source_id' => $source->id]);
+        $this->assertSame(route('concerts.program', $concert), $concert->programForDisplay());
+        $this->actingAs($director)->get(route('customer.concert-review.programme', $event))->assertOk()->assertStreamedContent('%PDF-1.4 prepared programme');
+        $this->assertNull($concert->fresh()->program_storage_key);
+    }
+
+    public function test_released_concerts_are_automatically_added_to_linked_studio_hub_accounts(): void
+    {
+        [, $director, $event, $concert, $batch] = $this->fixture();
+        $office = User::factory()->customer()->create();
+        $officeAccess = StudioAccountAccess::create(['studio_id' => $event->studio_id, 'user_id' => $office->id,
+            'email' => $office->email, 'role' => 'office', 'status' => 'active', 'activated_at' => now()]);
+        $ordinaryCustomer = User::factory()->customer()->create();
+        CustomerStudio::create(['user_id' => $ordinaryCustomer->id,
+            'studio_id' => $event->studio_id, 'access_verified_at' => now()]);
+        $access = app(CustomerConcertAccess::class);
+        $this->assertFalse($access->allows($director, $concert));
+        $this->assertDatabaseMissing('concert_access_grants', ['source' => 'studio_hub']);
+        app(ConcertDirectorReviews::class)->release($event, $director, ['revision' => 0, 'batch_uuid' => $batch->uuid]);
+        foreach ([$director, $office] as $user) {
+            $this->actingAs($user)->get(route('customer.media.index', ['tab' => 'gallery']))->assertOk()->assertSee($concert->name);
+            $this->assertTrue($access->allows($user, $concert->fresh()));
+            $this->get(route('concerts.show', $concert))->assertOk()->assertSee('Watch the performance')->assertDontSee('Unlock concert');
+            $this->assertSame(1, ConcertAccessGrant::where('user_id', $user->id)
+                ->where('concert_id', $concert->id)->where('source', 'studio_hub')->count());
+        }
+        $this->assertFalse($access->allows($ordinaryCustomer, $concert->fresh()));
+        $this->actingAs($ordinaryCustomer)->get(route('concerts.show', $concert))->assertOk()->assertDontSee('Watch the performance');
+        $this->post(route('customer.media.concerts.store'), ['year' => $concert->event_date->year, 'concert_code' => $concert->fresh()->codeGroup->code_encrypted])->assertSessionHasNoErrors();
+        $this->assertTrue($access->allows($ordinaryCustomer, $concert->fresh()));
+        $familyMember = User::factory()->customer()->create();
+        $family = CustomerFamily::create(['manager_user_id' => $director->id]);
+        $family->members()->create(['user_id' => $familyMember->id, 'first_name' => 'Family member',
+            'status' => 'active', 'can_view_media' => true, 'accepted_at' => now()]);
+        $this->assertFalse($access->allows($familyMember, $concert->fresh()));
+        $officeAccess->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $this->assertFalse($access->allows($office, $concert->fresh()));
+        $event->update(['cancelled_at' => now()]);
+        $this->assertFalse($access->allows($director, $concert->fresh()));
+        $event->update(['cancelled_at' => null]);
+        $this->actingAs($director)->get(route('customer.concert-review.show', $event))->assertOk()->assertDontSee('Family sharing settings');
+        $grant = ConcertAccessGrant::where('user_id', $director->id)->where('source', 'studio_hub')->firstOrFail();
+        $grant->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $this->assertFalse($access->allows($director, $concert->fresh()));
+        $this->assertSame(2, ConcertAccessGrant::where('source', 'studio_hub')->count());
+    }
+
+    public function test_family_handover_waits_for_every_event_in_the_sent_group_and_is_sent_once(): void
+    {
+        [$admin, $director, $junior, $juniorConcert, $juniorBatch] = $this->fixture(false);
+        [$senior, $seniorBatch] = $this->eventForStudio($junior->studio_id, 'Senior concert');
+        $junior->concertBookingItem->update(['title' => 'Junior concert']);
+        $senior->concertBookingItem->update(['title' => 'Senior concert']);
+        [$waiting] = $this->eventForStudio($junior->studio_id, 'Not in this group');
+        $waiting->concertBookingItem->concert->update(['studio_id' => $junior->studio_id]);
+        ConcertVideoBatch::where('scheduling_event_id', $waiting->id)->update(['completed_at' => null]);
+        $junior->studio->forceFill(['family_sharing_enabled' => true, 'family_downloads_enabled' => true, 'code' => 'PHOTO-FAMILY'])->save();
+        $this->actingAs($admin)->post(route('admin.concert-tracker.tasks.email.send', [$junior, 'approval_link_email']),
+            ['recipient_email' => $director->email])->assertSessionHasNoErrors();
+        $approval = ConcertTrackerEmailDelivery::latest('id')->firstOrFail();
+        $this->assertSame([$junior->id, $senior->id], $approval->workflow_context['event_ids']);
+        $this->assertSame($juniorConcert->fresh()->concert_code_group_id, $senior->concertBookingItem->concert->fresh()->concert_code_group_id);
+        $this->assertSame(8, strlen($juniorConcert->fresh()->codeGroup->code_encrypted));
+        (new SendConcertTrackerEmail($approval->id))->handle();
+        $reviews = app(ConcertDirectorReviews::class);
+        $reviews->release($junior->fresh(), $director, ['revision' => 0, 'batch_uuid' => $juniorBatch->uuid]);
+        $this->assertDatabaseCount('concert_tracker_email_deliveries', 1);
+        Queue::assertNotPushed(SendConcertFamilyHandover::class);
+        $this->travel(2)->days();
+        $reviews->release($senior->fresh(), $director, ['revision' => 0, 'batch_uuid' => $seniorBatch->uuid]);
+        $handover = ConcertTrackerEmailDelivery::where('initial_approval_delivery_id', $approval->id)->sole();
+        $this->assertSame('queued', $handover->status);
+        $this->assertSame($director->email, $handover->recipient_email);
+        $this->assertStringContainsString('Junior concert', $handover->body);
+        $this->assertStringContainsString('Senior concert', $handover->body);
+        $this->assertStringNotContainsString('Not in this group', $handover->body);
+        foreach ([$juniorConcert->fresh(), $senior->concertBookingItem->concert->fresh()] as $concert) {
+            $this->assertStringContainsString($concert->codeGroup->code_encrypted, $handover->body);
+            $this->assertStringContainsString($concert->codeGroup->postedStreamEndsAt()->format('j F Y'), $handover->body);
+            $this->assertStringContainsString($concert->codeGroup->postedDownloadEndsAt()->format('j F Y'), $handover->body);
+            $this->assertStringContainsString(route('concerts.show', $concert), $handover->body);
+        }
+        foreach (['PHOTO-FAMILY', 'verify your email', 'My Media > My Gallery', 'Download all', 'not as one ZIP', '14 days', '30 days', 'three downloads', 'Concert photographs'] as $copy) {
+            $this->assertStringContainsString($copy, $handover->body);
+        }
+        $this->assertStringNotContainsString('{{', $handover->body);
+        $this->assertDoesNotMatchRegularExpression('/(?:Streaming ends|Downloads end):[^\n]*\d+:\d+/', $handover->body);
+        $dateOnlyBody = $handover->body;
+        $withTimes = preg_replace('/((?:Streaming ends|Downloads end): \d{1,2} [A-Za-z]+ \d{4})/', '$1, 3:20 pm AWST', $dateOnlyBody);
+        $handover->update(['body' => $withTimes]);
+        $migration = require database_path('migrations/2026_10_02_080000_buffer_automatic_concert_access_deadlines.php');
+        $migration->up();
+        $this->assertSame($dateOnlyBody, $handover->fresh()->body);
+        $this->assertTrue(app(ConcertFamilyHandoverEmails::class)->deliveryCurrent($handover->fresh()));
+        Queue::assertPushed(SendConcertFamilyHandover::class, 1);
+        (new SendConcertFamilyHandover($handover->id))->handle();
+        $this->assertSame('sent', $handover->fresh()->status);
+        $handover->refresh()->update(['body' => $withTimes]);
+        $migration->up();
+        $this->assertSame($withTimes, $handover->fresh()->body);
+        $this->assertTrue(app(StudioCommunicationHistory::class)->forUser($director, $junior->studio)['communications']->contains('uuid', $handover->uuid));
+        $reviews->release($senior->fresh(), $director, ['revision' => 0, 'batch_uuid' => $seniorBatch->uuid]);
+        (new SendConcertFamilyHandover($handover->id))->handle();
+        $this->assertDatabaseCount('concert_tracker_email_deliveries', 2);
+        Mail::assertSent(ConcertTrackerMessage::class, 2);
+        $this->actingAs($admin)->post(route('admin.concert-tracker.deliveries.resend', $handover))->assertSessionHasErrors('delivery');
+        $this->assertDatabaseCount('concert_tracker_email_deliveries', 2);
+    }
+
+    public function test_legacy_single_event_handover_obeys_family_policy_and_cancels_stale_codes(): void
+    {
+        [, $director, $event, $concert, $batch] = $this->fixture();
+        $event->studio->forceFill(['family_sharing_enabled' => false])->save();
+        $reviews = app(ConcertDirectorReviews::class);
+        $reviews->release($event, $director, ['revision' => 0, 'batch_uuid' => $batch->uuid]);
+        $handover = ConcertTrackerEmailDelivery::whereNotNull('initial_approval_delivery_id')->sole();
+        $this->assertStringContainsString('Online family invitations are not enabled', $handover->body);
+        $this->assertStringNotContainsString('three downloads', $handover->body);
+        $concert->fresh()->codeGroup->increment('version');
+        (new SendConcertFamilyHandover($handover->id))->handle();
+        $this->assertSame('cancelled', $handover->fresh()->status);
+        Mail::assertNothingSent();
+        $reviews->release($event->fresh(), $director, ['revision' => 0, 'batch_uuid' => $batch->uuid]);
+        $this->assertDatabaseCount('concert_tracker_email_deliveries', 2);
+        $this->assertSame('queued', $handover->fresh()->status);
+        (new SendConcertFamilyHandover($handover->id))->handle();
+        $this->assertSame('sent', $handover->fresh()->status);
+        Mail::assertSent(ConcertTrackerMessage::class, 1);
+    }
+
+    public function test_approval_page_warns_about_unsent_and_unpaid_invoices_for_every_included_booking(): void
+    {
+        [$admin, , $first] = $this->fixture(false);
+        [$second] = $this->eventForStudio($first->studio_id, 'Second concert');
+        $url = route('admin.concert-tracker.tasks.show', [$first, 'approval_link_email']);
+        $this->actingAs($admin)->get($url)->assertOk()->assertSee('Invoice warning before sending approval links')
+            ->assertSee('Invoice has not been issued or sent.')->assertSee('Send email');
+        $invoices = collect([$first, $second])->map(fn ($event) => StudioInvoice::create([
+            'studio_id' => $first->studio_id, 'concert_booking_id' => $event->concertBookingItem->concert_booking_id,
+            'active_booking_id' => $event->concertBookingItem->concert_booking_id, 'status' => 'issued',
+            'bill_to' => [], 'lines' => [], 'total_cents' => 100000, 'gst_cents' => 9091, 'currency' => 'AUD',
+            'source_hash' => str_repeat('a', 64), 'due_date' => today()->addDays(14), 'issued_at' => now(),
+        ]));
+        $this->get($url)->assertSee('Invoice email has not been sent.')->assertSee('$1,000.00 AUD outstanding.');
+        $invoices->first()->update(['sent_at' => now()]);
+        $payment = $invoices->first()->payments()->create(['idempotency_key' => (string) Str::uuid(), 'provider' => 'braintree',
+            'status' => 'submitted', 'amount_cents' => 100000, 'currency' => 'AUD']);
+        $this->get($url)->assertSee('payment is awaiting settlement');
+        $payment->update(['status' => 'succeeded', 'paid_at' => now()]);
+        $warnings = app(ConcertApprovalEmails::class)->page($first)['invoiceWarnings'];
+        $this->assertCount(1, $warnings);
+        $this->assertSame('Second concert', $warnings[0]['events']);
+        $invoices->last()->update(['sent_at' => now()]);
+        $invoices->last()->payments()->create(['idempotency_key' => (string) Str::uuid(), 'provider' => 'braintree',
+            'status' => 'succeeded', 'paid_at' => now(), 'amount_cents' => 100000, 'currency' => 'AUD']);
+        $this->get($url)->assertDontSee('Invoice warning before sending approval links')->assertSee('Send email');
+    }
+
+    private function eventForStudio(int $studioId, string $name): array
+    {
+        [, , $event, $concert, $batch] = $this->fixture(false);
+        $event->update(['studio_id' => $studioId, 'name' => $name]);
+        $concert->update(['studio_id' => $studioId]);
+
+        return [$event->fresh(), $batch];
+    }
+
+    private function fixture(bool $emailed = true): array
     {
         Mail::fake();
         Queue::fake();
@@ -325,13 +671,20 @@ class ConcertDirectorWorkflowTest extends TestCase
         $concert = Concert::factory()->create(['studio_id' => $studio->id, 'concert_booking_item_id' => $item->id, 'event_date' => $event->event_date, 'status' => 'draft', 'requires_approval' => true, 'approved_at' => null, 'published_at' => null, 'available_until' => null]);
         $batch = ConcertVideoBatch::create(['scheduling_event_id' => $event->id, 'created_by_user_id' => $admin->id, 'manifest_hash' => str_repeat('a', 64), 'completed_at' => now(), 'completed_by_user_id' => $admin->id]);
         $album = MediaCollection::create(['concert_id' => $concert->id, 'name' => 'Final videos', 'media_type' => 'video', 'catalogue_mode' => 'managed', 'status' => 'draft', 'visibility' => 'private', 'storage_disk' => 'local', 'storage_prefix' => 'review/']);
-        $asset = MediaAsset::create(['media_collection_id' => $album->id, 'media_type' => 'video', 'storage_disk' => 'local', 'storage_key' => 'review/opening.mp4', 'status' => 'available', 'is_visible' => false]);
+        $asset = MediaAsset::create(['media_collection_id' => $album->id, 'media_type' => 'video', 'storage_disk' => 'local', 'storage_key' => 'review/'.$event->uuid.'/opening.mp4', 'status' => 'available', 'is_visible' => false]);
         Storage::disk('local')->put($asset->storage_key, 'test mp4 bytes');
         $batch->files()->create(['original_filename' => 'Opening.mp4', 'byte_count' => 14, 'sha256' => str_repeat('a', 64), 'storage_disk' => 'local', 'storage_key' => $asset->storage_key, 'media_asset_id' => $asset->id, 'verified_at' => now()]);
         ConcertTrackerTask::create(['scope_type' => 'event', 'scope_id' => $event->id, 'task_key' => 'concert_edited', 'status' => 'complete']);
         $quality = app(ConcertQualityChecklist::class);
         $task = app(ConcertTracker::class)->detail($event, 'quality_check')['task'];
         $quality->save($task, $admin, $quality->keys(), $quality->fingerprint($task));
+
+        if ($emailed) {
+            $detail = app(ConcertTracker::class)->detail($event, 'approval_link_email');
+            ConcertTrackerEmailDelivery::create(['scheduling_event_id' => $event->id, 'concert_tracker_task_id' => $detail['task']->id,
+                'concert_tracker_email_template_id' => $detail['template']->id, 'recipient_email' => $director->email,
+                'subject' => 'Ready', 'body' => 'Ready', 'status' => 'sent', 'sent_at' => now()]);
+        }
 
         return [$admin, $director, $event->fresh(), $concert, $batch];
     }

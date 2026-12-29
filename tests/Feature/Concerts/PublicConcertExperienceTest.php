@@ -131,6 +131,24 @@ class PublicConcertExperienceTest extends TestCase
             ->assertSeeInOrder(['5pm show', 'Dance 0', '7pm show', 'Dance 1']);
     }
 
+    public function test_concert_resources_link_released_native_photos_and_omit_generic_playlist_labels(): void
+    {
+        $concert = Concert::factory()->published()->create();
+        $videoAlbum = MediaCollection::factory()->for($concert)->create(['name' => 'Edited videos',
+            'status' => MediaCollectionStatus::Published, 'media_type' => MediaType::Video]);
+        MediaAsset::factory()->for($videoAlbum, 'collection')->create(['media_type' => MediaType::Video,
+            'display_name' => '01. Opening.mp4', 'duration_seconds' => null, 'is_visible' => true]);
+        $photos = MediaCollection::factory()->for($concert)->create(['name' => 'Concert photos',
+            'status' => MediaCollectionStatus::Published, 'visibility' => 'customer', 'published_at' => now(), 'media_type' => MediaType::Photo]);
+        $this->get(route('concerts.show', $concert))->assertOk()->assertSee('Concert resources')->assertSee('Open photo gallery')
+            ->assertSee(route('customer.concerts.photos.show', $concert), false)->assertDontSee('Edited videos')
+            ->assertDontSee('<span class="meta">Video</span>', false)->assertSee('01. Opening.mp4');
+        $photos->update(['status' => 'draft', 'visibility' => 'private', 'published_at' => null]);
+        $this->get(route('concerts.show', $concert))->assertDontSee('Open photo gallery')->assertSee('Photo gallery not released yet');
+        $concert->update(['external_gallery_url' => 'https://example.test/photos']);
+        $this->get(route('concerts.show', $concert))->assertSee('https://example.test/photos', false);
+    }
+
     public function test_signed_download_bypasses_password_without_exposing_an_internal_id(): void
     {
         Storage::fake('s3_concerts');
