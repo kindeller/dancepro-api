@@ -16,7 +16,7 @@ class ExampleTest extends TestCase
     {
         $this->get('/')
             ->assertOk()
-            ->assertSee('Your performance. Yours to keep.')
+            ->assertSee('Find your event')
             ->assertSee(route('guest-galleries.index'));
 
         $this->get(route('studios.index'))->assertOk()->assertSee('Find your dance studio.');

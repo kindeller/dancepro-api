@@ -101,6 +101,14 @@ S3 source into bounded JPEG decoding scratch; completion is synchronous (180-sec
 client timeout), not a queued photo pipeline. Older servers or deployments with
 direct uploads disabled retain the raw transfer fallback.
 
+Mac uploader 0.2.3 adds event video pairs. Concert originals use the concert
+upload disk. Competition originals use the competition disk. Each mobile copy
+stays on its original's disk. Deploy the paired event migration with the API
+and restart the default queue worker for multipart verification. Confirm that
+the application can list uploaded parts on both media roots. Rehearse one
+concert and one competition on HOLD, including a resumed transfer and playback.
+See [paired upload setup](Concert-Mobile-Video-and-Paired-Upload-Contract-2026-10-06.md#server-setup-and-storage).
+
 Other existing laptop media upload APIs retain their transport and contracts. Mobile
 and non-JavaScript multipart endpoints remain compatible and may create PHP's
 temporary upload files. They save durable results to the configured S3 disks.

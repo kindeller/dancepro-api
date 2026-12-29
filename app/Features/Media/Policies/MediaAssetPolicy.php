@@ -24,12 +24,12 @@ class MediaAssetPolicy
 
     public function update(User $user, MediaAsset $asset): bool
     {
-        return $this->view($user, $asset);
+        return $this->view($user, $asset) && $user->can('update', $asset->collection);
     }
 
     public function upload(User $user, MediaAsset $asset): bool
     {
-        return $this->view($user, $asset);
+        return $this->view($user, $asset) && $user->can('update', $asset->collection);
     }
 
     private function isStaff(User $user): bool

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Features\Concerts\Actions\SaveConcert;
 use App\Features\Concerts\Models\Concert;
 use App\Features\Concerts\Support\ConcertStatus;
 use App\Features\Customers\Support\UserType;
@@ -122,25 +123,16 @@ class AdminStudioConcertManagementTest extends TestCase
         ])->assertSessionHasErrors('status');
     }
 
-    public function test_staff_can_create_and_approve_a_password_protected_concert(): void
+    public function test_staff_can_still_manage_a_standalone_password_protected_concert(): void
     {
         $staff = User::factory()->staff()->create();
         $studio = Studio::factory()->create();
 
-        $this->actingAs($staff)->post('/admin/concerts', [
-            'studio_id' => $studio->id,
-            'name' => 'Fictional Winter Showcase',
-            'status' => ConcertStatus::Published->value,
-            'event_date' => now()->subDay()->toDateString(),
-            'is_enabled' => '1',
-            'requires_approval' => '1',
-            'is_approved' => '0',
-            'access_password' => 'concert-password',
-            'available_from' => now()->subHour()->format('Y-m-d\TH:i'),
-            'available_until' => now()->addWeek()->format('Y-m-d\TH:i'),
-        ])->assertRedirect();
-
-        $concert = Concert::query()->where('name', 'Fictional Winter Showcase')->firstOrFail();
+        $concert = app(SaveConcert::class)->execute([
+            'studio_id' => $studio->id, 'name' => 'Fictional Winter Showcase',
+            'status' => ConcertStatus::Published->value, 'event_date' => now()->subDay(),
+            'is_enabled' => true, 'requires_approval' => true, 'access_password' => 'concert-password',
+        ], $staff);
         $this->assertFalse($concert->isPubliclyAvailable());
         $this->assertTrue($concert->passwordMatches('concert-password'));
         $this->assertSame('concert-password', $concert->access_password_encrypted);
@@ -228,17 +220,14 @@ class AdminStudioConcertManagementTest extends TestCase
             ->assertSee('Fictional Linked Concert')
             ->assertSee(route('admin.concerts.edit', $concert), false)
             ->assertSee(route('concerts.show', $concert), false)
-            ->assertSee(route('admin.concerts.create', ['studio_id' => $studio->id]), false);
+            ->assertSee(route('admin.concerts.index', ['studio' => $studio->uuid]), false)
+            ->assertDontSee('Add concert');
     }
 
-    public function test_add_concert_link_preselects_the_studio(): void
+    public function test_concerts_cannot_be_created_manually(): void
     {
-        $staff = User::factory()->staff()->create();
-        $studio = Studio::factory()->create();
-
-        $this->actingAs($staff)
-            ->get(route('admin.concerts.create', ['studio_id' => $studio->id]))
-            ->assertOk()
-            ->assertSee('value="'.$studio->id.'" selected', false);
+        $this->actingAs(User::factory()->staff()->create())
+            ->get('/admin/concerts/create')->assertStatus(405);
+        $this->post('/admin/concerts', ['name' => 'Manual concert'])->assertStatus(405);
     }
 }

@@ -31,12 +31,15 @@ Detailed endpoint behaviour belongs in the authentication specification.
 - Future roles and permissions should be introduced through policies and
   explicit permission checks, not controller conditionals.
 
-## Current implementation gap
+## Mac Uploader
 
-API login currently issues a wildcard `*` token after checking credentials and
-active status. It does not enforce the controller's stated staff/admin-only
-intent. Narrow token issuance and explicit account-type checks are required
-before the Flutter media API is enabled.
+The native SwiftUI Uploader signs in through `POST /api/uploader/login`.
+Only active users with a crew profile qualify, including administrators
+who have a crew profile. This password-only sign-in is separate from
+staff, web and mobile login. Its only ability is `mac-uploader`.
+The server checks crew membership on every protected programme request
+and applies existing event policies. See the
+[Uploader sign-in decision](../decisions/Mac-Uploader-Sign-In.md).
 
 ## Links to Related Documentation
 

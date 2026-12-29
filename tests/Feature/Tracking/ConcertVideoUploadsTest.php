@@ -42,6 +42,9 @@ class ConcertVideoUploadsTest extends TestCase
     public function test_full_queue_verification_finished_signal_and_studio_inclusions_control_readiness(): void
     {
         [$admin, $event] = $this->fixture();
+        $event->concertBookingItem->update(['approval_status' => 'approved']);
+        $concert = $event->concertBookingItem->concert;
+        $event->update(['studio_id' => $concert->studio_id]);
         $this->mock(S3MediaStorage::class, function (MockInterface $mock): void {
             $mock->shouldReceive('presignPut')->once()->andReturn(['url' => 'https://uploads.example.test/video', 'headers' => []]);
             $mock->shouldReceive('head')->twice()->andReturn(['size' => 10, 'checksum_sha256' => base64_encode(hex2bin(str_repeat('a', 64)))],
@@ -81,6 +84,9 @@ class ConcertVideoUploadsTest extends TestCase
         $ready = app(ConcertVideoReadiness::class)->page($event);
         $this->assertTrue($ready['ready'], implode(' ', $ready['blockers']));
         $this->get(route('admin.concert-tracker.tasks.show', [$event, 'video_uploaded']))->assertOk()->assertSee('Ready to send to the studio.')->assertSee('Opening slideshow.mp4')->assertSee('2 of 2 videos verified');
+        $this->get(route('admin.concerts.edit', $concert))->assertOk()
+            ->assertSee('Act 1.mp4')->assertSee('Act 2.mp4')->assertSee('Ready for approval email')
+            ->assertDontSee('Upload media')->assertDontSee('name="is_visible"', false);
         $studioFile->update(['status' => 'pending']);
         $this->assertFalse(app(ConcertVideoReadiness::class)->page($event)['ready']);
         $studioFile->update(['status' => 'approved', 'is_current' => false]);

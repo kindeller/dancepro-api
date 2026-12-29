@@ -1,10 +1,35 @@
 # Concert video delivery
 
+## Finding a concert in Admin Hub
+
+Open **Concert videos** and search by studio, concert or venue. The list
+uses approved, active concert events with videography booked. Each performance
+has its own row. Dress rehearsals and photo-only events belong in **Concert
+photos**. Change the concert details on the booking.
+
+Approval prepares a private concert record when the event has a studio.
+If an older event shows **Missing record**, check the booking and studio,
+then use **Prepare from event**. This creates only the missing draft. It
+does not match files by name, publish videos or copy the event programme.
+Keep records without a scheduled event under **Standalone concerts**.
+
+**Open videos** shows the latest uploader batch. Studio videos included in
+delivery appear separately from the uploader count. Use **Preview playlist**
+to check the customer titles and order before release. Staff previews do not
+grant access to customers. Use the tracker for quality checks, studio files,
+corrections and approval emails. The studio releases each new batch.
+
+After release, staff can hide or restore individual videos in that batch
+and adjust the concert availability dates. The existing seven-day grace
+period and separate code expiry dates still apply. A replacement upload
+does not itself publish the new files.
+
 ## Current workflow
 
-1. In the laptop uploader, select the concert and its edited MP4 files. Let every
-   file upload and verify, then select **Finished Uploading**. The current limit
-   is 5 GiB per file. The uploader retains its queue for retries.
+1. In the Mac uploader, choose the concert and its final MP4 folder. Select
+   **Prepare & Upload Both**. The server verifies the original and mobile copy
+   before recording one video. Completion is automatic. Resume the same folder
+   after interruption. See [paired upload setup](Concert-Mobile-Video-and-Paired-Upload-Contract-2026-10-06.md#server-setup-and-storage).
 2. In the concert tracker, complete **3.2 Concert editing** and **3.3 Final
    quality check**. In **3.4 Video uploaded**, check the verified file count and
    associate every approved studio video/slideshow with its included export.

@@ -49,6 +49,9 @@ Artisan::command('production:validate {--private-test : Check isolated testing w
 
     if ($errors === []) {
         if ($privateTest) {
+            if (config('security.two_factor.enabled') === false) {
+                $this->warn('Two-factor authentication is disabled for private testing. Restore both 2FA settings before public access.');
+            }
             $this->warn('Private test configuration passed. Production launch checks are still required.');
         } else {
             $this->info('Production environment validation passed.');

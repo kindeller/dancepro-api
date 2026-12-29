@@ -14,9 +14,9 @@
 @push('styles')
 <style>
     .concert-video-action{display:flex;justify-content:flex-end;flex-wrap:wrap;margin:0 0 20px}.concert-video-action .button{white-space:normal;text-align:center}
-    .concert-tabs { display:flex; width:100%; max-width:100%; align-items:flex-end; overflow-x:auto; margin:0 0 28px; border-bottom:2px solid #cddbe1; }
-    .concert-tabs a { flex:0 0 auto; padding:11px 20px; border-radius:9px 9px 0 0; color:#38505d; font-weight:800; text-decoration:none; }
-    .concert-tabs a[aria-current="page"] { margin-bottom:-2px; border:2px solid #cddbe1; border-bottom-color:#fff; background:#fff; color:#087eae; }
+    .concert-tabs { display:flex; width:100%; max-width:100%; align-items:flex-end; overflow-x:auto; margin:0 0 28px; border-bottom:2px solid var(--line); }
+    .concert-tabs a { flex:0 0 auto; padding:11px 20px; border-radius:9px 9px 0 0; color:var(--muted); font-weight:600; text-decoration:none; }
+    .concert-tabs a[aria-current="page"] { margin-bottom:-2px; border:2px solid var(--line); border-bottom-color:#fff; background:#fff; color:var(--brand-strong); }
     .concert-tab-count { display:inline-grid; min-width:20px; height:20px; margin-left:5px; place-items:center; border-radius:10px; background:var(--notification-red); color:#fff; font-size:11px; }
     .concert-selection-links { display:flex; flex:0 0 auto; gap:7px; margin-left:auto; padding-left:18px; }
     .concert-tabs .concert-selection-links a { display:inline-flex; align-items:center; gap:8px; margin:0 0 5px; padding:9px 13px; border:1px solid #bfd0d8; border-radius:9px; background:#fff; }
@@ -24,14 +24,14 @@
     .concert-photos { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,240px)); gap:16px; align-items:start; }
     .concert-products { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,270px)); gap:14px; margin:4px 0 30px; }
     .concert-product { display:flex; min-height:220px; flex-direction:column; align-items:center; padding:22px 18px 17px; text-align:center; }
-    .concert-product-symbol { display:grid; width:52px; height:52px; margin-bottom:13px; place-items:center; border-radius:15px; background:#e5f6fd; color:#087bab; }
+    .concert-product-symbol { display:grid; width:52px; height:52px; margin-bottom:13px; place-items:center; border-radius:15px; background:#e5f6fd; color:var(--brand-strong); }
     .concert-product-symbol svg { width:29px; height:29px; fill:none; stroke:currentColor; stroke-width:1.8; }
     .concert-product h3 { margin:0 0 4px; font-size:17px; }
-    .concert-product-price { margin:0 0 3px; color:#087bab; font-size:22px; font-weight:850; }
+    .concert-product-price { margin:0 0 3px; color:var(--brand-strong); font-size:22px; font-weight:600; }
     .concert-product-note { margin:0 0 12px; color:var(--muted); font-size:12px; }
     .concert-discount-tiers { width:100%; margin:2px 0 12px; padding:0; list-style:none; text-align:left; }
-    .concert-discount-tiers li { display:flex; justify-content:space-between; gap:12px; padding:5px 0; border-bottom:1px solid #e3ebef; color:#53656e; font-size:13px; }
-    .concert-discount-tiers strong { color:#087bab; }
+    .concert-discount-tiers li { display:flex; justify-content:space-between; gap:12px; padding:5px 0; border-bottom:1px solid var(--line); color:#53656e; font-size:13px; }
+    .concert-discount-tiers strong { color:var(--brand-strong); }
     .concert-product-actions { display:flex; gap:10px; margin-top:auto; }
     .concert-product-actions [data-start-selection="favourite"] { order:1; }
     .concert-product-actions [data-start-selection="add"] { order:2; }
@@ -39,8 +39,8 @@
     .concert-photo-frame { position:relative; }
     .concert-photo { display:block; overflow:hidden; cursor:zoom-in; }
     .concert-photo img { display:block; width:100%; height:auto; }
-    .concert-photo-tile.is-picked .concert-photo { outline:3px solid #078bc4; outline-offset:2px; }
-    .concert-photo-check { display:none; position:absolute; z-index:1; top:9px; right:9px; width:25px; height:25px; place-items:center; border:2px solid #fff; border-radius:50%; background:#183342aa; color:#fff; font-weight:800; pointer-events:none; }
+    .concert-photo-tile.is-picked .concert-photo { outline:3px solid var(--brand); outline-offset:2px; }
+    .concert-photo-check { display:none; position:absolute; z-index:1; top:9px; right:9px; width:25px; height:25px; place-items:center; border:2px solid #fff; border-radius:50%; background:#183342aa; color:#fff; font-weight:600; pointer-events:none; }
     .concert-photo-tile.is-picked .concert-photo-check,.concert-photos.is-selecting .concert-photo-check { display:grid; }
     .concert-photo-actions { position:absolute; z-index:2; right:9px; bottom:9px; display:flex; gap:6px; opacity:.68; transition:opacity .18s ease; }
     .concert-photo-actions form[data-kind="favourite"],.concert-viewer-actions form[data-kind="favourite"] { order:1; }
@@ -48,21 +48,21 @@
     .concert-photo-tile:hover .concert-photo-actions,.concert-photo-tile:focus-within .concert-photo-actions { opacity:1; }
     .concert-photos.is-selecting .concert-photo-actions { display:none; }
     .concert-icon-button { position:relative; display:grid; width:39px; height:36px; place-items:center; border:1px solid #ffffff9c; border-radius:8px; background:#102a3bd9; color:#fff; cursor:pointer; backdrop-filter:blur(4px); }
-    .concert-product-actions .concert-icon-button { border-color:#c9dbe4; background:#fff; color:#285068; }
-    .concert-icon-button.is-cart { border-color:#79d4f6; background:#078bc4; color:#fff; }
-    .concert-icon-button.is-favourite { background:#385fbe; color:#fff; }
+    .concert-product-actions .concert-icon-button { border-color:var(--line); background:#fff; color:#285068; }
+    .concert-icon-button.is-cart { border-color:var(--highlight); background:var(--brand); color:var(--navy); }
+    .concert-icon-button.is-favourite { background:var(--indigo); color:#fff; }
     .concert-icon-button svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
     .concert-icon-button.is-favourite svg { fill:currentColor; }
     .concert-icon-button:disabled { cursor:not-allowed; opacity:.5; }
-    .concert-icon-button[data-tooltip]:hover::after,.concert-icon-button[data-tooltip]:focus-visible::after { position:absolute; z-index:8; right:0; bottom:calc(100% + 7px); padding:7px 9px; border-radius:6px; background:#10212c; color:#fff; content:attr(data-tooltip); font-size:12px; font-weight:700; white-space:nowrap; box-shadow:0 4px 13px #0004; }
+    .concert-icon-button[data-tooltip]:hover::after,.concert-icon-button[data-tooltip]:focus-visible::after { position:absolute; z-index:8; right:0; bottom:calc(100% + 7px); padding:7px 9px; border-radius:6px; background:var(--ink); color:#fff; content:attr(data-tooltip); font-size:12px; font-weight:600; white-space:nowrap; box-shadow:0 4px 13px #0004; }
     .concert-product-actions .concert-icon-button[data-tooltip]:hover::after,.concert-product-actions .concert-icon-button[data-tooltip]:focus-visible::after { right:auto; left:50%; transform:translateX(-50%); }
-    .concert-selection-bar { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:0 0 16px; padding:13px 16px; border:1px solid #80c5e1; border-radius:10px; background:#e7f7fe; }
+    .concert-selection-bar { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:0 0 16px; padding:13px 16px; border:1px solid #80c5e1; border-radius:10px; background:var(--soft); }
     .concert-selection-bar[hidden],.concert-feedback[hidden] { display:none; }
     .concert-selection-bar strong { margin-right:auto; }
     .concert-selection-bar .button { min-height:38px; padding:7px 13px; }
-    .concert-selection-bar button[type="button"] { border:0; background:transparent; color:#285068; font:inherit; font-weight:750; cursor:pointer; }
-    .concert-feedback { position:fixed; z-index:1001; right:20px; bottom:20px; max-width:min(350px,calc(100% - 40px)); padding:12px 16px; border-radius:9px; background:#10212c; color:#fff; box-shadow:0 8px 30px #0005; font-weight:700; }
-    .concert-viewer { width:min(1100px,calc(100% - 24px)); max-height:calc(100% - 24px); padding:0; border:0; border-radius:12px; background:#101820; color:#fff; }
+    .concert-selection-bar button[type="button"] { border:0; background:transparent; color:#285068; font:inherit; font-weight:600; cursor:pointer; }
+    .concert-feedback { position:fixed; z-index:1001; right:20px; bottom:20px; max-width:min(350px,calc(100% - 40px)); padding:12px 16px; border-radius:9px; background:var(--ink); color:#fff; box-shadow:0 8px 30px #0005; font-weight:600; }
+    .concert-viewer { width:min(1100px,calc(100% - 24px)); max-height:calc(100% - 24px); padding:0; border:0; border-radius:12px; background:var(--ink); color:#fff; }
     .concert-viewer::backdrop { background:#000c; }
     .concert-viewer-inner { display:flex; max-height:calc(100vh - 24px); flex-direction:column; }
     .concert-viewer-header { display:flex; justify-content:space-between; align-items:center; padding:10px 16px; }

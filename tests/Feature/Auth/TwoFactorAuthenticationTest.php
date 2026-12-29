@@ -23,6 +23,22 @@ class TwoFactorAuthenticationTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
+    public function test_pausing_two_factor_preserves_an_existing_enrolment_for_the_next_login(): void
+    {
+        config(['security.two_factor.enabled' => false, 'security.two_factor.enforced' => false]);
+        $user = User::factory()->staff()->create(['password' => 'test-password', 'two_factor_confirmed_at' => now()]);
+        $login = ['email' => $user->email, 'password' => 'test-password'];
+
+        $this->post(route('login.store'), $login)->assertRedirect(route('admin.dashboard'));
+        $this->assertAuthenticatedAs($user);
+        $this->assertNotNull($user->refresh()->two_factor_confirmed_at);
+        auth()->logout();
+
+        config(['security.two_factor.enabled' => true, 'security.two_factor.enforced' => true]);
+        $this->post(route('login.store'), $login)->assertRedirect(route('two-factor.challenge'));
+        $this->assertGuest();
+    }
+
     public function test_enabled_two_factor_can_be_configured_and_challenges_the_next_login(): void
     {
         config()->set('security.two_factor.enabled', true);

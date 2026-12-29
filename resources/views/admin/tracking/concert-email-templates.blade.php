@@ -7,10 +7,10 @@
 @push('styles')
 <style>
     .email-template-shell { max-width:1280px; }
-    .template-intro { display:flex; align-items:center; justify-content:space-between; gap:18px; margin-bottom:20px; padding:18px 20px; background:linear-gradient(135deg,#10202c,#17394a); color:#fff; border:0; }
+    .template-intro { display:flex; align-items:center; justify-content:space-between; gap:18px; margin-bottom:20px; padding:18px 20px; background:linear-gradient(135deg,var(--ink),#17394a); color:#fff; border:0; }
     .template-intro h2 { margin:0 0 5px; color:#fff; font-size:20px; }
     .template-intro p { margin:0; color:#c6d8e1; }
-    .template-count { flex:0 0 auto; display:grid; place-items:center; width:62px; height:62px; border-radius:17px; background:#0b9ed2; font-size:23px; font-weight:900; }
+    .template-count { flex:0 0 auto; display:grid; place-items:center; width:62px; height:62px; border-radius:17px; background:#0b9ed2; font-size:23px; font-weight:600; }
     .template-list { display:grid; gap:10px; }
     .template-row { overflow:hidden; }
     .template-row > summary { display:grid; grid-template-columns:48px minmax(0,1fr) auto auto 18px; align-items:center; gap:14px; min-height:76px; padding:10px 18px; list-style:none; cursor:pointer; }
@@ -21,14 +21,14 @@
     .template-title { min-width:0; }
     .template-title strong { display:block; font-size:16px; line-height:1.25; }
     .template-title small { display:block; margin-top:4px; }
-    .template-phase { padding:4px 9px; border-radius:99px; background:#eef2ff; color:#4f46a5; font-size:11px; font-weight:850; letter-spacing:.04em; text-transform:uppercase; white-space:nowrap; }
+    .template-phase { padding:4px 9px; border-radius:99px; background:#eef2ff; color:#4f46a5; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; white-space:nowrap; }
     .template-phase.preparation { background:#ecfdf5; color:#08775a; }
     .template-phase.editing { background:#fff7ed; color:#a64b10; }
     .template-phase.completion { background:#f5f3ff; color:#7251a6; }
-    .template-status { display:inline-flex; align-items:center; gap:6px; color:var(--muted); font-size:13px; font-weight:750; }
+    .template-status { display:inline-flex; align-items:center; gap:6px; color:var(--muted); font-size:13px; font-weight:600; }
     .template-status::before { content:''; width:8px; height:8px; border-radius:50%; background:#9aa7ad; }
     .template-status.active { color:var(--ok); }
-    .template-status.active::before { background:#22a06b; box-shadow:0 0 0 3px #dcfce7; }
+    .template-status.active::before { background:#22a06b; box-shadow:0 0 0 3px var(--mint); }
     .template-chevron { width:10px; height:10px; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(45deg) translateY(-3px); transition:transform .15s ease; }
     .template-row[open] .template-chevron { transform:rotate(225deg) translate(-2px,-1px); }
     .template-editor { padding:20px; border-top:1px solid var(--line); background:#fbfdfe; }
@@ -37,26 +37,26 @@
     .template-fields { display:grid; gap:12px; }
     .template-fields [data-preview-toggle], .template-fields [data-email-preview] { display:none !important; }
     .template-side-actions { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-    .template-active { display:flex; align-items:center; gap:8px; font-weight:750; }
+    .template-active { display:flex; align-items:center; gap:8px; font-weight:600; }
     .template-active input { width:auto; min-height:0; }
     .template-tokens { padding:14px; border:1px solid var(--line); border-radius:9px; background:#fff; }
     .template-tokens p { margin:0; font-size:12px; }
     .template-token-list { display:flex; flex-wrap:wrap; gap:5px; margin-top:9px; }
     .template-token { padding:3px 6px; border-radius:5px; background:var(--soft); color:var(--brand-strong); font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:10px; }
     .email-preview-stage { padding:22px; border-radius:11px; background:#e9edef; }
-    .email-preview-label { margin:0 0 9px; color:#53646e; font-size:12px; font-weight:850; letter-spacing:.05em; text-transform:uppercase; }
+    .email-preview-label { margin:0 0 9px; color:#53646e; font-size:12px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; }
     .email-preview-card { overflow:hidden; max-width:580px; margin:auto; border-radius:11px; background:#fff; box-shadow:0 8px 26px rgba(16,32,44,.12); }
-    .email-preview-accent { height:6px; background:#0aa0db; }
-    .email-preview-brand { padding:17px 22px; background:#101820; }
+    .email-preview-accent { height:6px; background:var(--brand); }
+    .email-preview-brand { padding:17px 22px; background:var(--ink); }
     .email-preview-brand img { display:block; width:220px; max-width:100%; height:42px; object-fit:contain; object-position:left center; }
-    .email-preview-subject { padding:18px 22px 0; font-size:19px; font-weight:850; line-height:1.25; }
+    .email-preview-subject { padding:18px 22px 0; font-size:19px; font-weight:600; line-height:1.25; }
     .email-preview-content { padding:18px 22px 10px; color:#263640; font-size:13px; line-height:1.6; }
     .email-preview-content h1,.email-preview-content h2 { margin:19px 0 8px; font-size:18px; }
     .email-preview-content p { margin:0 0 13px; }
-    .email-preview-content blockquote { margin:14px 0; border-left:4px solid #0aa0db; background:#eaf8fd; padding:9px 12px; }
+    .email-preview-content blockquote { margin:14px 0; border-left:4px solid var(--brand); background:var(--soft); padding:9px 12px; }
     .email-preview-signature { padding:0 22px 20px; font-size:12px; line-height:1.5; }
-    .email-preview-action { display:inline-block; margin-top:12px; border-radius:7px; background:#0aa0db; color:#fff; padding:10px 14px; font-weight:800; }
-    .email-preview-footer { border-top:1px solid #dce6eb; padding:15px 22px; color:#667782; font-size:10px; line-height:1.5; }
+    .email-preview-action { display:inline-block; margin-top:12px; border-radius:7px; background:var(--brand); color:var(--navy); padding:10px 14px; font-weight:600; }
+    .email-preview-footer { border-top:1px solid var(--line); padding:15px 22px; color:#667782; font-size:10px; line-height:1.5; }
     @media (max-width:980px) { .template-workspace { grid-template-columns:1fr; } }
     @media (max-width:720px) {
         .template-row > summary { grid-template-columns:44px minmax(0,1fr) 18px; gap:7px 11px; }

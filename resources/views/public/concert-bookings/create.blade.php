@@ -10,10 +10,10 @@
     .venue-search-field { position:relative;min-width:0;flex:1; }
     .venue-search-field input { margin-bottom:0; }
     .other-venue-button { flex-shrink:0;white-space:nowrap; }
-    .other-venue-button[aria-pressed="true"] { background:#e1f4fb;border-color:#087fab;color:#075f84; }
+    .other-venue-button[aria-pressed="true"] { background:var(--soft);border-color:var(--brand-strong);color:var(--brand-strong); }
     .venue-results { position:absolute;top:100%;left:0;right:0;z-index:20;max-height:280px;overflow:auto;background:#fff;border:1px solid #91a9b5;border-radius:8px;box-shadow:0 8px 24px #10182022; }
     .venue-results button { display:block;width:100%;padding:12px;border:0;border-bottom:1px solid var(--line);background:#fff;color:var(--ink);text-align:left;cursor:pointer;font:inherit; }
-    .venue-results button:hover,.venue-results button[aria-selected="true"] { background:#e1f4fb; }
+    .venue-results button:hover,.venue-results button[aria-selected="true"] { background:var(--soft); }
     .venue-results small { display:block;color:var(--muted);margin-top:4px; }
     .venue-results p { padding:12px;margin:0; }
     .selected-venue-address { margin-bottom:16px;font-size:14px; }

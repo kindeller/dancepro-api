@@ -9,8 +9,9 @@ return [
     ],
 
     'two_factor' => [
-        'enabled' => (bool) env('TWO_FACTOR_ENABLED', false),
-        'enforced' => (bool) env('TWO_FACTOR_ENFORCED', false),
+        // Keep missing values distinct from an explicit false for private test validation.
+        'enabled' => env('TWO_FACTOR_ENABLED'),
+        'enforced' => env('TWO_FACTOR_ENFORCED'),
         'issuer' => env('TWO_FACTOR_ISSUER', 'DancePro Crew'),
     ],
 

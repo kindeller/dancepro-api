@@ -36,10 +36,8 @@ Thumbs.db
 # Local PDF extraction test bytecode
 __pycache__/
 
-# Native Mac uploader build outputs
-/apps/mac-uploader/.build/
-/apps/mac-uploader/.swiftpm/
-/apps/mac-uploader/dist/
+# Native apps have their own Git repositories.
+/apps/
 
 # Full-resolution local review photos copied from a user-supplied shoot.
 /database/seeders/assets/realistic-media/photos/*.JPG

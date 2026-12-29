@@ -32,7 +32,7 @@ $sectionRows = old('sections', $savedSections ?: [['title'=>'Course content','bl
 @endsection
 
 @push('styles')
-<style>.training-section{border-left:4px solid #0aa4d8}.training-block{background:#f8fbfc}.drag-handle,.question-drag-handle{cursor:grab;font-size:20px;margin-right:8px}.training-section.dragging,.training-block.dragging,.assessment-question.dragging{opacity:.45}.add-block,.add-question{justify-self:start}.assessment-fields{padding:14px;border:1px solid #cde2eb;border-radius:7px;background:#eef8fc}.assessment-question{background:white}</style>
+<style>.training-section{border-left:4px solid #0aa4d8}.training-block{background:var(--paper)}.drag-handle,.question-drag-handle{cursor:grab;font-size:20px;margin-right:8px}.training-section.dragging,.training-block.dragging,.assessment-question.dragging{opacity:.45}.add-block,.add-question{justify-self:start}.assessment-fields{padding:14px;border:1px solid #cde2eb;border-radius:7px;background:#eef8fc}.assessment-question{background:white}</style>
 @endpush
 @push('scripts')
 <script nonce="{{ request()->attributes->get('csp_nonce') }}">

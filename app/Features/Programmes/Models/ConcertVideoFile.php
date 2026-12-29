@@ -25,6 +25,6 @@ class ConcertVideoFile extends Model
 
     protected function casts(): array
     {
-        return ['byte_count' => 'integer', 'verified_at' => 'datetime'];
+        return ['byte_count' => 'integer', 'verified_at' => 'datetime', 'paired_upload' => 'array'];
     }
 }

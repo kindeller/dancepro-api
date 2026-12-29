@@ -23,6 +23,6 @@
 
 @push('styles')
 <style nonce="{{ request()->attributes->get('csp_nonce') }}">
-    .badge.pending { border-color:#e8aaa4; background:#fff0ef; color:#a8241b; }
+    .badge.pending { border-color:#e8aaa4; background:#fff0ef; color:var(--danger); }
 </style>
 @endpush

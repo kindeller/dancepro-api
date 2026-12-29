@@ -7,10 +7,10 @@
     .concert-album-card .backend-gallery-card-body { display:grid;gap:7px; }
     .concert-album-card .backend-gallery-card-meta { margin:0; }
     .concert-album-footer { position:relative;border-top:1px solid var(--line);margin-top:auto; }
-    .concert-album-view { position:absolute;left:16px;top:14px;color:var(--brand-strong);font-weight:750;text-decoration:none; }
+    .concert-album-view { position:absolute;left:16px;top:14px;color:var(--brand-strong);font-weight:600;text-decoration:none; }
     .concert-album-view:hover { text-decoration:none; }
     .concert-album-controls { margin:0;padding:0; }
-    .concert-album-controls>summary { display:flex;align-items:center;justify-content:center;width:36px;height:36px;margin:8px 12px 8px auto;padding:0;border:1px solid var(--line);border-radius:4px;background:#f4f8fa;cursor:pointer;color:var(--brand-strong);list-style:none; }
+    .concert-album-controls>summary { display:flex;align-items:center;justify-content:center;width:36px;height:36px;margin:8px 12px 8px auto;padding:0;border:1px solid var(--line);border-radius:4px;background:var(--paper);cursor:pointer;color:var(--brand-strong);list-style:none; }
     .concert-album-controls>summary::-webkit-details-marker { display:none; }
     .concert-album-controls>summary:hover,.concert-album-controls>summary:focus-visible { border-color:var(--brand);outline:2px solid var(--brand);outline-offset:2px; }
     .concert-album-controls>summary svg { width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round; }
@@ -21,12 +21,12 @@
     .album-cover-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(94px,1fr));gap:8px;margin-top:10px; }
     .album-cover-option { position:relative;min-width:0; }
     .album-cover-option form { margin:0; }
-    .album-cover-option form button { display:block;width:100%;padding:0;overflow:hidden;border:3px solid transparent;border-radius:8px;background:#101820;cursor:pointer; }
-    .album-cover-option form button[aria-pressed="true"] { border-color:#168bc1; }
+    .album-cover-option form button { display:block;width:100%;padding:0;overflow:hidden;border:3px solid transparent;border-radius:8px;background:var(--ink);cursor:pointer; }
+    .album-cover-option form button[aria-pressed="true"] { border-color:var(--brand-strong); }
     .album-cover-option img { display:block;width:100%;aspect-ratio:4/3;object-fit:cover; }
     .concert-source-panel { margin-top:22px;padding:0;overflow:hidden; }
-    .concert-source-panel>summary { display:flex;align-items:center;justify-content:space-between;gap:16px;padding:17px 20px;cursor:pointer;font-weight:850; }
-    .concert-source-panel>summary span { color:var(--muted);font-size:13px;font-weight:650; }
+    .concert-source-panel>summary { display:flex;align-items:center;justify-content:space-between;gap:16px;padding:17px 20px;cursor:pointer;font-weight:600; }
+    .concert-source-panel>summary span { color:var(--muted);font-size:13px;font-weight:600; }
     .concert-source-content { padding:0 20px 20px;border-top:1px solid var(--line); }
     .concert-source-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:16px; }
     .concert-source-card { padding:14px; }
@@ -50,7 +50,15 @@
 @if($errors->any())<p class="card card-pad" role="alert" style="color:#a62232">{{ $errors->first() }}</p>@endif
 
 @if(!$concert)
-    <section class="card card-pad"><h2>Link the customer concert record</h2><p>This scheduled event is not linked to a customer concert yet. Open Concert media, create or edit the matching concert and choose this booking event. Photo uploads remain private and unchanged.</p><a class="button" href="{{ route('admin.concerts.index') }}">Open Concert media</a></section>
+    <section class="card card-pad">
+        <h2>Concert record missing</h2>
+        @if($event->studio && $event->concertBookingItem?->approval_status === 'approved' && ! $event->cancelled_at && ! $event->concertBookingItem->cancelled_at)
+            @include('admin.concerts._prepare', ['item' => $event->concertBookingItem])
+        @else
+            <p>Check the event’s studio and booking approval. Uploaded photos remain private.</p>
+            @can('manageScheduling')<a href="{{ route('admin.concert-bookings.index') }}">Open bookings</a>@endcan
+        @endif
+    </section>
 @else
     @if(!$gallery)<p class="card card-pad">No verified photo uploads are available for this event yet.</p>@endif
     <div class="backend-gallery-grid">

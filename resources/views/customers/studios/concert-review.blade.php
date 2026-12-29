@@ -47,7 +47,7 @@
 @endsection
 @push('styles')
 <style>
-.director-approval-bar{position:sticky;top:0;z-index:40;background:#eaf8fd;border-block:1px solid #b8dce8;box-shadow:0 4px 16px rgba(16,32,44,.12)}
+.director-approval-bar{position:sticky;top:0;z-index:40;background:var(--soft);border-block:1px solid #b8dce8;box-shadow:0 4px 16px rgba(16,32,44,.12)}
 .director-approval-inner{display:flex;align-items:center;justify-content:space-between;gap:24px;padding-block:14px}
 .director-approval-requirements{flex:1;min-width:0}.director-approval-requirements strong{display:block;overflow-wrap:anywhere}
 .director-approval-requirements p{margin:6px 0;font-size:14px;line-height:1.5}
@@ -55,7 +55,7 @@
 .director-approval-action{display:grid;gap:8px;max-width:390px;flex:0 1 390px}
 .director-approval-action label{display:flex;align-items:flex-start;gap:10px;margin:0;font-size:13px;line-height:1.4}
 .director-approval-action input[type=checkbox]{width:auto;flex-shrink:0;margin-top:3px}.director-approval-action button{justify-self:start}
-.director-approval-complete{color:#126236}.director-approval-waiting{max-width:390px;font-size:14px;line-height:1.5}
+.director-approval-complete{color:var(--ok)}.director-approval-waiting{max-width:390px;font-size:14px;line-height:1.5}
 .concert-review-page .card-pad{padding:24px}.review-corrections{margin-top:24px;scroll-margin-top:220px}
 .concert-review-page textarea{width:100%;min-height:160px;margin-top:10px}.concert-review-page .button{white-space:normal;text-align:center}
 @media(max-width:700px){.director-approval-inner{display:block;padding-block:10px}.director-approval-requirements p{font-size:12px;line-height:1.4}.director-approval-action{max-width:none;margin-top:10px;grid-template-columns:minmax(0,1fr) auto;align-items:center}.director-approval-action label{font-size:11px}.director-approval-action button{font-size:12px;padding:10px}.concert-review-page .card-pad{padding:16px}.review-corrections{scroll-margin-top:270px}}

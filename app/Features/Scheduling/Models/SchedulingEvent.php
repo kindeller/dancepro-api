@@ -4,8 +4,10 @@ namespace App\Features\Scheduling\Models;
 
 use App\Features\Bookings\Models\ConcertBookingItem;
 use App\Features\CompetitionContacts\Models\CompetitionContact;
+use App\Features\Concerts\Models\ConcertDirectorReview;
 use App\Features\Media\Models\MediaPriceList;
 use App\Features\Operations\Models\EventMessage;
+use App\Features\Programmes\Models\ConcertVideoBatch;
 use App\Features\Scheduling\Support\AvailabilityRoundStatus;
 use App\Features\Scheduling\Support\SchedulingEventType;
 use App\Features\Studios\Models\ConcertEventRoleSeats;
@@ -112,6 +114,16 @@ class SchedulingEvent extends Model
     public function studioEventAcknowledgements(): HasMany
     {
         return $this->hasMany(StudioEventAcknowledgement::class);
+    }
+
+    public function latestConcertVideoBatch(): HasOne
+    {
+        return $this->hasOne(ConcertVideoBatch::class)->latestOfMany();
+    }
+
+    public function concertDirectorReview(): HasOne
+    {
+        return $this->hasOne(ConcertDirectorReview::class);
     }
 
     public function concertBookingItem(): HasOne

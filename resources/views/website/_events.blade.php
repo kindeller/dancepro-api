@@ -6,8 +6,6 @@
             <article class="card website-card" data-upcoming-competition>
                 @if($event->crewLogoUrl())
                     <img class="website-event-logo" loading="lazy" src="{{ $event->crewLogoUrl() }}" alt="{{ $event->name }} logo">
-                @else
-                    <div class="website-event-logo website-logo-missing" style="display:grid;place-items:center;background:var(--paper);border-radius:8px">Event logo coming soon</div>
                 @endif
                 <h3>{{ $event->name }}</h3>
                 <p class="website-event-date"><time datetime="{{ $entry['start']->toDateString() }}">{{ $entry['start']->format('j M Y') }}</time> – <time datetime="{{ $entry['end']->toDateString() }}">{{ $entry['end']->format('j M Y') }}</time></p>

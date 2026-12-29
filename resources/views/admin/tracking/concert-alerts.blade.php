@@ -8,7 +8,7 @@
 <style>
     .alert-list { display:grid; gap:10px; }
     .tracker-alert { display:grid; grid-template-columns:12px minmax(0,1fr) auto; gap:14px; align-items:start; }
-    .tracker-alert .dot { width:10px; height:10px; margin-top:7px; border-radius:50%; background:#b42331; }
+    .tracker-alert .dot { width:10px; height:10px; margin-top:7px; border-radius:50%; background:var(--danger); }
     .tracker-alert.read .dot { background:#b6c2ca; }
     @media(max-width:720px) { .tracker-alert { grid-template-columns:12px 1fr; } .tracker-alert form { grid-column:2; } }
 </style>

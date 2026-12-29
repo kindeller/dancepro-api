@@ -1,16 +1,13 @@
 # Concert mobile video verification, reset and paired upload contract
 
-Date: 6 October 2026
+Updated 29 December 2026
 
 ## Scope and status
 
-This document concerns **videos**, not account email verification/password reset.
-Ownership/studio context and explicit download-intent delivery are implemented in
-the customer API. Native cache verification/reset below describes client duties;
-it is not a backend claim that local persistence has been proven. The owner-approved
-encoding profiles are recorded below. The event-scoped paired wire extension is a
-proposal for the uploader/backend integration and is **not a callable API yet**.
-Do not describe that proposal as owner-approved transport or completed uploads.
+The Mac uploader and staff API implement paired event uploads locally.
+Deployment, private S3 transfers and playback on customer devices still
+need verification. This document also covers native cache handling and
+the approved video preparation profiles.
 
 ## Customer video verification and reset
 
@@ -62,7 +59,7 @@ long concert/full catalogue quality or production upload integration.
 
 ## Existing event APIs and their limits
 
-Staff/event endpoints are under `/api/v1/staff`, not `/api/v1/customer`:
+Older uploaders use the following routes under /api/staff.
 
 - Concert `POST events/{event}/concert-videos/batches`, then file `address`,
   `verify`, and batch `complete` routes.
@@ -74,8 +71,7 @@ programme/routine identity and manual completion gates. They currently reserve
 one original per file with a 5 GiB limit. They do not reserve/register the mobile
 partner. Do not send a mobile file as another routine or album, and do not send
 unrecognised paired fields to the old endpoints: validation may ignore them.
-The uploader's existing waiting state must remain until the paired capability is
-implemented and verified.
+An older server leaves both files on the Mac.
 
 The managed concert ingest already has two-output infrastructure, restricted to
 its own managed processing assets and staff upload permissions:
@@ -95,38 +91,76 @@ verified customer asset. Multipart CRC-only records do not currently supply the
 full-file SHA-256 mobile discovery requires. This infrastructure is a reuse target,
 not the event pair feature itself.
 
-## Proposed event pair wire contract — pending implementation
+## Event pair API v1
 
-Use a distinct versioned paired reservation entry point for concerts and
-competitions so an old server cannot silently accept an original-only request.
-Expose an event/role-scoped paired capability/version before the uploader enables
-Prepare & Upload Both. Until this is implemented, absent capability means false.
-No new endpoint names below are promised as existing routes.
+Use the staff upload ability and an authorised event account. All routes
+below are relative to /api/staff/events/{event}/paired-videos/v1.
 
-One logical file has the following reservation body (concert batch uses a list
-of these; competition retains its existing routine/file matching):
+1. GET capability with role_uuid for a competition. Require schema_version 1.
+2. POST batches with the batch body below. Competition requests also include
+   role_uuid and plan_uuid from the selected station and current programme.
+   Use the same batch and file UUIDs on retry. The reply lists both variant
+   UUIDs and verification states per file. The already_uploaded list identifies
+   matching completed competition pairs from earlier batches.
+3. POST batches/{batch}/files/{file}/{kind}/address for original or mobile.
+   A verified file needs no transfer. For a single upload, PUT the bytes with
+   the returned headers to the temporary URL. Keep API authorisation on the API.
+4. For multipart, compare local chunks with the returned part numbers and
+   SHA-256 values. POST number (one-based) and sha256 (lowercase hex) to
+   the sibling part route for each missing or mismatched chunk, then PUT
+   the chunk. A lost provider session returns restart. Request a fresh address.
+5. POST the sibling verify route. Poll while pending. A failed check blocks
+   completion. A full-file mismatch requires operator review.
+6. POST batches/{batch}/complete with all_items_included set to true after
+   rechecking the folder. Assign unmatched clips in Competition Videos first.
 
 ```json
 {
   "schema_version": 1,
-  "batch_uuid": "<existing event batch UUID>",
-  "file_uuid": "<stable logical file UUID>",
-  "preparation_uuid": "<immutable local preparation UUID>",
-  "profile": "apple-h264-aac-half-size-concert-720-v4",
-  "original": {
-    "file_name": "18 Waiting for tonight.mp4",
-    "content_type": "video/mp4",
-    "byte_count": 20000000000,
-    "sha256": "<64-character lowercase full-file hex SHA-256>"
-  },
-  "mobile": {
-    "file_name": "fallback.mp4",
-    "content_type": "video/mp4",
-    "byte_count": 4000000000,
-    "sha256": "<64-character lowercase full-file hex SHA-256>"
-  }
+  "batch_uuid": "<batch UUID>",
+  "files": [{
+    "file_uuid": "<stable logical file UUID>",
+    "preparation_uuid": "<immutable local preparation UUID>",
+    "profile": "apple-h264-aac-half-size-concert-720-v4",
+    "original": {
+      "file_name": "18 Waiting for tonight.mp4",
+      "content_type": "video/mp4",
+      "byte_count": 20000000000,
+      "sha256": "<64-character lowercase full-file hex SHA-256>"
+    },
+    "mobile": {
+      "file_name": "fallback.mp4",
+      "content_type": "video/mp4",
+      "byte_count": 4000000000,
+      "sha256": "<64-character lowercase full-file hex SHA-256>"
+    }
+  }]
 }
 ```
+
+
+## Server setup and storage
+
+Apply the paired event video migration and restart the default queue worker
+when deploying the server code. The worker needs read access to both private
+video disks. The server needs to sign writes and initiate multipart uploads,
+list their parts and complete them. The verification job has a 900 second
+timeout. Keep the queue retry interval longer than this (database default 960 seconds).
+
+Concert originals use concert-uploads/{event}/{batch}/{file}.mp4 on the
+concert upload disk. Competition originals keep year/event-code/filename
+on the competition disk. Both disks retain their configured root prefixes.
+The smaller file uses {collection}/media/{asset}/stream/fallback.mp4.
+For a clip awaiting assignment, the event UUID supplies the initial prefix.
+If the assignment changes, asset metadata retains that prefix for playback.
+
+Private S3 transfers default to a 100 MiB single PUT threshold and 64 MiB
+parts, with a 100 GiB object limit. The worker streams the completed object,
+checks the provider composite checksum and computes its full SHA-256.
+Local development uses a signed single PUT with byte and hash checks.
+The local route does not accept uploads in production.
+
+## Invariants
 
 Do not transmit absolute Finder paths. Server validates role/event/batch identity,
 profile, original's true format and both sizes/hashes, including `mobile bytes * 2
@@ -160,7 +194,7 @@ Preparing/Uploading/Verifying/Complete and survive reconnection/reconciliation.
 A network transfer reaching 100% is not verified pair completion. Server responses
 must distinguish pending verification, failed variant and complete pair.
 
-## Acceptance required before enabling paired uploads
+## Private server rehearsal before rollout
 
 Check concert and competition roles, original greater than 5 GiB, small/large
 mobile files, unchanged original names/formats, either partner failing, expired

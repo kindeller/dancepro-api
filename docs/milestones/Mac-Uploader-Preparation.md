@@ -41,7 +41,7 @@ exception to the unavailable AWS secrets skill; no AWS secrets are accessed.
   be opened offline, independently of sign-in.
 - Local build script creates a double-clickable, ad-hoc signed .app.
 
-See [app README](../../apps/mac-uploader/README.md) for operation and limitations;
+See the README in the [Mac Uploader repository](../README.md#native-app-repositories) for operation and limitations.
 [ADR-0013](../decisions/ADR-0013-Native-Mac-Uploader.md) records the platform choice.
 
 ## Verification

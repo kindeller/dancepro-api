@@ -24,7 +24,7 @@
     </form>
 </details>
 @push('styles')
-<style>.studio-search-results { display:grid;gap:6px; }.studio-search-results[hidden] { display:none; }.studio-search-results button { text-align:left;display:flex;align-items:center;gap:12px;width:100%;white-space:normal; }.studio-search-results img { width:40px;height:40px;object-fit:contain; }.profile-section-status.pending { background:#e4f4fc;color:#087fab; }</style>
+<style>.studio-search-results { display:grid;gap:6px; }.studio-search-results[hidden] { display:none; }.studio-search-results button { text-align:left;display:flex;align-items:center;gap:12px;width:100%;white-space:normal; }.studio-search-results img { width:40px;height:40px;object-fit:contain; }.profile-section-status.pending { background:#e4f4fc;color:var(--brand-strong); }</style>
 @endpush
 @push('scripts')
 <script nonce="{{ request()->attributes->get('csp_nonce') }}">

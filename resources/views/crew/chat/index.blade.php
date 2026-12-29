@@ -96,7 +96,7 @@
 
 @push('scripts')
 <style nonce="{{ request()->attributes->get('csp_nonce') }}">
-.message-reactions[hidden]{display:none}.reaction-summary{display:flex;gap:6px;flex-wrap:wrap}.reaction-summary span{background:#eaf8fd;color:#243b48;border-radius:12px;padding:2px 7px;margin-top:6px}[data-reactable]{-webkit-touch-callout:none}.message-reactions{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.message-reactions button{padding:5px 9px;border:1px solid #ccd5dc;border-radius:16px;background:#fff;color:#243b48;font-size:16px;cursor:pointer;min-height:36px}.message-reactions button[aria-pressed="true"]{background:#d7effa;border:2px solid #007db3}.message-reactions button:disabled{opacity:.55}
+.message-reactions[hidden]{display:none}.reaction-summary{display:flex;gap:6px;flex-wrap:wrap}.reaction-summary span{background:var(--soft);color:#243b48;border-radius:12px;padding:2px 7px;margin-top:6px}[data-reactable]{-webkit-touch-callout:none}.message-reactions{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.message-reactions button{padding:5px 9px;border:1px solid #ccd5dc;border-radius:16px;background:#fff;color:#243b48;font-size:16px;cursor:pointer;min-height:36px}.message-reactions button[aria-pressed="true"]{background:#d7effa;border:2px solid #007db3}.message-reactions button:disabled{opacity:.55}
 
 .reaction-overlay{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.54);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 .reaction-focus{position:absolute;display:flex;flex-direction:column;align-items:flex-start;gap:12px}

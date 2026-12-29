@@ -1,5 +1,5 @@
 @extends('layouts.admin', ['title'=>'Media-ready messages','heading'=>'Media-ready messages','subheading'=>$event->name])
-@push('styles')<style>.media-message-preview h1{font-size:26px;line-height:1.2}.media-message-preview h2{font-size:21px}.media-message-preview p,.media-message-preview blockquote{overflow-wrap:anywhere}.media-delivery-table{overflow-x:auto}.media-delivery-table td{overflow-wrap:anywhere}.media-message-preview blockquote{margin:16px 0;border-left:4px solid var(--brand);padding:12px 16px;background:#eaf8fd}</style>@endpush
+@push('styles')<style>.media-message-preview h1{font-size:26px;line-height:1.2}.media-message-preview h2{font-size:21px}.media-message-preview p,.media-message-preview blockquote{overflow-wrap:anywhere}.media-delivery-table{overflow-x:auto}.media-delivery-table td{overflow-wrap:anywhere}.media-message-preview blockquote{margin:16px 0;border-left:4px solid var(--brand);padding:12px 16px;background:var(--soft)}</style>@endpush
 @section('content')
 @include('admin.tracking._task-bar',['bar'=>$trackerBar])
 <div class="card" style="padding:24px">

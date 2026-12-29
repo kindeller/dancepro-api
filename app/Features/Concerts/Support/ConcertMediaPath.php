@@ -3,6 +3,7 @@
 namespace App\Features\Concerts\Support;
 
 use App\Features\Media\Models\MediaAsset;
+use Illuminate\Support\Str;
 
 class ConcertMediaPath
 {
@@ -24,6 +25,12 @@ class ConcertMediaPath
 
     public function fallbackVideo(MediaAsset $asset): string
     {
+        // An unmatched competition clip can be assigned after both files arrive.
+        $prefix = $asset->metadata['paired_mobile_prefix'] ?? null;
+        if ($prefix && Str::isUuid($prefix)) {
+            return $prefix.'/media/'.$asset->uuid.'/stream/fallback.mp4';
+        }
+
         return $this->assetPrefix($asset).'/stream/fallback.mp4';
     }
 

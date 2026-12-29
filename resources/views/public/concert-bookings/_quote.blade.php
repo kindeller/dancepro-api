@@ -2,7 +2,7 @@
 @push('styles')
 <style>
     .booking-quote-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:20px;margin:24px 0; }
-    .booking-quote-amount { font-size:36px;font-weight:850;color:#067eaf;margin:8px 0; }
+    .booking-quote-amount { font-size:36px;font-weight:600;color:var(--brand-strong);margin:8px 0; }
 </style>
 @endpush
 @endonce

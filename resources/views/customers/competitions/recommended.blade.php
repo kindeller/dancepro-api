@@ -16,7 +16,7 @@
 </div></section>
 @endsection
 @push('styles')
-<style>.competition-tabs{display:flex;gap:4px;flex-wrap:wrap;margin:24px 0}.competition-tab{display:inline-flex;padding:10px 16px;border:1px solid #cbd9df;border-radius:7px;background:#eaf1f5;text-decoration:none;font-weight:750}.competition-tab[aria-current=page]{background:#0aa0db;color:white;border-color:#0aa0db}</style>
+<style>.competition-tabs{display:flex;gap:4px;flex-wrap:wrap;margin:24px 0}.competition-tab{display:inline-flex;padding:10px 16px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none;font-weight:600}.competition-tab[aria-current=page]{background:var(--brand);color:var(--navy);border-color:var(--brand)}</style>
 @endpush
 
 @include('customers.competitions.partials.recommendation-seen')

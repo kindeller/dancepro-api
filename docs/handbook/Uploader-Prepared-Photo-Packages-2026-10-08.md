@@ -91,10 +91,8 @@ Migration rollback removes package metadata only, retaining stored media files.
 
 This is the implemented **photo** package transport for the existing local
 server. Storage-provider transport, production deployment and representative
-large-event/operator rehearsal remain launch work. Existing mobile video
-preparation profiles remain in place; paired original/mobile video uploads and
-video poster/thumbnail ingestion remain a separate unimplemented wire extension
-in `Concert-Mobile-Video-and-Paired-Upload-Contract-2026-10-06.md`.
+large-event/operator rehearsal remain launch work. The Mac uploader now pairs original and mobile videos through the
+event API. Poster ingestion remains separate. See `Concert-Mobile-Video-and-Paired-Upload-Contract-2026-10-06.md`.
 
 ## Verification
 

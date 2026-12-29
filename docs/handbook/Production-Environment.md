@@ -327,8 +327,8 @@ assignment in the production example.
 | `BCRYPT_ROUNDS` | OPTIONAL | `vendor/laravel/framework/config/hashing.php:32` | Yes | Locked framework hashing default; benchmark before changing. |
 | `BOOKING_DUPLICATE_WINDOW_MINUTES` | OPTIONAL | `config/concerts.php:4` | Yes | Duplicate-booking protection window. |
 | `CONCURRENCY_DRIVER` | OPTIONAL | `vendor/laravel/framework/config/concurrency.php:18` | No | Inherited framework concurrency driver; not the queue connection. |
-| `CSP_ENABLED` | OPTIONAL | `config/security.php:18` | Yes | Enable included security-header policy. |
-| `CSP_REPORT_ONLY` | OPTIONAL | `config/security.php:19` | Yes | Enforce included CSP after rehearsing Maps/payment/player flows; report-only is not enforcement. |
+| `CSP_ENABLED` | OPTIONAL | `config/security.php:19` | Yes | Enable included security-header policy. |
+| `CSP_REPORT_ONLY` | OPTIONAL | `config/security.php:20` | Yes | Enforce included CSP after rehearsing Maps/payment/player flows; report-only is not enforcement. |
 | `CUSTOMER_POLICY_VERSION` | REQUIRED FOR SPECIFIC FEATURE | `config/customer.php:6` | No | Existing consent identifier; preserve for migrated users. Change only with approved policy reacceptance rollout. |
 | `CUSTOMER_PRIVACY_URL` | REQUIRED FOR SPECIFIC FEATURE | `config/customer.php:5` | No | Published privacy URL for customer policy/onboarding. |
 | `CUSTOMER_TERMS_URL` | REQUIRED FOR SPECIFIC FEATURE | `config/customer.php:4` | No | Published terms URL for customer policy/onboarding; replace old default FAQ URL with the approved page. |
@@ -339,9 +339,9 @@ assignment in the production example.
 | `SANCTUM_STATEFUL_DOMAINS` | OPTIONAL | `config/sanctum.php:16` | Yes | Hostname list only; current bootstrap does not call statefulApi(); not sufficient to enable SPA cookie auth. |
 | `SANCTUM_TOKEN_PREFIX` | OPTIONAL | `config/sanctum.php:44` | No | Optional API token prefix. |
 | `SUPPORT_ACCESS_REQUIRE_REASON` | OPTIONAL | `config/security.php:8` | No | Require a reason for audited support sessions. Defaults to false. |
-| `TWO_FACTOR_ENABLED` | REQUIRED FOR LAUNCH | `config/security.php:12` | Yes | Production validator requires staff two-factor capability. |
-| `TWO_FACTOR_ENFORCED` | REQUIRED FOR LAUNCH | `config/security.php:13` | Yes | Production validator requires staff two-factor enforcement. |
-| `TWO_FACTOR_ISSUER` | OPTIONAL | `config/security.php:14` | Yes | Authenticator issuer label. |
+| `TWO_FACTOR_ENABLED` | REQUIRED FOR LAUNCH | `config/security.php:13` | Yes | Required for public launch. Only private trial validation permits both 2FA settings explicitly false. |
+| `TWO_FACTOR_ENFORCED` | REQUIRED FOR LAUNCH | `config/security.php:14` | Yes | Required for public launch. Set together with TWO_FACTOR_ENABLED for the restricted trial. |
+| `TWO_FACTOR_ISSUER` | OPTIONAL | `config/security.php:15` | Yes | Authenticator issuer label. |
 | `VIEW_COMPILED_PATH` | OPTIONAL | `vendor/laravel/framework/config/view.php:31` | No | Keep unset to preserve framework writable-path fallback. |
 
 ### Database/RDS

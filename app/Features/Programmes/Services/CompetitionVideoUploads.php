@@ -31,7 +31,7 @@ class CompetitionVideoUploads
         private readonly ReleasePendingCompetitionVideos $pendingOrders,
     ) {}
 
-    public function begin(SchedulingEvent $event, User $actor, array $input): CompetitionVideoBatch
+    public function begin(SchedulingEvent $event, User $actor, array $input, ?string $pairedManifest = null): CompetitionVideoBatch
     {
         $plan = $this->currentPlan($event, $input['plan_uuid']);
         $role = collect($this->roles->forEvent($event)['roles'])->first(fn (array $role) => $role['role_uuid'] === strtolower($input['role_uuid']) && $role['media_type'] === 'video');
@@ -39,9 +39,9 @@ class CompetitionVideoUploads
         $batch = CompetitionVideoBatch::firstOrCreate(['uuid' => strtolower($input['batch_uuid'])], [
             'scheduling_event_id' => $event->id, 'programme_upload_plan_id' => $plan->id,
             'crew_role_id' => CrewRole::where('uuid', $role['role_uuid'])->value('id'),
-            'created_by_user_id' => $actor->id, 'status' => 'open',
+            'created_by_user_id' => $actor->id, 'status' => 'open', 'paired_manifest' => $pairedManifest,
         ]);
-        abort_unless($batch->scheduling_event_id === $event->id && $batch->programme_upload_plan_id === $plan->id
+        abort_unless($batch->paired_manifest === $pairedManifest && $batch->scheduling_event_id === $event->id && $batch->programme_upload_plan_id === $plan->id
             && $batch->created_by_user_id === $actor->id && $batch->crew_role_id === CrewRole::where('uuid', $role['role_uuid'])->value('id'),
             409, 'This batch belongs to another event, programme, role or uploader.');
 
@@ -62,7 +62,7 @@ class CompetitionVideoUploads
             abort_unless($existing->status === 'verified' || $existing->competition_video_batch_id === $batch->id,
                 409, 'This file is reserved in another open batch. Resume that batch before uploading it.');
             $extension = strtolower(pathinfo($existing->original_filename, PATHINFO_EXTENSION));
-            $upload = $existing->status === 'verified' ? null : $this->storage->presignPut(
+            $upload = $batch->paired_manifest || $existing->status === 'verified' ? null : $this->storage->presignPut(
                 $existing->storage_disk, $existing->storage_key, $this->mimeType($extension),
                 base64_encode(hex2bin($existing->sha256)), now()->addMinutes(15),
             );
@@ -79,7 +79,7 @@ class CompetitionVideoUploads
         $eventCode = (string) ($plan->snapshot['event_code'] ?? '');
         abort_if($eventCode === '' || ! $event->event_date, 409, 'The prepared competition needs an event code and date before video upload.');
         $key = $event->event_date->format('Y').'/'.$eventCode.'/'.$name;
-        if (Storage::disk($disk)->exists($key)) {
+        if (CompetitionVideoFile::where('storage_disk', $disk)->where('storage_key', $key)->exists() || Storage::disk($disk)->exists($key)) {
             throw ValidationException::withMessages([
                 'file_name' => 'A video with this filename already exists in Competition Media. Link the existing video instead of replacing it.',
             ]);
@@ -93,7 +93,7 @@ class CompetitionVideoUploads
         abort_unless($file->competition_video_batch_id === $batch->id && $file->sha256 === $input['sha256']
             && $file->byte_count === (int) $input['byte_count'] && $file->original_filename === $name,
             409, 'This video reservation has changed.');
-        $upload = $file->status === 'verified' ? null : $this->storage->presignPut(
+        $upload = $batch->paired_manifest || $file->status === 'verified' ? null : $this->storage->presignPut(
             $disk, $key, $this->mimeType($extension), base64_encode(hex2bin($file->sha256)), now()->addMinutes(15),
         );
 
@@ -129,6 +129,9 @@ class CompetitionVideoUploads
 
         $summary = DB::transaction(function () use ($event, $batch): array {
             $batch = CompetitionVideoBatch::whereKey($batch->id)->lockForUpdate()->firstOrFail();
+            if ($batch->status === 'complete') {
+                return $this->summary($batch);
+            }
             abort_unless($batch->files()->exists(), 409, 'No videos are in this batch.');
             abort_unless(! $batch->files()->where('status', '!=', 'verified')->exists(), 409,
                 'Verify every video before completing the batch.');
@@ -160,6 +163,7 @@ class CompetitionVideoUploads
                         'verified_at' => $file->verified_at, 'metadata' => ['competition_video_file_uuid' => $file->uuid],
                     ]);
                     abort_unless($asset->media_collection_id === $collection->id, 409);
+                    PairedVideoReceipt::record($file, $asset, $batch->created_by_user_id);
                     $file->update(['media_asset_id' => $asset->id]);
                 }
                 $held = CompetitionVideoHold::where('scheduling_event_id', $event->id)->where('item_uuid', $itemUuid)->where('is_held', true)->exists();

@@ -116,7 +116,7 @@ class AdminBrandingMediaTest extends TestCase
         $this->assertNull($concert->refresh()->cover_image_url);
     }
 
-    public function test_booking_event_can_be_linked_and_its_programme_copied_to_concert_storage(): void
+    public function test_existing_legacy_programmes_still_sync_but_staff_cannot_attach_a_booking_manually(): void
     {
         Storage::fake('local');
         $booking = ConcertBooking::query()->create([
@@ -143,12 +143,16 @@ class AdminBrandingMediaTest extends TestCase
         $concert = Concert::factory()->create();
         $payload = [
             'studio_id' => $concert->studio_id,
-            'concert_booking_item_id' => $item->id,
             'name' => $concert->name,
             'status' => 'draft',
         ];
         $this->actingAs(User::factory()->staff()->create())
-            ->put(route('admin.concerts.update', $concert), $payload)->assertRedirect();
+            ->put(route('admin.concerts.update', $concert), $payload + ['concert_booking_item_id' => $item->id])
+            ->assertSessionHasErrors('concert_booking_item_id');
+        $this->assertNull($concert->refresh()->concert_booking_item_id);
+
+        $concert->update(['concert_booking_item_id' => $item->id]);
+        $this->put(route('admin.concerts.update', $concert), $payload)->assertRedirect();
 
         $key = "concerts/{$concert->uuid}/documents/program.pdf";
         Storage::disk('s3_concerts')->assertExists($key);

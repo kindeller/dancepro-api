@@ -7,10 +7,32 @@ use App\Features\Bookings\Support\ConcertBookingItemType;
 use App\Features\Concerts\Actions\SaveConcert;
 use App\Features\Concerts\Models\Concert;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class PrepareBookingConcert
 {
     public function __construct(private readonly SaveConcert $save) {}
+
+    public function repair(ConcertBookingItem $item, User $actor): Concert
+    {
+        return DB::transaction(function () use ($item, $actor): Concert {
+            $item = ConcertBookingItem::query()->lockForUpdate()->findOrFail($item->id);
+            $event = $item->schedulingEvent;
+            $booking = $item->booking;
+            if (! $event?->studio_id || $event->event_type->value !== 'concert' || $event->cancelled_at
+                || $item->approval_status !== 'approved' || $item->cancelled_at
+                || ! $booking || in_array($booking->status->value, ['cancelled', 'declined'], true)
+                || ($booking->studio_id && $booking->studio_id !== $event->studio_id)) {
+                throw ValidationException::withMessages(['event' => 'Check the approved booking and studio before preparing this event.']);
+            }
+            if ($item->concert()->onlyTrashed()->exists()) {
+                throw ValidationException::withMessages(['event' => 'A deleted record already exists. Review it before restoring access.']);
+            }
+
+            return $this->execute($item, $actor);
+        });
+    }
 
     public function execute(ConcertBookingItem $item, User $actor): ?Concert
     {

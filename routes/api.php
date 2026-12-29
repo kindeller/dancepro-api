@@ -3,6 +3,7 @@
 use App\Features\Auth\Controllers\AuthController;
 use App\Features\Auth\Controllers\CrewMobileAuthController;
 use App\Features\Auth\Controllers\CrewMobileSecurityController;
+use App\Features\Auth\Controllers\UploaderLoginController;
 use App\Features\Auth\Support\TokenAbility;
 use App\Features\Chat\Controllers\CrewMobileChatController;
 use App\Features\Chat\Controllers\MessageReactionController;
@@ -33,6 +34,8 @@ use App\Features\Programmes\Controllers\ConcertTitlePackageController;
 use App\Features\Programmes\Controllers\ConcertVideoUploadController;
 use App\Features\Programmes\Controllers\DirectPhotoUploadController;
 use App\Features\Programmes\Controllers\LocalDirectPhotoUploadController;
+use App\Features\Programmes\Controllers\LocalPairedVideoController;
+use App\Features\Programmes\Controllers\PairedVideoUploadController;
 use App\Features\Programmes\Controllers\PhotoCompletionController;
 use App\Features\Programmes\Controllers\PhotoContentController;
 use App\Features\Programmes\Controllers\PhotoContributionsController;
@@ -68,6 +71,8 @@ Route::put('local-direct-photo', LocalDirectPhotoUploadController::class)
     ->middleware(['signed', 'throttle:media-uploads'])->name('direct-uploads.local-photo');
 
 // Signed uploads are deliberately inert outside APP_ENV=local (see request authorization).
+Route::put('local-media/paired', LocalPairedVideoController::class)
+    ->middleware(['signed', 'throttle:media-uploads'])->name('local-media.paired');
 Route::put('local-media/objects', [LocalMediaUploadController::class, 'object'])
     ->middleware(['signed', 'throttle:media-uploads'])->name('local-media.object.put');
 Route::put('local-media/parts/{uploadId}/{partNumber}', [LocalMediaUploadController::class, 'part'])
@@ -78,6 +83,8 @@ Route::middleware('throttle:public-catalogue')->group(function (): void {
     Route::get('studios/{studio}', [PublicConcertApiController::class, 'studio']);
     Route::get('concerts/{concert}', [PublicConcertApiController::class, 'concert']);
 });
+
+Route::post('uploader/login', UploaderLoginController::class)->middleware('throttle:login');
 
 Route::prefix('auth')->group(function (): void {
     Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
@@ -243,56 +250,65 @@ Route::middleware('auth:sanctum')->group(function (): void {
     });
 
     Route::prefix('staff')->group(function (): void {
-        Route::middleware(['token.ability:concert-media:upload', 'throttle:120,1'])->group(function (): void {
+        Route::middleware(['programme.ability:concert-media:upload', 'throttle:120,1'])->group(function (): void {
             Route::get('events/{schedulingEvent}/programme/photo-files/{photoFile}/processing-profile', [PhotoPackageController::class, 'profile']);
             Route::get('events/{schedulingEvent}/programme/photo-files/{photoFile}/processing-artwork/{kind}', [PhotoPackageController::class, 'artwork']);
             Route::post('events/{schedulingEvent}/programme/photo-files/{photoFile}/prepared-package', [PhotoPackageController::class, 'reserve']);
             Route::put('events/{schedulingEvent}/programme/photo-files/{photoFile}/prepared-package/{kind}/content', [PhotoPackageController::class, 'content']);
         });
         Route::get('events/{schedulingEvent}/programme/photo-progress', PhotoUploadProgressController::class)
-            ->middleware(['token.ability:'.TokenAbility::ProgrammeRead->value, 'throttle:60,1']);
+            ->middleware(['programme.ability:'.TokenAbility::ProgrammeRead->value, 'throttle:60,1']);
         Route::get('events/{schedulingEvent}/programme/upload-roles', ProgrammeUploadRolesController::class)
-            ->middleware(['token.ability:'.TokenAbility::ProgrammeRead->value, 'throttle:60,1']);
+            ->middleware(['programme.ability:'.TokenAbility::ProgrammeRead->value, 'throttle:60,1']);
         Route::get('events/{schedulingEvent}/programme/photographers', ProgrammePhotographersController::class)
-            ->middleware(['token.ability:'.TokenAbility::ProgrammeRead->value, 'throttle:60,1']);
+            ->middleware(['programme.ability:'.TokenAbility::ProgrammeRead->value, 'throttle:60,1']);
         Route::put('events/{schedulingEvent}/programme/photo-files/{photoFile}/content', PhotoContentController::class)
-            ->middleware(['token.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:120,1']);
+            ->middleware(['programme.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:120,1']);
         Route::post('events/{schedulingEvent}/programme/photo-files/{photoFile}/upload-url', [DirectPhotoUploadController::class, 'start'])
-            ->middleware(['token.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:120,1']);
+            ->middleware(['programme.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:120,1']);
         Route::post('events/{schedulingEvent}/programme/photo-files/{photoFile}/complete-direct', [DirectPhotoUploadController::class, 'complete'])
-            ->middleware(['token.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:120,1']);
+            ->middleware(['programme.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:120,1']);
         Route::post('events/{schedulingEvent}/programme/photo-files', PhotoFilesController::class)
-            ->middleware(['token.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:60,1']);
+            ->middleware(['programme.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:60,1']);
         Route::post('events/{schedulingEvent}/programme/top-pics', PhotoTopPicsController::class)
-            ->middleware(['token.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:60,1']);
+            ->middleware(['programme.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:60,1']);
         Route::post('events/{schedulingEvent}/programme/photo-completion', PhotoCompletionController::class)
-            ->middleware(['token.ability:concert-media:upload', 'throttle:30,1']);
+            ->middleware(['programme.ability:concert-media:upload', 'throttle:30,1']);
         Route::post('events/{schedulingEvent}/programme/photo-contributions', PhotoContributionsController::class)
-            ->middleware(['token.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:30,1']);
-        Route::get('events/{schedulingEvent}/programme/competition-folders', [CompetitionFoldersController::class, 'show'])->middleware(['token.ability:programmes:read', 'throttle:60,1']);
-        Route::post('events/{schedulingEvent}/programme/competition-folders', [CompetitionFoldersController::class, 'store'])->middleware(['token.ability:concert-media:upload', 'throttle:30,1']);
-        Route::middleware(['token.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:60,1'])->group(function (): void {
+            ->middleware(['programme.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:30,1']);
+        Route::get('events/{schedulingEvent}/programme/competition-folders', [CompetitionFoldersController::class, 'show'])->middleware(['programme.ability:programmes:read', 'throttle:60,1']);
+        Route::post('events/{schedulingEvent}/programme/competition-folders', [CompetitionFoldersController::class, 'store'])->middleware(['programme.ability:concert-media:upload', 'throttle:30,1']);
+        Route::prefix('events/{schedulingEvent}/paired-videos/v1')
+            ->middleware(['programme.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:300,1'])
+            ->controller(PairedVideoUploadController::class)->group(function (): void {
+                Route::get('capability', 'capability');
+                Route::post('batches', 'begin');
+                Route::post('batches/{batchUuid}/files/{fileUuid}/{kind}/{operation}', 'transfer')
+                    ->whereUuid(['batchUuid', 'fileUuid'])->whereIn('kind', ['original', 'mobile'])->whereIn('operation', ['address', 'part', 'verify']);
+                Route::post('batches/{batchUuid}/complete', 'complete')->whereUuid('batchUuid');
+            });
+        Route::middleware(['programme.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:60,1'])->group(function (): void {
             Route::post('events/{schedulingEvent}/concert-videos/batches', [ConcertVideoUploadController::class, 'begin']);
             Route::post('events/{schedulingEvent}/concert-videos/batches/{batch}/files/{file}/address', [ConcertVideoUploadController::class, 'address']);
             Route::post('events/{schedulingEvent}/concert-videos/batches/{batch}/files/{file}/verify', [ConcertVideoUploadController::class, 'verify']);
             Route::post('events/{schedulingEvent}/concert-videos/batches/{batch}/complete', [ConcertVideoUploadController::class, 'complete']);
         });
-        Route::post('events/{schedulingEvent}/competition-videos/batches', [CompetitionVideoUploadController::class, 'begin'])->middleware(['token.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:30,1']);
-        Route::post('events/{schedulingEvent}/competition-videos/batches/{batch}/files', [CompetitionVideoUploadController::class, 'reserve'])->middleware(['token.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:60,1']);
-        Route::post('events/{schedulingEvent}/competition-videos/batches/{batch}/files/{file}/verify', [CompetitionVideoUploadController::class, 'verify'])->middleware(['token.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:60,1']);
-        Route::post('events/{schedulingEvent}/competition-videos/batches/{batch}/complete', [CompetitionVideoUploadController::class, 'complete'])->middleware(['token.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:30,1']);
+        Route::post('events/{schedulingEvent}/competition-videos/batches', [CompetitionVideoUploadController::class, 'begin'])->middleware(['programme.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:30,1']);
+        Route::post('events/{schedulingEvent}/competition-videos/batches/{batch}/files', [CompetitionVideoUploadController::class, 'reserve'])->middleware(['programme.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:60,1']);
+        Route::post('events/{schedulingEvent}/competition-videos/batches/{batch}/files/{file}/verify', [CompetitionVideoUploadController::class, 'verify'])->middleware(['programme.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:60,1']);
+        Route::post('events/{schedulingEvent}/competition-videos/batches/{batch}/complete', [CompetitionVideoUploadController::class, 'complete'])->middleware(['programme.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:30,1']);
         Route::get('events/{schedulingEvent}/programme/shared', SharedConcertProgrammeController::class)
-            ->middleware(['token.ability:'.TokenAbility::ProgrammeRead->value, 'throttle:60,1']);
+            ->middleware(['programme.ability:'.TokenAbility::ProgrammeRead->value, 'throttle:60,1']);
         Route::post('events/{schedulingEvent}/programme/sync', ProgrammeSyncController::class)
-            ->middleware(['token.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:30,1']);
-        Route::get('events/{schedulingEvent}/programme/title-cards', [ConcertTitlePackageController::class, 'show'])->middleware(['token.ability:'.TokenAbility::ProgrammeRead->value, 'throttle:60,1']);
-        Route::get('events/{schedulingEvent}/programme/title-cards/{package}', [ConcertTitlePackageController::class, 'download'])->name('staff.programmes.title-cards.download')->middleware(['token.ability:'.TokenAbility::ProgrammeRead->value, 'throttle:60,1']);
+            ->middleware(['programme.ability:'.TokenAbility::ConcertMediaUpload->value, 'throttle:30,1']);
+        Route::get('events/{schedulingEvent}/programme/title-cards', [ConcertTitlePackageController::class, 'show'])->middleware(['programme.ability:'.TokenAbility::ProgrammeRead->value, 'throttle:60,1']);
+        Route::get('events/{schedulingEvent}/programme/title-cards/{package}', [ConcertTitlePackageController::class, 'download'])->name('staff.programmes.title-cards.download')->middleware(['programme.ability:'.TokenAbility::ProgrammeRead->value, 'throttle:60,1']);
         Route::get('programme-events', [ProgrammeController::class, 'events'])
-            ->middleware(['token.ability:'.TokenAbility::ProgrammeRead->value, 'throttle:60,1']);
+            ->middleware(['programme.ability:'.TokenAbility::ProgrammeRead->value, 'throttle:60,1']);
         Route::get('events/{schedulingEvent}/programme/source/{revision?}', [ProgrammeController::class, 'confirmedSource'])->name('staff.programmes.source')
-            ->middleware(['token.ability:'.TokenAbility::ProgrammeRead->value, 'throttle:60,1']);
+            ->middleware(['programme.ability:'.TokenAbility::ProgrammeRead->value, 'throttle:60,1']);
         Route::get('events/{schedulingEvent}/programme', [ProgrammeController::class, 'snapshot'])
-            ->middleware(['token.ability:'.TokenAbility::ProgrammeRead->value, 'throttle:60,1']);
+            ->middleware(['programme.ability:'.TokenAbility::ProgrammeRead->value, 'throttle:60,1']);
         Route::middleware('token.ability:'.TokenAbility::ConcertMediaRead->value)->group(function (): void {
             Route::get('studios', [StaffMediaDiscoveryController::class, 'studios']);
             Route::get('concerts', [StaffMediaDiscoveryController::class, 'concerts']);

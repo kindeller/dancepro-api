@@ -101,7 +101,7 @@
     .dashboard-exceptions > a { display:grid; grid-template-columns:9px minmax(0,1fr); align-items:start; gap:10px; padding:13px 18px; border-top:1px solid var(--line); color:var(--ink); }
     .dashboard-exceptions > a:hover { background:var(--soft); text-decoration:none; }
     .dashboard-exceptions small { display:block; margin-top:2px; color:var(--muted); line-height:1.35; }
-    .dashboard-dot { width:8px; height:8px; margin-top:6px; border-radius:50%; background:#e9a825; }
-    .dashboard-dot.action { background:#dc3545; }
+    .dashboard-dot { width:8px; height:8px; margin-top:6px; border-radius:50%; background:var(--gold); }
+    .dashboard-dot.action { background:var(--danger); }
 </style>
 @endpush

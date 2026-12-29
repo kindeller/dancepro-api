@@ -257,7 +257,7 @@ class S3MediaStorage
     /**
      * @return array{0: AwsS3V3Adapter, 1: string, 2: string}
      */
-    private function s3Context(string $disk, string $key): array
+    public function s3Context(string $disk, string $key): array
     {
         $filesystem = Storage::disk($disk);
         if (! $filesystem instanceof AwsS3V3Adapter) {
@@ -271,7 +271,7 @@ class S3MediaStorage
      * @param  array<string, mixed>  $headers
      * @return array<string, string>
      */
-    private function clientHeaders(array $headers): array
+    public function clientHeaders(array $headers): array
     {
         // The browser sets Content-Length from the Blob; JavaScript cannot set this header.
         unset($headers['Host'], $headers['host'], $headers['Content-Length'], $headers['content-length']);

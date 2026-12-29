@@ -35,19 +35,19 @@
 @push('styles')
 <style>
     .exception-tabs { display:flex; gap:5px; margin-bottom:14px; padding:4px; overflow:auto; border:1px solid var(--line); border-radius:4px; background:#fff; }
-    .exception-tabs a { display:flex; flex:1; align-items:center; justify-content:center; gap:5px; min-width:max-content; padding:9px 12px; border-radius:3px; color:var(--muted); font-weight:800; text-decoration:none; }
+    .exception-tabs a { display:flex; flex:1; align-items:center; justify-content:center; gap:5px; min-width:max-content; padding:9px 12px; border-radius:3px; color:var(--muted); font-weight:600; text-decoration:none; }
     .exception-tabs a.active { background:var(--ink); color:#fff; }
     .exception-tabs span { display:grid; min-width:19px; height:19px; padding:0 5px; place-items:center; border-radius:99px; background:#e8eef1; color:#40545e; font-size:10px; }
     .exception-tabs a.active span { background:#fff; color:var(--ink); }
     .exception-key { display:flex; gap:18px; margin:8px 0 18px; color:var(--muted); font-size:12px; }
     .exception-key span,.exception-marker { display:flex; align-items:center; gap:7px; }
     .exception-dot { display:inline-block; width:8px; height:8px; flex:0 0 8px; border-radius:50%; }
-    .exception-dot.action { background:#dc3545; }
-    .exception-dot.check { background:#e9a825; }
+    .exception-dot.action { background:var(--danger); }
+    .exception-dot.check { background:var(--gold); }
     .exception-list { display:grid; gap:10px; }
-    .exception-card { display:grid; grid-template-columns:145px minmax(0,1fr) auto; align-items:center; gap:18px; margin:0; border-left:4px solid #e9a825; }
-    .exception-card.action { border-left-color:#dc3545; }
-    .exception-marker { color:var(--muted); font-size:11px; font-weight:800; text-transform:uppercase; }
+    .exception-card { display:grid; grid-template-columns:145px minmax(0,1fr) auto; align-items:center; gap:18px; margin:0; border-left:4px solid var(--gold); }
+    .exception-card.action { border-left-color:var(--danger); }
+    .exception-marker { color:var(--muted); font-size:11px; font-weight:600; text-transform:uppercase; }
     .exception-copy h2 { margin-bottom:3px; font-size:17px; }
     .exception-copy p { margin:0 0 7px; }
     .exception-meta { display:flex; flex-wrap:wrap; gap:6px 14px; color:var(--muted); font-size:12px; }

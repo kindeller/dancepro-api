@@ -2,11 +2,11 @@
 
 @push('styles')
 <style>
-    .gallery-switcher { display:flex; width:fit-content; margin:0 0 28px; border-bottom:2px solid #cddbe1; }
-    .gallery-switcher a { padding:11px 22px; border-radius:9px 9px 0 0; color:#38505d; font-weight:800; text-decoration:none; }
-    .gallery-switcher a[aria-current="page"] { margin-bottom:-2px; border:2px solid #cddbe1; border-bottom-color:#fff; background:#fff; color:#087eae; }
-    .coming-banner { margin:12px 0; border-radius:7px; background:#fff2c9; color:#704f00; padding:8px 10px; font-weight:850; }
-    .registration-dialog { width:min(520px,calc(100% - 28px)); max-height:calc(100dvh - 40px); padding:24px; border:1px solid #cddbe1; border-radius:14px; color:#101820; overflow-y:auto; }
+    .gallery-switcher { display:flex; width:fit-content; margin:0 0 28px; border-bottom:2px solid var(--line); }
+    .gallery-switcher a { padding:11px 22px; border-radius:9px 9px 0 0; color:var(--muted); font-weight:600; text-decoration:none; }
+    .gallery-switcher a[aria-current="page"] { margin-bottom:-2px; border:2px solid var(--line); border-bottom-color:#fff; background:#fff; color:var(--brand-strong); }
+    .coming-banner { margin:12px 0; border-radius:7px; background:var(--notice); color:var(--warn); padding:8px 10px; font-weight:600; }
+    .registration-dialog { width:min(520px,calc(100% - 28px)); max-height:calc(100dvh - 40px); padding:24px; border:1px solid var(--line); border-radius:14px; color:var(--ink); overflow-y:auto; }
     .registration-dialog::backdrop { background:rgba(0,0,0,.65); }
     .registration-dialog-head { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:20px; }
     .registration-dialog-head h2 { margin:0; }

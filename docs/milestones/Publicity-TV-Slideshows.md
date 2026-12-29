@@ -69,7 +69,7 @@ The owner confirmed Fire OS; the physical stick is out for delivery.
   Appstore distribution are later work.
 
 See [ADR-0053](../decisions/ADR-0053-Publicity-TV-Playback.md) and
-[Fire OS app instructions](../../apps/fire-tv/README.md).
+the README in the [Fire TV repository](../README.md#native-app-repositories).
 
 ## Native homepage and branding — 26 September 2026
 

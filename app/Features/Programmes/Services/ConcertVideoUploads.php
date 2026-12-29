@@ -17,7 +17,7 @@ class ConcertVideoUploads
 {
     public function __construct(private readonly S3MediaStorage $storage, private readonly MediaUploadDestination $destination) {}
 
-    public function begin(SchedulingEvent $event, User $actor, array $input): ConcertVideoBatch
+    public function begin(SchedulingEvent $event, User $actor, array $input, ?string $pairedManifest = null): ConcertVideoBatch
     {
         abort_unless($event->concertBookingItem?->concert && $event->concertBookingItem->item_type->value === 'concert' && $event->concertBookingItem->booking?->wants_concert_videography, 409, 'Link this event to its concert video booking before uploading.');
         $disk = (string) config('media.upload_disk');
@@ -28,17 +28,17 @@ class ConcertVideoUploads
         ])->values()->all();
         $hash = hash('sha256', json_encode($files, JSON_THROW_ON_ERROR));
 
-        return DB::transaction(function () use ($event, $actor, $input, $files, $hash, $disk): ConcertVideoBatch {
+        return DB::transaction(function () use ($event, $actor, $input, $files, $hash, $disk, $pairedManifest): ConcertVideoBatch {
             SchedulingEvent::whereKey($event->id)->lockForUpdate()->firstOrFail();
             $batch = ConcertVideoBatch::where('uuid', strtolower($input['batch_uuid']))->first();
             if ($batch) {
                 $this->assertBatch($event, $batch, $actor);
-                abort_unless(hash_equals($batch->manifest_hash, $hash), 409, 'The file queue changed. Start a new concert upload queue.');
+                abort_unless($batch->paired_manifest === $pairedManifest && hash_equals($batch->manifest_hash, $hash), 409, 'The file queue changed. Start a new concert upload queue.');
 
                 return $batch;
             }
             $batch = ConcertVideoBatch::create(['uuid' => strtolower($input['batch_uuid']), 'scheduling_event_id' => $event->id,
-                'created_by_user_id' => $actor->id, 'manifest_hash' => $hash]);
+                'created_by_user_id' => $actor->id, 'manifest_hash' => $hash, 'paired_manifest' => $pairedManifest]);
             foreach ($files as $file) {
                 $previous = ConcertVideoFile::whereHas('batch', fn ($query) => $query->where('scheduling_event_id', $event->id))
                     ->where('sha256', $file['sha256'])->where('byte_count', $file['byte_count'])->whereNotNull('verified_at')->first();
@@ -55,6 +55,7 @@ class ConcertVideoUploads
     public function address(SchedulingEvent $event, ConcertVideoBatch $batch, ConcertVideoFile $file, User $actor): array
     {
         $this->assertBatch($event, $batch, $actor);
+        abort_if($batch->paired_manifest, 409, 'Use the paired video uploader.');
         abort_unless($file->concert_video_batch_id === $batch->id, 404);
 
         return ['file_uuid' => $file->uuid, 'verified' => $file->verified_at !== null,
@@ -65,6 +66,7 @@ class ConcertVideoUploads
     public function verify(SchedulingEvent $event, ConcertVideoBatch $batch, ConcertVideoFile $file, User $actor): void
     {
         $this->assertBatch($event, $batch, $actor);
+        abort_if($batch->paired_manifest, 409, 'Use the paired video uploader.');
         abort_unless($file->concert_video_batch_id === $batch->id, 404);
         if ($file->verified_at) {
             return;
@@ -88,18 +90,19 @@ class ConcertVideoUploads
             abort_unless($batch->files()->exists() && ! $batch->files()->whereNull('verified_at')->exists(), 409, 'Every queued video must be verified before Finished Uploading.');
             $concert = $event->concertBookingItem?->concert;
             abort_unless($concert, 409, 'The concert video record is missing.');
-            $collection = MediaCollection::create(['concert_id' => $concert->id, 'name' => $event->name.' — edited videos',
+            $collection = MediaCollection::create(['uuid' => PairedVideoReceipt::collectionUuid($batch), 'concert_id' => $concert->id, 'name' => $event->name.' — edited videos',
                 'media_type' => 'video', 'catalogue_mode' => 'managed', 'status' => 'draft', 'visibility' => 'private',
                 'storage_disk' => $batch->files()->first()->storage_disk, 'storage_prefix' => 'concert-uploads/'.$event->uuid.'/'.$batch->uuid.'/',
                 'created_by_user_id' => $actor->id, 'metadata' => ['concert_video_batch_uuid' => $batch->uuid]]);
             foreach ($batch->files()->get()->sort(fn ($a, $b) => strnatcasecmp($a->original_filename, $b->original_filename))->values() as $index => $file) {
-                $asset = MediaAsset::create(['media_collection_id' => $collection->id, 'media_type' => 'video',
+                $asset = MediaAsset::create(['uuid' => PairedVideoReceipt::assetUuid($file), 'media_collection_id' => $collection->id, 'media_type' => 'video',
                     'storage_disk' => $file->storage_disk, 'storage_key' => $file->storage_key,
                     'original_filename' => $file->original_filename, 'display_name' => $file->original_filename,
                     'status' => 'available', 'is_visible' => false, 'sort_order' => $index,
                     'size_bytes' => $file->byte_count, 'mime_type' => 'video/mp4', 'extension' => 'mp4',
                     'verified_at' => $file->verified_at, 'created_by_user_id' => $actor->id,
                     'metadata' => ['concert_video_file_uuid' => $file->uuid]]);
+                PairedVideoReceipt::record($file, $asset, $actor->id);
                 $file->update(['media_asset_id' => $asset->id]);
             }
             app(ConcertStudioDelivery::class)->prepare($event, $batch, $actor, strict: false);
@@ -117,7 +120,7 @@ class ConcertVideoUploads
             'completed_at' => $batch->completed_at?->toIso8601String()];
     }
 
-    private function assertBatch(SchedulingEvent $event, ConcertVideoBatch $batch, User $actor): void
+    public function assertBatch(SchedulingEvent $event, ConcertVideoBatch $batch, User $actor): void
     {
         abort_unless($batch->scheduling_event_id === $event->id && $batch->created_by_user_id === $actor->id, 404);
         abort_unless(ConcertVideoBatch::where('scheduling_event_id', $event->id)->latest('id')->value('id') === $batch->id, 409, 'A newer concert video queue exists. Reload the event.');

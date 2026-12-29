@@ -76,11 +76,11 @@
     .studio-row { cursor:pointer; }
     .studio-row:focus { outline:3px solid rgba(10,160,219,.35); outline-offset:-3px; }
     .studio-summary { display:flex; align-items:center; gap:12px; min-width:260px; }
-    .studio-thumbnail { width:72px; height:48px; flex:0 0 72px; border:1px solid #dbe3ea; border-radius:8px; background:#fff; object-fit:contain; }
-    .studio-thumbnail-placeholder { display:grid; place-items:center; background:#eef3f6; color:#71808b; font-size:12px; font-weight:800; letter-spacing:.08em; }
-    .studio-code { margin-top:2px; font-size:12px; font-weight:700; letter-spacing:.06em; }
+    .studio-thumbnail { width:72px; height:48px; flex:0 0 72px; border:1px solid var(--line); border-radius:8px; background:#fff; object-fit:contain; }
+    .studio-thumbnail-placeholder { display:grid; place-items:center; background:var(--paper); color:var(--muted); font-size:12px; font-weight:600; letter-spacing:.08em; }
+    .studio-code { margin-top:2px; font-size:12px; font-weight:600; letter-spacing:.06em; }
     .studio-status-form { margin:0; }
-    .status-select { width:auto; min-width:0; min-height:24px; border:0; border-radius:4px; padding:3px 8px; appearance:none; -webkit-appearance:none; background:var(--soft); color:var(--brand-strong); font:inherit; font-size:12px; font-weight:800; line-height:18px; text-align:left; text-transform:capitalize; cursor:pointer; }
+    .status-select { width:auto; min-width:0; min-height:24px; border:0; border-radius:4px; padding:3px 8px; appearance:none; -webkit-appearance:none; background:var(--soft); color:var(--brand-strong); font:inherit; font-size:12px; font-weight:600; line-height:18px; text-align:left; text-transform:capitalize; cursor:pointer; }
     .status-inactive, .status-archived { background:#fef2f2; color:var(--danger); }
     .copy-emails { display:block; max-width:420px; min-height:0; margin-top:3px; padding:0; overflow:hidden; border:0; background:transparent; color:var(--muted); font:inherit; font-size:13px; font-weight:400; text-align:left; text-overflow:ellipsis; white-space:nowrap; cursor:copy; }
     .copy-emails:hover { background:transparent; color:var(--brand-strong); text-decoration:underline; }

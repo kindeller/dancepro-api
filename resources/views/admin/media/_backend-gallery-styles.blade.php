@@ -23,7 +23,7 @@
         place-items: center;
         overflow: hidden;
         border-bottom: 1px solid var(--line);
-        background: #101820;
+        background: var(--ink);
     }
 
     .backend-gallery-card-media img {
@@ -34,7 +34,7 @@
     }
 
     .backend-gallery-card-placeholder {
-        color: #8ddbf7;
+        color: var(--highlight);
         font-size: 36px;
         font-weight: 300;
     }

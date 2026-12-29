@@ -6,9 +6,9 @@
     .booking-timeline { list-style:none; margin:32px 0; padding:0; }
     .booking-timeline>li { position:relative; padding:0 0 28px 68px; }
     .booking-timeline>li:not(:last-child)::before { content:''; position:absolute; top:44px; bottom:0; left:23px; width:2px; background:#bedce8; }
-    .booking-milestone-icon { position:absolute; top:0; left:0; display:grid; place-items:center; width:48px; height:48px; border-radius:50%; background:#e1f4fb; color:#067eaf; border:1px solid #bedce8; }
+    .booking-milestone-icon { position:absolute; top:0; left:0; display:grid; place-items:center; width:48px; height:48px; border-radius:50%; background:var(--soft); color:var(--brand-strong); border:1px solid #bedce8; }
     .booking-milestone-icon svg { width:25px; height:25px; }
-    .booking-milestone-time { color:#067eaf; font-size:14px; font-weight:800; }
+    .booking-milestone-time { color:var(--brand-strong); font-size:14px; font-weight:600; }
     .booking-timeline h3 { margin:8px 0; }
     .booking-timeline ul { padding-left:20px; }
     .booking-timeline li li { margin:6px 0; }

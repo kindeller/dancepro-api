@@ -4,19 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $heading }} | DancePro</title>
+    @include('layouts.partials.brand-styles')
     <style>
-        :root {
-            color-scheme: light;
-            --ink: #141719;
-            --muted: #66737a;
-            --paper: #f7fbfd;
-            --surface: #ffffff;
-            --brand: #00A1DD;
-            --brand-strong: #087fb0;
-            --brand-dark: #101820;
-            --border: #d7e4ea;
-            --soft: #eaf8fd;
-        }
 
         * {
             box-sizing: border-box;
@@ -30,15 +19,15 @@
             place-items: center;
             color: var(--ink);
             background: var(--paper);
-            font-family: "Helvetica Neue", Arial, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            font-family: var(--font-sans);
         }
 
         main {
             width: min(100%, 560px);
             overflow: hidden;
-            border: 1px solid var(--border);
+            border: 1px solid var(--line);
             border-radius: 4px;
-            background: var(--surface);
+            background: var(--panel);
             box-shadow: 0 18px 44px rgb(16 24 32 / 7%);
         }
 
@@ -49,9 +38,9 @@
             margin: 0;
             padding: 18px clamp(24px, 6vw, 44px);
             color: #f4fbff;
-            background: var(--brand-dark);
+            background: var(--ink);
             font-size: 0.8rem;
-            font-weight: 800;
+            font-weight: 600;
             letter-spacing: 0.12em;
             text-transform: uppercase;
         }
@@ -71,7 +60,7 @@
 
         h1 {
             margin: 0 0 14px;
-            color: var(--brand-dark);
+            color: var(--ink);
             font-size: clamp(1.9rem, 7vw, 2.7rem);
             line-height: 1.08;
             letter-spacing: -0.025em;
@@ -88,7 +77,7 @@
             margin: 24px 0;
             padding: 14px 16px;
             overflow-wrap: anywhere;
-            border: 1px solid var(--border);
+            border: 1px solid var(--line);
             border-left: 4px solid var(--brand);
             border-radius: 4px;
             color: var(--ink);
@@ -105,7 +94,7 @@
             margin-top: 16px;
             color: var(--brand-strong);
             font-size: 0.95rem;
-            font-weight: 700;
+            font-weight: 600;
         }
     </style>
 </head>

@@ -546,7 +546,13 @@ Route::middleware(['auth', 'admin.required', 'two-factor.required'])
         Route::post('studios/{studio}/concert-code-groups/{group}/code', [AdminConcertCodeGroupController::class, 'code'])->name('concert-code-groups.code');
         Route::patch('competition-contacts/{competitionContact}/status', [AdminCompetitionContactController::class, 'updateStatus'])->name('competition-contacts.status.update');
         Route::resource('competition-contacts', AdminCompetitionContactController::class)->except(['show', 'destroy']);
-        Route::resource('concerts', AdminConcertController::class)->except(['show', 'destroy']);
+        Route::get('concerts/history', [AdminConcertController::class, 'history'])->name('concerts.history');
+        Route::post('concerts/events/{concertBookingItem}/prepare', [AdminConcertController::class, 'prepare'])->name('concerts.prepare');
+        Route::patch('concerts/{concert}/availability', [AdminConcertController::class, 'availability'])->name('concerts.availability');
+        Route::patch('concerts/{concert}/videos/{asset}', [AdminConcertController::class, 'video'])->name('concerts.video');
+        Route::get('concerts/{concert}/playlist', [AdminConcertController::class, 'playlist'])->name('concerts.playlist');
+        Route::get('concerts/{concert}/videos/{asset}/preview', [AdminConcertController::class, 'preview'])->name('concerts.preview');
+        Route::resource('concerts', AdminConcertController::class)->only(['index', 'edit', 'update']);
         Route::resource('crew', AdminCrewProfileController::class)
             ->parameters(['crew' => 'crewProfile'])
             ->except(['show', 'destroy']);

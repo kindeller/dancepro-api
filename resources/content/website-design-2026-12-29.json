@@ -1,0 +1,306 @@
+{
+    "pages": {
+        "home": [
+            {
+                "field": "heading",
+                "before": "Your performance. Yours to keep.",
+                "after": "DancePro Photography & Video"
+            },
+            {
+                "field": "description",
+                "before": "Your photos, videos and performance memories—all in your DancePro account.",
+                "after": "Dance concert and competition photography and video in Perth, Western Australia."
+            },
+            {
+                "field": "body",
+                "before": "One account for your galleries in My Events, purchased or authorised media in My Gallery, receipts and order status in My Orders, and notifications and support in My Messages.",
+                "after": "Use one account for concerts and competitions."
+            },
+            {
+                "section": "Create your account",
+                "new_section": "Create your account",
+                "field": "body",
+                "before": "Sign up once, or sign in if you already have a DancePro account.",
+                "after": "Register once with your email address. If you already have a DancePro account, sign in to keep your galleries and purchases together."
+            },
+            {
+                "section": "Add your studio or event",
+                "new_section": "Add your studio or event",
+                "field": "body",
+                "before": "Add your studio in My Profile, then use My Media → My Events to add a competition or released concert video. Studio gallery codes and concert video access codes are separate; use the code supplied for the media you want to access.",
+                "after": "Add your studio in My Profile. In My Events, add a competition or concert video. Your studio sends separate codes for photos and video."
+            },
+            {
+                "section": "Access your photos & videos",
+                "new_section": "Access your photos & videos",
+                "field": "body",
+                "before": "Open added galleries in My Events. Find purchased photos and authorised concert videos in My Gallery, with receipts in My Orders and updates in My Messages.",
+                "after": "Open galleries in My Events. Find purchased photos and authorised videos in My Gallery. Check My Orders for receipts and order updates."
+            }
+        ],
+        "services": [
+            {
+                "field": "eyebrow",
+                "before": "DancePro services",
+                "after": "For studios, schools and dancers"
+            },
+            {
+                "field": "heading",
+                "before": "Media for every stage.",
+                "after": "Photography and video services"
+            },
+            {
+                "field": "description",
+                "before": "Concerts, competitions, portraits and studio promotion.",
+                "after": "We photograph and film dance concerts and competitions in Perth. We also run portrait sessions for studios and individual dancers."
+            },
+            {
+                "field": "body",
+                "before": "Explore our services below, including the practical details to help plan your event or photo shoot. Concert bookings use Studio Hub. For competitions and other shoots, contact us to discuss availability, your requirements and a current quote.",
+                "after": "Book a concert through Studio Hub. For competitions and photo shoots, contact us with your date and venue for availability and a quote."
+            },
+            {
+                "section": "Concert bookings",
+                "new_section": "Concert bookings",
+                "field": "body",
+                "before": "Dress rehearsal costume portraits, performance photography and professionally filmed concert videos, with studio review before release to families.",
+                "after": "Choose costume portraits at dress rehearsal, performance photos, concert video or a combination. Your studio reviews the video before families see it."
+            },
+            {
+                "section": "Competition media",
+                "new_section": "Competition media",
+                "field": "body",
+                "before": "Photography, video and optional judges’ audio critiques. We work with organisers on venue setup, programmes, announcements and media delivery. Ask about sponsorship and prizes.",
+                "after": "For tap routines, we mix stage microphones with the music from the theatre desk so you can hear the dancers’ feet. Judges’ audio critiques are optional."
+            }
+        ],
+        "about": [
+            {
+                "field": "eyebrow",
+                "before": "About DancePro",
+                "after": "Perth, Western Australia"
+            },
+            {
+                "field": "heading",
+                "before": "Dance is at the heart of what we do.",
+                "after": "About DancePro"
+            },
+            {
+                "field": "description",
+                "before": "Photography, video and a shared understanding of performance.",
+                "after": "We photograph and film dance concerts and competitions for schools, studios and families. We also take costume portraits at dress rehearsals and in the studio."
+            },
+            {
+                "field": "body",
+                "before": "DancePro Photography & Video has been capturing Perth dancers since 2008. Our team brings together dance knowledge, technical skills and a love of the stage to create memories for performers and their families.",
+                "after": ""
+            },
+            {
+                "section": "Meet the director — David Mueller",
+                "new_section": "David Mueller, director",
+                "field": "title",
+                "before": "Meet the director — David Mueller",
+                "after": "David Mueller, director"
+            },
+            {
+                "section": "Meet the director — David Mueller",
+                "new_section": "David Mueller, director",
+                "field": "body",
+                "before": "David graduated from John Curtin College of the Arts with a focus on Dance and Arts-media. He went on to complete a Bachelor of Arts (Dance) at the Western Australian Academy of Performing Arts (WAAPA), followed by a Graduate Diploma of Secondary Education in Dance and Media at Edith Cowan University.\n\nHis performance experience includes contemporary and corporate work across Australia, New Zealand, South Korea, the United States, Europe and the United Kingdom. He has taught at Perth secondary schools and private dance schools, including ATAR, General, Certificate II and Advanced Diploma dance programmes.\n\nDancePro began in 2008 when David brought his interests in dance and photography together, photographing concerts as a hobby. That grew into a photography and video service for schools, studios and competitions.",
+                "after": "DancePro began in 2008 when David started photographing dance concerts in Perth as a hobby.\n\nDavid graduated from John Curtin College of the Arts with a focus on Dance and Arts-media. He went on to complete a Bachelor of Arts (Dance) at the Western Australian Academy of Performing Arts (WAAPA), followed by a Graduate Diploma of Secondary Education in Dance and Media at Edith Cowan University.\n\nHis performance experience includes contemporary and corporate work across Australia, New Zealand, South Korea, the United States, Europe and the United Kingdom. He has taught at Perth secondary schools and private dance schools, including ATAR, General, Certificate II and Advanced Diploma dance programmes."
+            },
+            {
+                "section": "Meet the team",
+                "new_section": "Working at your event",
+                "field": "title",
+                "before": "Meet the team",
+                "after": "Working at your event"
+            },
+            {
+                "section": "Meet the team",
+                "new_section": "Working at your event",
+                "field": "body",
+                "before": "Our local crew includes dancers, dance teachers, photographers, videographers and customer service staff. A love and knowledge of dance helps us guide portrait poses, recognise technique, anticipate movement and capture the right moment.\n\nCrew wear DancePro identification at events. Police clearances and Working with Children Checks form part of our crew requirements.",
+                "after": "Our crew includes dancers, dance teachers, photographers, videographers and customer service staff. Dance training helps us anticipate a lift, follow a formation change and guide a dancer through a portrait pose.\n\nCrew wear DancePro identification at events. Police clearances and Working with Children Checks form part of our crew requirements."
+            }
+        ],
+        "book": [
+            {
+                "field": "heading",
+                "before": "Your concert, captured.",
+                "after": "Concert photography and video"
+            },
+            {
+                "field": "eyebrow",
+                "before": "Concert bookings",
+                "after": "For studios and schools"
+            },
+            {
+                "field": "description",
+                "before": "Photography and video for dance studios and schools.",
+                "after": "Choose costume portraits at dress rehearsal, on-stage photos, a concert video or a combination of the three."
+            },
+            {
+                "field": "body",
+                "before": "We provide dress rehearsal costume portraits, on-stage concert photography and concert videography. Book through Studio Hub, where your submitted details, quote, event timeline, preparation, invoices and video review stay together.",
+                "after": "Book through Studio Hub to keep your quote, event timeline, invoices and video review with your booking."
+            }
+        ],
+        "competition": [
+            {
+                "field": "heading",
+                "before": "Capture every stage of the competition.",
+                "after": "Competition coverage"
+            },
+            {
+                "field": "eyebrow",
+                "before": "Competition media",
+                "after": "For competition organisers"
+            },
+            {
+                "field": "description",
+                "before": "Photography, video and organiser support.",
+                "after": "We photograph and film routines and can record judges’ critiques."
+            },
+            {
+                "field": "body",
+                "before": "We work with competition organisers, studios, teachers, dancers and families to provide a consistent media service across styles and events. Discuss your coverage, venue, judges’ critiques, sponsorship or prize requirements with us.",
+                "after": "Tell us your dates, venue and programme so we can plan coverage. Let us know if you’d like to discuss sponsorship or prizes."
+            }
+        ],
+        "portfolio": [
+            {
+                "field": "heading",
+                "before": "Show your talent and personality.",
+                "after": "Dance portfolios"
+            },
+            {
+                "field": "eyebrow",
+                "before": "Portfolio photography",
+                "after": "Perth locations and studio sessions"
+            },
+            {
+                "field": "description",
+                "before": "Dance portraits for portfolios, auditions and personal milestones.",
+                "after": "Plan a shoot around your dance style or the requirements of an audition."
+            },
+            {
+                "field": "body",
+                "before": "A portfolio session is a chance to celebrate your dance journey, from students in training to professional performers. Shoots can be planned as a gift, with a friend, or around a specific audition or creative idea.",
+                "after": "You can also enquire about a shared shoot with a friend or a session as a gift."
+            }
+        ],
+        "pose": [
+            {
+                "field": "heading",
+                "before": "Dance portraits, shaped around you.",
+                "after": "Dance portrait mini sessions"
+            },
+            {
+                "field": "eyebrow",
+                "before": "Dance mini sessions",
+                "after": "Outdoors or in the studio"
+            },
+            {
+                "field": "description",
+                "before": "Personal dance portraits for your style, goals and portfolio.",
+                "after": "Choose a few poses and outfits for a shorter portrait shoot in Perth."
+            },
+            {
+                "field": "body",
+                "before": "Plan a personal dance portrait session around your styles, outfit ideas and the images you want to create. Discuss a Perth outdoor location or indoor studio setup with DancePro.",
+                "after": "Ask about available locations and how many images are included before booking."
+            }
+        ],
+        "shootme": [
+            {
+                "field": "heading",
+                "before": "Small sessions. Special moments.",
+                "after": "Headshots and body shots"
+            },
+            {
+                "field": "eyebrow",
+                "before": "Headshot mini sessions",
+                "after": "Mini sessions on selected dates"
+            },
+            {
+                "field": "description",
+                "before": "Short mini dance shoots on selected dates, subject to availability.",
+                "after": "Update your headshot and full-length portraits in a short session."
+            },
+            {
+                "field": "body",
+                "before": "Mini shoots offer a shorter dance photography session on selected dates. Contact DancePro for the current schedule, location, available times and included image package.",
+                "after": "Contact us for current dates, locations, available times and image packages."
+            }
+        ],
+        "promo": [
+            {
+                "field": "heading",
+                "before": "Show what makes your studio special.",
+                "after": "Studio photos and video"
+            },
+            {
+                "field": "eyebrow",
+                "before": "Studio promotion",
+                "after": "For your website and social media"
+            },
+            {
+                "field": "description",
+                "before": "Photography and video for your website and social media.",
+                "after": "We photograph students and staff in class and around your studio."
+            },
+            {
+                "field": "body",
+                "before": "Create engaging images of students and staff in your own studio while giving dancers a fun, professional shoot experience. We discuss your brand, preferred look, locations and priorities before the shoot.",
+                "after": "Before the shoot we’ll agree on the spaces, people and activities you’d like to show."
+            }
+        ],
+        "studio": [
+            {
+                "field": "heading",
+                "before": "A professional photo shoot in your studio.",
+                "after": "Portraits at your studio"
+            },
+            {
+                "field": "eyebrow",
+                "before": "Studio photo days",
+                "after": "For dance schools"
+            },
+            {
+                "field": "description",
+                "before": "Portraits for your dancers, families and studio.",
+                "after": "Give families the option of individual portraits on a photo day at your studio."
+            },
+            {
+                "field": "body",
+                "before": "Bring a portrait photography experience to your dance studio. Create portfolio images, update your school website, decorate your space or offer high-quality images to students and families.",
+                "after": "You can also use the day for student portfolios or photos for your studio walls and website."
+            }
+        ],
+        "shop": [
+            {
+                "field": "heading",
+                "before": "Make more of your favourite images.",
+                "after": "Prints, frames and gifts"
+            },
+            {
+                "field": "eyebrow",
+                "before": "Photo products",
+                "after": "From your gallery"
+            },
+            {
+                "field": "description",
+                "before": "Prints, frames, gifts and keepsakes.",
+                "after": "Download the highest-resolution file from your purchase before ordering a print."
+            },
+            {
+                "field": "body",
+                "before": "Digital images are easy to keep and share, and they can also become prints, framed photographs, gifts or displays. Download the highest-resolution purchased file before ordering a physical product.",
+                "after": "Check the crop with your print supplier, especially if the frame is a different shape to your photo."
+            }
+        ]
+    },
+    "help": [],
+    "new_help": []
+}

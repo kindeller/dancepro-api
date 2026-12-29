@@ -30,6 +30,7 @@ page or the dashboard.
 
 ```text
 POST /api/auth/login
+POST /api/uploader/login
 POST /api/auth/logout
 GET  /api/auth/me
 POST /api/v1/auth/login
@@ -39,7 +40,7 @@ GET  /api/v1/auth/devices
 DELETE /api/v1/auth/devices/{device}
 ```
 
-## Login
+## Staff login
 
 `POST /api/auth/login` accepts:
 
@@ -74,7 +75,7 @@ Authorization: Bearer <token>
 
 Tokens use explicit least-privilege abilities:
 
-- All active users receive `account:read` for `GET /api/auth/me`.
+- Users signing in through `/api/auth/login` receive `account:read` for `GET /api/auth/me`.
 - Active admins additionally receive `competition-objects:read` and
   `download-links:manage` and the `concert-media:*` media-ingest abilities.
 - Sensitive API routes check the relevant token ability as well as the user's
@@ -84,6 +85,21 @@ Tokens use explicit least-privilege abilities:
 Browser and API login submissions share two rate limits: five attempts per
 minute for an email-address/IP combination and 30 attempts per minute for an IP
 address. The email portion of the limiter key is hashed before it is cached.
+
+### Mac Uploader login
+
+`POST /api/uploader/login` accepts email and password. The normal login
+rate limits apply. Invalid credentials return 401. An inactive account
+or a missing crew profile returns 403, including for an administrator.
+Two-factor setup and challenges are omitted for this endpoint only.
+Changing the device name on another login endpoint has no effect.
+
+The response includes `data.token`, `data.token_type`, `data.expires_at`
+and `data.user.name`. Only the `mac-uploader` ability is issued, with
+the staff token lifetime. The app uses `POST /api/auth/logout` to revoke
+the current session. Programme routes check current crew access and keep
+their event policies. Account details, download links, general media
+management and mobile routes do not accept this ability.
 
 ### Crew mobile login
 

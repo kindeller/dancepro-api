@@ -33,6 +33,7 @@ class AdminBrandingMediaController extends Controller
     public function uploadProgram(UploadBrandingMediaRequest $request, Concert $concert, ManageBrandingMedia $media): RedirectResponse
     {
         Gate::authorize('manageConcerts');
+        abort_if($concert->bookingItem?->scheduling_event_id, 403);
         $media->upload($concert, 'program', $request->file('file'));
 
         return back()->with('status', 'Concert program uploaded.');
@@ -55,6 +56,7 @@ class AdminBrandingMediaController extends Controller
     public function confirmProgramClear(Concert $concert, ManageBrandingMedia $media): View
     {
         Gate::authorize('manageConcerts');
+        abort_if($concert->bookingItem?->scheduling_event_id, 403);
 
         return $this->confirmation($concert, 'program', $media, route('admin.branding.concerts.program.destroy', $concert));
     }
@@ -78,6 +80,7 @@ class AdminBrandingMediaController extends Controller
     public function clearProgram(ConfirmBrandingDeletionRequest $request, Concert $concert, ManageBrandingMedia $media): RedirectResponse
     {
         Gate::authorize('manageConcerts');
+        abort_if($concert->bookingItem?->scheduling_event_id, 403);
         $media->clear($concert, 'program', $request->validated('digest'));
 
         return redirect()->route('admin.concerts.edit', $concert)->with('status', 'Concert program cleared.');

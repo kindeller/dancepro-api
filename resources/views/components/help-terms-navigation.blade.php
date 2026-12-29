@@ -2,7 +2,7 @@
 @once
 @push('styles')
 <style>
-.help-terms-toggle{display:flex;gap:4px;flex-wrap:wrap;background:#e8f0f4;border:1px solid var(--line);padding:5px;border-radius:10px;width:fit-content;max-width:100%;margin-bottom:26px}.help-terms-toggle a{padding:11px 20px;border-radius:7px;text-decoration:none;font-weight:800;color:var(--ink)}.help-terms-toggle a[aria-current=page]{background:#10212c;color:#fff}.help-terms-toggle a:focus-visible{outline:3px solid #00a3d5;outline-offset:2px}
+.help-terms-toggle{display:flex;gap:4px;flex-wrap:wrap;background:#e8f0f4;border:1px solid var(--line);padding:5px;border-radius:10px;width:fit-content;max-width:100%;margin-bottom:26px}.help-terms-toggle a{padding:11px 20px;border-radius:7px;text-decoration:none;font-weight:600;color:var(--ink)}.help-terms-toggle a[aria-current=page]{background:var(--ink);color:#fff}.help-terms-toggle a:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 </style>
 @endpush
 @endonce

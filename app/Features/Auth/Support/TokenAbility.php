@@ -6,6 +6,7 @@ enum TokenAbility: string
 {
     case ProgrammeRead = 'programmes:read';
     case AccountRead = 'account:read';
+    case MacUploader = 'mac-uploader';
     case CrewMobile = 'crew-mobile';
     case CustomerMobile = 'customer-mobile';
     case CompetitionObjectsRead = 'competition-objects:read';

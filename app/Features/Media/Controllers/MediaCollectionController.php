@@ -27,6 +27,7 @@ class MediaCollectionController extends Controller
     public function store(StoreMediaCollectionRequest $request, Concert $concert, ManageMediaCatalogue $manager): JsonResponse
     {
         Gate::authorize('create', MediaCollection::class);
+        abort_if($concert->bookingItem?->scheduling_event_id, 403);
         /** @var User $user */
         $user = $request->user();
         $collection = $manager->createCollection($concert, $user, $request->validated(), (string) $request->header('Idempotency-Key'));

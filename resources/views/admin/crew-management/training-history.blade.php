@@ -17,5 +17,5 @@
             <div class="card empty-state"><h2>No training history</h2><p class="muted">This crew member has not started or been assigned any courses.</p></div>
         @endforelse
     </div>
-    <style>.training-state{display:inline-block;padding:5px 9px;border-radius:999px;background:#edf2f4;font-weight:700}.training-state.assigned,.training-state.in_progress{background:#fff3cd;color:#765600}.training-state.overdue{background:#fde2e2;color:#9b2c2c}.training-state.completed{background:#dff5e8;color:#16734a}</style>
+    <style>.training-state{display:inline-block;padding:5px 9px;border-radius:999px;background:var(--paper);font-weight:600}.training-state.assigned,.training-state.in_progress{background:var(--notice);color:#765600}.training-state.overdue{background:#fde2e2;color:#9b2c2c}.training-state.completed{background:var(--mint);color:#16734a}</style>
 @endsection

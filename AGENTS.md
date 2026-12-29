@@ -235,6 +235,19 @@ docs/decisions/
 
 ------------------------------------------------------------------------
 
+# Server requirements for feature changes
+
+Before a feature is committed or synced, tell the user whether the system
+administrator needs to act. Check the change against the existing deployment
+workflow and scripts. Identify any new or changed environment variables
+(names only), host dependencies, services, workers, scheduled tasks, storage
+or permissions. Explain what the administrator must do and when. Distinguish
+manual setup from migrations, builds and restarts the updater already handles.
+
+Leave server configuration, SSH work, AWS permissions and deployment settings
+to the system administrator. A passing test job alone does not confirm a
+deployment. Check the deploy job for the exact commit before reporting it live.
+
 # Testing
 
 After completing work, always run:

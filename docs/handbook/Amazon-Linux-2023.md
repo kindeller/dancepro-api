@@ -142,7 +142,17 @@ reuse a writable legacy prefix. Apply the owner's tags consistently.
 Keep HTTPS ingress limited to approved testers and use synthetic accounts.
 The command option below checks configuration only. It does not restrict
 network access or change application behaviour. Keep production mode, TLS,
-two-factor authentication, scanning and all other security controls in place.
+scanning and all other private trial checks in place.
+
+Keep 2FA enabled by default. During restricted account testing only, set
+`TWO_FACTOR_ENABLED=false` and `TWO_FACTOR_ENFORCED=false` together in the
+test site's environment. This pauses challenges and setup for everyone,
+including administrators, while retaining existing enrolments. Refresh the
+configuration cache and restart long-running workers after changes. Private
+validation warns when 2FA is off and rejects missing or mismatched settings.
+Before admitting public traffic, restore both settings to `true`, refresh the
+cache, restart workers and run full validation. Test a fresh login with an
+enrolled account.
 
 For the IP-based trial, replace the corresponding entries in the protected
 environment with these values. Use the V3 HTTPS origin for the existing

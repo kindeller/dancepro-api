@@ -5,9 +5,9 @@
     .release-cover-grid { display:flex; flex-wrap:wrap; gap:9px; margin:12px 0; }
     .release-cover-option { position:relative; margin:0; }
     .release-cover-option button { display:block; padding:0; border:3px solid transparent; border-radius:9px; background:none; cursor:pointer; overflow:hidden; }
-    .release-cover-option button[aria-pressed="true"] { border-color:#168bc1; }
+    .release-cover-option button[aria-pressed="true"] { border-color:var(--brand-strong); }
     .release-cover-option img { display:block; width:112px; height:76px; object-fit:cover; }
-    .release-parent-cover { display:block; width:min(100%,320px); aspect-ratio:16/9; object-fit:cover; border-radius:10px; margin:12px 0; background:#10202c; }
+    .release-parent-cover { display:block; width:min(100%,320px); aspect-ratio:16/9; object-fit:cover; border-radius:10px; margin:12px 0; background:var(--ink); }
 </style>
 @endpush
 

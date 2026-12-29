@@ -1,5 +1,160 @@
 # Customer web gallery
 
+## Native app repositories, 29 December 2026
+
+The API ignores `apps/`. Mac Uploader and Fire TV now have separate local
+repositories with their existing source history. Restored source archives
+were checked against both working trees, including the Uploader 0.2.6 edits.
+The Uploader builds with its own logo and passed 149 tests outside the API
+checkout. Fire TV resources and Java compiled against Android API 35.
+The full Sail suite passed 1,433 tests and skipped two.
+No server changes are needed. See [native app repositories](../README.md#native-app-repositories).
+
+Local commits are `92efe32` for Mac Uploader and `4fbf116` for Fire TV.
+Fresh clones of both local Git bundles passed integrity checks. Neither app
+has a remote configured. Keep independent backups of both apps.
+
+## Concert video workspace, 29 December 2026
+
+Mac Uploader 0.2.6 puts folder selection, mobile preparation and the
+file list below the programme on video-prepared concerts. Progress and
+upload actions stay visible when the list scrolls. The photo workspace
+keeps its video shortcut. Confirming the role is still required on each
+visit. Opening a prepared concert does not start an upload.
+
+All 149 Mac tests passed, including the video role check. The Sail suite
+passed 1,433 tests and skipped two. The local build and signature passed.
+Offscreen checks covered small and large windows,
+a 500-file list, progress, failure and completion using simulated data.
+No server configuration or API changes are required for this layout.
+
+Next, check the combined screen with a real concert export during crew
+testing. No open design decisions.
+
+## Mac Uploader crew sign-in, 29 December 2026
+
+Uploader 0.2.5 signs in with email and password through
+`POST /api/uploader/login`. An active crew profile is required, including
+for administrators. The new ability is confined to programme and event
+upload routes. Current event permissions still apply. The website,
+staff and mobile two-factor settings are unchanged. The Mac app ignores
+old staff sessions and keeps prepared events available offline.
+
+All 148 Mac tests passed. The full Sail suite passed 1,433 tests and
+skipped two. The local app build and signature, route listing, scoped
+Pint checks and local endpoint validation passed.
+
+Next, deploy the updated API before using 0.2.5 on the private test
+server. Check an assigned event with a crew account. No deployment
+or account changes were made in this session.
+
+## Mac uploader interface and suite icons, 29 December 2026
+
+Uploader 0.2.4 uses the shared DancePro colours, Avenir Next Regular and
+Demi Bold, and the inverse wordmark. Event preparation, photo review,
+queue and video screens share these styles. Photo review keeps its dark
+workspace. The guide now includes an icon sheet with eight suite icons
+and four other marks and versions. The Video Recorder project has no
+supplied icon artwork.
+
+All 145 Mac tests passed. Sail passed 1,429 tests and skipped two.
+The local release build, signature and bundled logo were verified.
+The sign-in and event headers again show the original Uploader icon
+beside the app title. The charcoal header clips the square background
+from the icon and leaves the Dock artwork intact. Sample events were used to check light and dark
+layouts, including upload progress and recovery at 900 × 620. The first
+nine PDF pages retained their text and dimensions. No server changes
+were required for the visual refresh.
+
+Next, review the local build during a crew session. Add Video Recorder
+to the guide if its artwork becomes available.
+
+## Mac uploader and event media, 29 December 2026
+
+The local Mac uploader 0.2.3 and staff API now pair original and mobile
+videos for concerts and competitions. Both must verify before completion.
+Concert approval, manual assignment of unmatched competition files, HOLD
+and existing purchase fulfilment rules still apply. Concert and competition
+photos keep their existing verified photo package and gallery workflows.
+
+The local migration, route listing and scoped Pint run succeeded. The full
+Sail suite passed 1,427 tests and skipped two optional photo checks.
+The final focused suite passed 89 tests. Both optional checks then passed
+separately with existing synthetic Mac photo packets for concerts and
+competitions (72 assertions). All 145 Mac tests passed. The local release
+build passed strict signature verification. Multipart tests simulated S3.
+No AWS deployment or real customer media transfer took place.
+
+Next, deploy the [paired upload API and worker](../handbook/Concert-Mobile-Video-and-Paired-Upload-Contract-2026-10-06.md#server-setup-and-storage)
+to the private test site. Rehearse both photo types and both video types with
+test events, including an interrupted large transfer and authorised playback.
+No new product decisions are pending.
+
+## Event-based Concert videos, 29 December 2026
+
+Admin Hub now lists approved, active performances with videography booked.
+The latest uploader batch supplies the video list and private staff preview.
+Event Tracker handles quality checks and communications. Studio Hub still
+controls release. Customer access, visibility and ordering remain separate
+from upload completion. The old editor is limited to standalone records.
+See [Concert video delivery](../handbook/Concert-Video-Delivery.md).
+
+The local test database had 13 concert and five dress rehearsal events
+missing their private drafts. The repair linked all 18 without copying media
+or publishing. Seven events without bookings or studios were left alone.
+Eight standalone records remain separate. The local list returned 20 video
+bookings, including two completed batches with 14 playlist items in total.
+All 20 detail queries succeeded. Chrome layout checks covered the index,
+waiting and uploaded states at six widths from 320 to 1440 pixels.
+Both playlists rendered without download controls and all 14 local preview
+requests returned a video response. Sail Pint and the route list passed.
+The full suite reported 1,423 passes, two skips and one route check failure
+after the playlist route was added during the run. A fresh Sail process
+passed all 31 affected tests, including the route audit, uploader handoff,
+director release and private preview checks.
+
+The next check is an end-to-end rehearsal on the private test server with
+the Mac uploader and a studio reviewer. No production records or AWS files
+were changed. No new product decisions are pending.
+
+## Public website design, 29 December 2026
+
+The local homepage pairs the DancePro wordmark with the white-hat soloist.
+The aperture turns once on entry. Chrome checks at 390px and 1440px verified
+the 10° turn, fixed mask and static reduced-motion version.
+Account steps appear below the opening photo before the gallery links.
+Chrome checks confirmed that all three steps and guest actions were visible
+without expanding a panel at five widths from 320px to 1440px.
+Guests can find their event or browse a specific gallery type. Signed-in
+customers retain their My Media and Add a studio or event actions. Services,
+About and Help remain separate. About introduces the business and keeps the
+founding story in David’s biography. The copy migration updates matching defaults
+in the website editor and preserves custom text, hidden pages and uploads.
+
+The website, account pages, galleries, Studio Hub, Crew Hub and admin use
+the shared font and colour definitions. The existing customer navigation
+stays in place. Chrome checks covered 14 public pages at nine widths from
+320px to 1920px, section links, gallery filters, account registration and
+Help search. Desktop and phone header screenshots matched the shared
+navigation on Home, Services, Galleries and Sign in.
+
+The Sail asset build and Pint passed. The full suite passed 1,422 tests
+with 18,068 assertions and two skips. Another 28 focused tests passed.
+The homepage introduction now says one account covers both concerts and
+competitions. Messaging instructions belong inside the account.
+
+An empty-state review of My Events, My Gallery and My Orders at 390px and
+1440px confirmed the shared typeface and the three media icon colours.
+The 76px desktop title and heavy section tabs still use the previous sizing
+and weight settings. The current section tabs need horizontal scrolling at
+320px. The homepage artwork and My Media type comparisons are previews
+pending review. The shared navigation stays unchanged.
+
+The local Admin Hub failed while counting studio files because the database
+was missing `studio_event_files.upload_status`. Applying the existing
+`2026_10_03_060000` migration locally retained all five file records. A
+local render check passed for the dashboard, navigation and file query.
+
 ## Mobile and V3 integration, 29 December 2026
 
 The integration uses `management-hub-mobile-api` at `4235c16` as its base.

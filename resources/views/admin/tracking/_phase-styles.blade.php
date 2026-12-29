@@ -2,10 +2,10 @@
 @push('styles')
 <style>
 :root {
-    --tracker-booking: #33a9d6;
-    --tracker-preparation: #e8ad24;
-    --tracker-editing: #9b6bcc;
-    --tracker-completion: #42a875;
+    --tracker-booking: var(--brand);
+    --tracker-preparation: var(--gold);
+    --tracker-editing: var(--purple);
+    --tracker-completion: var(--progress);
 }
 </style>
 @endpush

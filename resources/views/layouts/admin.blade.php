@@ -7,19 +7,7 @@
     @include('layouts.partials.foundation-styles')
     <style>
         :root {
-            color-scheme: light;
-            --ink: #141719;
-            --muted: #66737a;
-            --line: #d7e4ea;
-            --paper: #f7fbfd;
-            --panel: #ffffff;
-            --brand: #0AA0DB;
-            --brand-strong: #087fb0;
-            --brand-dark: #101820;
-            --warn: #a66214;
-            --danger: #b42318;
-            --ok: #147a52;
-            --soft: #eaf8fd;
+            --brand-dark: var(--ink);
             --shadow: 0 18px 44px rgba(16, 24, 32, .07);
         }
 
@@ -266,7 +254,6 @@
 
         h2 {
             font-size: 20px;
-            font-weight: 800;
         }
 
         h3 {
@@ -354,7 +341,7 @@
             padding: 9px 12px;
             border-radius: 3px;
             color: var(--muted);
-            font-weight: 800;
+            font-weight: 600;
             text-align: center;
         }
 
@@ -376,7 +363,7 @@
             gap: 6px;
             color: var(--muted);
             font-size: 13px;
-            font-weight: 650;
+            font-weight: 600;
         }
 
         input,
@@ -417,10 +404,10 @@
             border: 1px solid transparent;
             border-radius: 4px;
             background: var(--brand);
-            color: #fff;
+            color: var(--navy);
             cursor: pointer;
             font: inherit;
-            font-weight: 700;
+            font-weight: 600;
             letter-spacing: .02em;
             padding: 9px 13px;
         }
@@ -428,6 +415,7 @@
         .button:hover,
         button:hover {
             background: var(--brand-strong);
+            color: white;
             text-decoration: none;
         }
 
@@ -448,6 +436,7 @@
         .button.danger,
         button.danger {
             background: var(--danger);
+            color: white;
         }
 
         table {
@@ -466,6 +455,7 @@
         th {
             color: var(--muted);
             font-size: 12px;
+            font-weight: 600;
             letter-spacing: .08em;
             text-transform: uppercase;
         }
@@ -518,7 +508,7 @@
             background: var(--soft);
             color: var(--brand-strong);
             font-size: 12px;
-            font-weight: 800;
+            font-weight: 600;
             text-transform: capitalize;
         }
 
@@ -533,12 +523,12 @@
         }
 
         .badge.attention {
-            background: #fff2cc;
+            background: var(--notice);
             color: var(--warn);
         }
 
         .badge.success {
-            background: #dcfce7;
+            background: var(--mint);
             color: var(--ok);
         }
 
@@ -567,7 +557,7 @@
 
         .detail-list dt {
             color: var(--muted);
-            font-weight: 700;
+            font-weight: 600;
         }
 
         .detail-list dd {
@@ -590,13 +580,13 @@
             gap: 5px;
             padding: 14px 16px;
             border-radius: 4px;
-            background: #f2f7f9;
+            background: var(--paper);
         }
 
         .invoice-overview span {
             color: var(--muted);
             font-size: 10px;
-            font-weight: 800;
+            font-weight: 600;
             letter-spacing: .08em;
             text-transform: uppercase;
         }
@@ -611,7 +601,7 @@
             min-height: 100vh;
             place-items: center;
             padding: 24px;
-            background: linear-gradient(135deg, #101820, #1b2a35 50%, #0AA0DB 50%, #0AA0DB);
+            background: linear-gradient(135deg, var(--ink), #1b2a35 50%, var(--brand) 50%, var(--brand));
         }
 
         .login-card {
@@ -652,10 +642,10 @@
             border-radius: 4px;
             background: #fff;
             padding: 6px 10px;
-            font-weight: 700;
+            font-weight: 600;
         }
 
-        .admin-page-link.current { border-color: var(--brand); background: var(--brand); color: #fff; }
+        .admin-page-link.current { border-color: var(--brand); background: var(--brand); color: var(--navy); }
         .admin-page-link.disabled { color: var(--muted); opacity: .55; }
 
         .loading-indicator {
@@ -664,7 +654,7 @@
             gap: 7px;
             color: var(--brand-strong);
             font-size: 12px;
-            font-weight: 800;
+            font-weight: 600;
             text-transform: uppercase;
         }
 
@@ -834,7 +824,7 @@
 
                         <a href="{{ route('admin.dashboard') }}" @if(request()->routeIs('admin.dashboard')) aria-current="page" @endif>Media dashboard</a>
                         @can('manageConcerts')
-                            <a href="{{ route('admin.concerts.index') }}" @if(request()->routeIs('admin.concerts.*')) aria-current="page" @endif>Concert media</a>
+                            <a href="{{ route('admin.concerts.index') }}" @if(request()->routeIs('admin.concerts.*')) aria-current="page" @endif>Concert videos</a>
                             <a href="{{ route('admin.concert-photo-gallery.events') }}" @if(request()->routeIs('admin.concert-photo-gallery.*')) aria-current="page" @endif>Concert photos</a>
                         @endcan
                         <a href="{{ route('admin.top-pics.index') }}" @if(request()->routeIs('admin.top-pics.*', 'admin.publicity.*')) aria-current="page" @endif>Publicity</a>

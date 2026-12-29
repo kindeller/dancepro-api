@@ -67,7 +67,7 @@ class AdminNavigationTest extends TestCase
             ->assertDontSee('>Payment settings</a>', false)
             ->assertSee('Media')
             ->assertSee('Media dashboard')
-            ->assertSee('Concert media')
+            ->assertSee('Concert videos')
             ->assertSee('Concert photos')
             ->assertDontSee('>Concert Photo Releases</a>', false)
             ->assertSee('Competition media')

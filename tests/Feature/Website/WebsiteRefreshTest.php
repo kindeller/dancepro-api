@@ -98,6 +98,9 @@ class WebsiteRefreshTest extends TestCase
     public function test_content_refresh_and_rollback_preserve_custom_edits_and_are_idempotent(): void
     {
         $service = app(WebsiteContentRefresh::class);
+        // Exercise the original rollback with an untouched booking page from that release.
+        $book = $service->content()['pages']['book'];
+        WebsitePage::where('slug', 'book')->firstOrFail()->update(['draft' => $book, 'published' => $book]);
         $page = WebsitePage::where('slug', 'home')->firstOrFail();
         $original = WebsiteDefaults::pages()['home'];
         $page->update(['draft' => [...$original, 'heading' => 'Custom draft'], 'published' => null]);

@@ -6,19 +6,8 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="theme-color" content="#101820">
     <title>Temporary maintenance | DancePro</title>
+    @include('layouts.partials.brand-styles')
     <style>
-        :root {
-            color-scheme: light;
-            --brand: #00a1dd;
-            --brand-strong: #087fb0;
-            --brand-dark: #101820;
-            --ink: #141719;
-            --muted: #66737a;
-            --paper: #f7fbfd;
-            --surface: #ffffff;
-            --line: #d7e4ea;
-            --soft: #eaf8fd;
-        }
 
         * {
             box-sizing: border-box;
@@ -30,8 +19,8 @@
             color: var(--ink);
             background:
                 radial-gradient(circle at 12% 18%, rgb(0 161 221 / 16%), transparent 24rem),
-                linear-gradient(135deg, var(--paper) 0 52%, #edf7fa 52% 100%);
-            font-family: "Helvetica Neue", Arial, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+                linear-gradient(135deg, var(--paper) 0 52%, var(--soft) 52% 100%);
+            font-family: var(--font-sans);
         }
 
         .page {
@@ -46,9 +35,9 @@
             align-items: center;
             gap: 12px;
             width: fit-content;
-            color: var(--brand-dark);
+            color: var(--ink);
             font-size: 0.82rem;
-            font-weight: 800;
+            font-weight: 600;
             letter-spacing: 0.14em;
             text-transform: uppercase;
         }
@@ -73,7 +62,7 @@
             margin: 0 0 16px;
             color: var(--brand-strong);
             font-size: 0.78rem;
-            font-weight: 800;
+            font-weight: 600;
             letter-spacing: 0.13em;
             text-transform: uppercase;
         }
@@ -81,7 +70,7 @@
         h1 {
             max-width: 700px;
             margin: 0;
-            color: var(--brand-dark);
+            color: var(--ink);
             font-size: clamp(2.75rem, 7vw, 5.6rem);
             line-height: 0.98;
             letter-spacing: -0.045em;
@@ -116,7 +105,7 @@
             border-radius: 4px;
             color: #ffffff;
             background: var(--brand);
-            font-weight: 750;
+            font-weight: 600;
             text-decoration: none;
         }
 
@@ -162,7 +151,7 @@
         .visual::after {
             width: 66%;
             height: 66%;
-            background: var(--surface);
+            background: var(--panel);
         }
 
         .visual img {
@@ -181,7 +170,7 @@
 
         footer span:last-child {
             color: var(--brand-strong);
-            font-weight: 700;
+            font-weight: 600;
         }
 
         @media (max-width: 760px) {

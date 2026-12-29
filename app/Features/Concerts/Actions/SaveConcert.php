@@ -56,7 +56,8 @@ class SaveConcert
         DB::transaction(function () use ($concert, $attributes): void {
             $concert->fill($attributes)->save();
 
-            if ($concert->concert_booking_item_id && $concert->bookingItem) {
+            // Scheduled concerts read their current programme directly from the event.
+            if ($concert->concert_booking_item_id && $concert->bookingItem && ! $concert->bookingItem->scheduling_event_id) {
                 $this->brandingMedia->syncBookingProgram($concert, $concert->bookingItem);
             }
         });

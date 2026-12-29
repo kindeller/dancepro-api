@@ -9,7 +9,7 @@ It should explain why decisions were made and how the system is intended to work
 - [Roadmap and current next step](Roadmap.md)
 - [Mac uploader preparation](milestones/Mac-Uploader-Preparation.md)
 - [Mac uploader photo review](milestones/Mac-Uploader-Photo-Review.md)
-- [Mac app build and usage](../apps/mac-uploader/README.md)
+- [Mac Uploader and Fire TV repositories](#native-app-repositories)
 - [Agreed product handover](specifications/Integrated-Media-Product-Plan.md)
 - [Programme samples and preparation workflow](specifications/Programme-Preparation.md)
 - [Programme preparation API](api/Programme-Preparation.md)
@@ -20,6 +20,18 @@ It should explain why decisions were made and how the system is intended to work
 The handover governs new integrated-media product direction where older proposals
 differ. Existing milestone completion records remain historical evidence, not
 proof that the expanded product is implemented.
+
+## Native app repositories
+
+Mac Uploader and Fire TV have independent Git histories. The API ignores
+`apps/`. A fresh API checkout does not include either app. Open the
+corresponding repository and follow its own `README.md` to build it.
+The local folders are `apps/mac-uploader` and `apps/fire-tv`.
+
+Check each app with `git -C apps/mac-uploader status` or
+`git -C apps/fire-tv status`. Commit and back up each app separately.
+Before replacing the API checkout or switching to an older branch that
+tracks these paths, keep an independent copy of both app repositories.
 
 ## Structure
 

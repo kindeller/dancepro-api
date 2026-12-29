@@ -655,6 +655,81 @@ class ConcertDirectorWorkflowTest extends TestCase
         return [$event->fresh(), $batch];
     }
 
+    public function test_admin_concert_videos_follow_the_current_event_batch_and_studio_release(): void
+    {
+        [$admin, $director, $event, $concert, $batch] = $this->fixture();
+        $event->concertBookingItem->update(['approval_status' => 'approved']);
+        $video = $batch->files->first()->asset;
+        $video->update(['display_name' => 'Opening', 'original_filename' => 'Opening.mp4', 'verified_at' => now()]);
+        $old = Concert::factory()->create(['name' => 'Old catalogue']);
+        $url = route('admin.concerts.edit', $concert);
+        $update = route('admin.concerts.video', [$concert, $video]);
+        $preview = route('admin.concerts.preview', [$concert, $video]);
+        $changes = ['display_name' => 'Act one', 'sort_order' => 3];
+        $this->actingAs($director)->get($url)->assertForbidden();
+        $this->get($preview)->assertForbidden();
+        $this->get(route('admin.concerts.playlist', $concert))->assertForbidden();
+        $this->actingAs($admin)->get(route('admin.concerts.index', ['upload' => 'complete']))
+            ->assertOk()->assertSee('Review concert')->assertSee('1 uploaded')->assertDontSee('Old catalogue')->assertDontSee('Add concert');
+        $this->get(route('admin.concerts.history'))->assertOk()->assertSee('Old catalogue')->assertDontSee('Review concert');
+        $this->get($url)->assertOk()->assertSee('Opening.mp4')->assertDontSee('Upload media')->assertDontSee('Approved for release');
+        $this->get($preview)->assertOk();
+        $this->getJson($preview)->assertOk()->assertJsonPath('data.url', $preview);
+        $this->get(route('admin.concerts.playlist', $concert))->assertOk()->assertSee('Opening')->assertDontSee('data-concert-download=', false);
+        $this->get(route('admin.concerts.media.index', $concert))->assertForbidden();
+        $this->postJson(route('admin.media-api.collections.store', $concert), ['name' => 'Manual', 'media_type' => 'video'])->assertForbidden();
+        $this->get(route('admin.concerts.media.assets.confirm-delete', $video))->assertForbidden();
+        $this->patch(route('admin.concerts.availability', $concert), ['available_from' => null, 'available_until' => null])->assertStatus(409);
+        $this->put(route('admin.concerts.update', $concert), ['status' => 'published'])->assertForbidden();
+        $this->patchJson(route('admin.media-api.assets.update', $video), ['is_visible' => true])->assertForbidden();
+        $this->patch($update, $changes + ['is_visible' => true])->assertStatus(409);
+        $this->patch($update, $changes)->assertRedirect();
+        $this->assertSame('Act one', $video->refresh()->display_name);
+        $this->assertSame(3, $video->sort_order);
+        $this->assertFalse($video->is_visible);
+        $this->assertFalse($concert->refresh()->isPubliclyAvailable());
+
+        $this->actingAs($director)->post(route('customer.concert-review.release', $event),
+            ['revision' => 0, 'batch_uuid' => $batch->uuid, 'confirm_release' => true])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->get($url)->assertOk()->assertSee('Released by studio');
+        $this->patch($update, $changes + ['is_visible' => false])->assertRedirect();
+        $this->assertFalse($video->refresh()->is_visible);
+        $this->get(route('admin.concerts.playlist', $concert))->assertOk()->assertDontSee('Act one');
+        $this->patch($update, $changes + ['is_visible' => true])->assertRedirect();
+        $this->assertTrue($video->refresh()->is_visible);
+        $this->patch(route('admin.concerts.availability', $concert), ['available_from' => null, 'available_until' => now()->subDays(8)->toDateTimeString()])->assertRedirect();
+        $this->assertFalse($concert->refresh()->isPubliclyAvailable());
+
+        ConcertVideoBatch::create(['scheduling_event_id' => $event->id, 'created_by_user_id' => $admin->id, 'manifest_hash' => str_repeat('b', 64)]);
+        $this->get(route('admin.concerts.index', ['upload' => 'started']))->assertOk()->assertSee('Review concert');
+        $this->get(route('admin.concerts.index', ['upload' => 'complete']))->assertOk()->assertDontSee('Review concert');
+        $this->get($preview)->assertNotFound();
+        $this->patch($update, $changes)->assertNotFound();
+    }
+
+    public function test_missing_concert_can_be_prepared_once_only_from_an_approved_event(): void
+    {
+        [$admin, $director, $event, $concert] = $this->fixture();
+        $concert->update(['concert_booking_item_id' => null]);
+        $item = $event->concertBookingItem;
+        $url = route('admin.concerts.prepare', $item);
+        $this->actingAs($director)->post($url)->assertForbidden();
+        $this->actingAs($admin)->post($url)->assertSessionHasErrors('event');
+        $item->update(['approval_status' => 'approved']);
+        $this->get(route('admin.concerts.index', ['upload' => 'missing']))->assertOk()->assertSee('Prepare from event');
+        $this->post($url)->assertSessionHasNoErrors();
+        $this->post($url)->assertSessionHasNoErrors();
+        $this->assertSame(1, $item->concert()->count());
+        $this->assertFalse($item->concert->isPubliclyAvailable());
+        $this->assertSame('draft', $item->concert->status->value);
+        $item->booking->update(['wants_concert_videography' => false]);
+        $this->get(route('admin.concerts.index'))->assertOk()->assertDontSee('Review concert');
+        $item->booking->update(['wants_concert_videography' => true]);
+        $item->update(['item_type' => 'dress_rehearsal']);
+        $this->get(route('admin.concerts.index'))->assertOk()->assertDontSee('Review concert');
+        $this->get(route('admin.concerts.edit', $item->concert))->assertRedirect(route('admin.concert-photo-gallery.show', $event));
+    }
+
     private function fixture(bool $emailed = true): array
     {
         Mail::fake();

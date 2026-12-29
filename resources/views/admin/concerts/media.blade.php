@@ -12,19 +12,19 @@
     .media-field { display: grid; gap: 6px; }
     .media-drop-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
     .media-drop { display: grid; gap: 8px; min-height: 140px; padding: 18px; border: 2px dashed #9acbdc; border-radius: 10px; background: #f4fbfe; cursor: pointer; }
-    .media-drop.is-dragging { border-color: #087fb0; background: #e3f5fc; }
+    .media-drop.is-dragging { border-color: var(--brand-strong); background: #e3f5fc; }
     .media-drop input[type=file] { max-width: 100%; }
     .media-drop strong { overflow-wrap: anywhere; }
     .media-progress { display: grid; gap: 5px; }
-    .media-progress progress { width: 100%; height: 12px; accent-color: #087fb0; }
-    .media-row { padding: 18px; border: 1px solid #d7e4ea; border-radius: 10px; background: #fff; }
+    .media-progress progress { width: 100%; height: 12px; accent-color: var(--brand-strong); }
+    .media-row { padding: 18px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
     .media-row + .media-row { margin-top: 12px; }
-    .media-secondary { border-top: 1px solid #d7e4ea; padding-top: 18px; }
+    .media-secondary { border-top: 1px solid var(--line); padding-top: 18px; }
     .media-bulk-list { display: grid; gap: 12px; }
-    .media-bulk-pair { padding: 16px; border: 1px solid #d7e4ea; border-radius: 10px; display: grid; gap: 12px; }
+    .media-bulk-pair { padding: 16px; border: 1px solid var(--line); border-radius: 10px; display: grid; gap: 12px; }
     .media-bulk-files { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
     .media-bulk-error { color: #a32121; }
-    .media-page details summary { cursor: pointer; font-weight: 700; }
+    .media-page details summary { cursor: pointer; font-weight: 600; }
 </style>
 
 <div class="media-page">

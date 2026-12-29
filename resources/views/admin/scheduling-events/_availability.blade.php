@@ -443,9 +443,9 @@
     .cancelled-event-row select, .cancelled-event-row input, .cancelled-event-row summary { pointer-events:none; }
     .badge.cancelled { border-color:#b9b9b9; background:#ededed; color:#555; text-decoration:none; }
     .availability-key { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin:0 0 8px; font-size:11px; }
-    .roster-key { display:flex; gap:11px; align-items:center; flex-wrap:wrap; margin:0 0 8px; padding:6px 9px; border:1px solid #d7e4ea; background:#fff; font-size:11px; }
+    .roster-key { display:flex; gap:11px; align-items:center; flex-wrap:wrap; margin:0 0 8px; padding:6px 9px; border:1px solid var(--line); background:#fff; font-size:11px; }
     .roster-key span { cursor:help; }
-    .equipment-key { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0 0 8px; padding:6px 9px; border:1px solid #d7e4ea; background:#fff; font-size:11px; }
+    .equipment-key { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0 0 8px; padding:6px 9px; border:1px solid var(--line); background:#fff; font-size:11px; }
     .equipment-key span { cursor:help; }
     .key-dot { display:inline-block; width:12px; height:12px; margin-right:4px; border:1px solid #b8c3c8; vertical-align:-1px; }
     .key-dot.available, .availability-cell.available { background:#72b657; }
@@ -463,22 +463,22 @@
     .availability-sheet th, .availability-sheet td { padding:4px 5px; vertical-align:middle; white-space:nowrap; }
     .availability-sheet .muted { font-size:9px; line-height:1.15; }
     .event-select-cell { cursor:pointer; }
-    .event-row.is-event-selected .sticky-col { background:#dff4fc; }
-    .event-row.is-event-selected .col-event { box-shadow:inset 4px 0 0 #0AA0DB; }
+    .event-row.is-event-selected .sticky-col { background:var(--soft); }
+    .event-row.is-event-selected .col-event { box-shadow:inset 4px 0 0 var(--brand); }
     .pending-booking-row td { background:#fff7f7; }
-    .pending-booking-row .col-event a { color:#b42318; }
-    .badge.pending-booking { background:#fee2e2; color:#b42318; }
+    .pending-booking-row .col-event a { color:var(--danger); }
+    .badge.pending-booking { background:#fee2e2; color:var(--danger); }
     .pending-booking-locked { text-align:center; color:#687780; font-size:10px; }
-    .availability-sheet thead th { position:sticky; top:0; z-index:10; background:#0d3550; color:#fff; }
+    .availability-sheet thead th { position:sticky; top:0; z-index:10; background:var(--navy); color:#fff; }
     .sticky-col { position:sticky; z-index:20; background:#fff; text-align:left; }
-    .availability-sheet thead .sticky-col { z-index:40; background:#0d3550; }
+    .availability-sheet thead .sticky-col { z-index:40; background:var(--navy); }
     .bulk-selecting { --selection-width:36px; }
     .bulk-select-col { left:0;min-width:36px;width:36px;text-align:center; }
     .col-date { left:var(--selection-width,0px); min-width:82px; width:82px; }
     .col-time { left:calc(82px + var(--selection-width,0px)); min-width:110px; width:110px; }
     .col-event { left:calc(192px + var(--selection-width,0px)); min-width:175px; width:175px; max-width:175px; overflow:hidden; text-overflow:ellipsis; }
     .col-venue { left:calc(367px + var(--selection-width,0px)); min-width:165px; width:165px; max-width:165px; overflow:hidden; text-overflow:ellipsis; }
-    .col-status { left:calc(532px + var(--selection-width,0px)); min-width:88px; width:88px; border-right:2px solid #0d3550; box-shadow:8px 0 10px -10px rgba(16,24,32,.75); }
+    .col-status { left:calc(532px + var(--selection-width,0px)); min-width:88px; width:88px; border-right:2px solid var(--navy); box-shadow:8px 0 10px -10px rgba(16,24,32,.75); }
     @media(max-width:1000px) {
         .availability-sheet tbody .sticky-col { position:static; }
         .availability-sheet thead .sticky-col { left:auto; }
@@ -502,32 +502,32 @@
     .assignment-cell { position:relative; border-right:1px solid #b7c8d0; }
     .assignment-cell:has(.equipment-picker[open]) { z-index:100; }
     .assignment-cell.assignment-caution { background:#ffedd5; box-shadow:inset 0 0 0 2px #ea580c; }
-    .assignment-cell.assignment-conflict { background:#fee2e2; box-shadow:inset 0 0 0 2px #b42318; }
-    .badge.ready { background:#dcfce7; color:#147a52; }
+    .assignment-cell.assignment-conflict { background:#fee2e2; box-shadow:inset 0 0 0 2px var(--danger); }
+    .badge.ready { background:var(--mint); color:var(--ok); }
     .assignment-cell select { min-width:110px; min-height:25px; padding:2px 3px; font-size:10px; }
-    .role-title { margin-bottom:2px; color:#52636c; font-size:8px; font-weight:800; letter-spacing:.03em; text-transform:uppercase; }
+    .role-title { margin-bottom:2px; color:var(--muted); font-size:8px; font-weight:600; letter-spacing:.03em; text-transform:uppercase; }
     .assignment-state { display:flex; align-items:center; justify-content:center; gap:3px; min-height:19px; margin-top:1px; font-size:14px; line-height:1; white-space:normal; }
     .assignment-state span { cursor:help; }
     .availability-cell { padding:3px !important; transition:background .15s; }
-    .availability-cell select { width:100%; min-width:48px; min-height:25px; padding:1px; border:0; background:transparent; font-size:10px; font-weight:800; text-align:center; cursor:pointer; }
+    .availability-cell select { width:100%; min-width:48px; min-height:25px; padding:1px; border:0; background:transparent; font-size:10px; font-weight:600; text-align:center; cursor:pointer; }
     .team-leader-control { display:inline-flex; align-items:center; gap:1px; margin:0; padding:0; font-size:13px; cursor:help; }
     .team-leader-control input { width:auto; min-height:0; margin:0; }
     .equipment-marker { font-size:11px; cursor:help; }
     .equipment-picker { position:relative; z-index:1; }
     .equipment-picker[open] { z-index:100; }
-    .equipment-picker summary { display:grid; width:18px; height:18px; place-items:center; border:1px solid #b9cbd4; border-radius:50%; background:#fff; color:#087fb0; font-size:12px; font-weight:800; cursor:pointer; list-style:none; }
+    .equipment-picker summary { display:grid; width:18px; height:18px; place-items:center; border:1px solid #b9cbd4; border-radius:50%; background:#fff; color:var(--brand-strong); font-size:12px; font-weight:600; cursor:pointer; list-style:none; }
     .equipment-picker summary::-webkit-details-marker { display:none; }
     .equipment-popover { position:fixed; z-index:1000; width:min(390px,calc(100vw - 24px)); max-height:calc(100vh - 24px); overflow:auto; padding:10px; border:1px solid #9eb5c0; background:#fff; box-shadow:0 12px 30px rgba(16,24,32,.18); font-size:12px; }
-    .equipment-save-status { margin:4px 0 8px;white-space:normal;color:#52636c;font-size:11px; }
+    .equipment-save-status { margin:4px 0 8px;white-space:normal;color:var(--muted);font-size:11px; }
     .equipment-popover-title { display:flex; align-items:center; justify-content:space-between; margin-bottom:5px; font-size:13px; }
-    .equipment-popover-close { width:25px; min-height:25px; padding:0; border:0; background:transparent; color:#52636c; font-size:22px; line-height:1; cursor:pointer; }
-    .equipment-popover-close:hover { color:#10202a; background:#edf4f7; }
-    .equipment-row { display:grid; grid-template-columns:minmax(0,1fr) 45px 45px 145px; align-items:center; gap:5px; padding:5px 2px; border-bottom:1px solid #e3ebef; text-align:left; }
+    .equipment-popover-close { width:25px; min-height:25px; padding:0; border:0; background:transparent; color:var(--muted); font-size:22px; line-height:1; cursor:pointer; }
+    .equipment-popover-close:hover { color:#10202a; background:var(--paper); }
+    .equipment-row { display:grid; grid-template-columns:minmax(0,1fr) 45px 45px 145px; align-items:center; gap:5px; padding:5px 2px; border-bottom:1px solid var(--line); text-align:left; }
     @media(max-width:700px) { .equipment-row { grid-template-columns:minmax(70px,1fr) 36px 36px minmax(85px,1.2fr); } }
     .equipment-row input { width:auto; min-height:0; margin:auto; }
     .equipment-row .equipment-other { width:100%; min-height:30px; padding:4px 6px; font-size:11px; }
-    .mini-badge { display:inline-block; margin-left:2px; padding:1px 3px; background:#fff2cc; color:#765500; font-size:8px; font-weight:700; }
-    .mini-badge.equipment-covered { background:#dcfce7; color:#166534; }
+    .mini-badge { display:inline-block; margin-left:2px; padding:1px 3px; background:var(--notice); color:#765500; font-size:8px; font-weight:600; }
+    .mini-badge.equipment-covered { background:var(--mint); color:#166534; }
     .shift-requirements-picker > summary { cursor:pointer; list-style:none; padding:6px 0; }
     .shift-requirements-picker > summary::-webkit-details-marker { display:none; }
     .shift-requirements-picker[open] { position:relative; z-index:1100; }

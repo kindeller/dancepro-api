@@ -12,6 +12,7 @@ class AdminConcertMediaController extends Controller
     public function __invoke(Concert $concert): View
     {
         Gate::authorize('manageConcerts');
+        abort_if($concert->bookingItem?->scheduling_event_id, 403);
 
         $concert->load([
             'mediaCollections' => fn ($query) => $query->orderBy('sort_order')->orderBy('id'),

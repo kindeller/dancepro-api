@@ -2,8 +2,6 @@
 
 namespace App\Features\Admin\Requests;
 
-use App\Features\Bookings\Models\ConcertBookingItem;
-use App\Features\Bookings\Support\ConcertBookingItemType;
 use App\Features\Concerts\Models\Concert;
 use App\Features\Concerts\Support\ConcertStatus;
 use Illuminate\Foundation\Http\FormRequest;
@@ -15,7 +13,7 @@ class SaveConcertRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('manageConcerts') ?? false;
+        return $this->user()?->can('manageConcerts') && ! $this->route('concert')->bookingItem()->whereNotNull('scheduling_event_id')->exists();
     }
 
     public function rules(): array
@@ -25,10 +23,7 @@ class SaveConcertRequest extends FormRequest
 
         return [
             'studio_id' => ['required', 'integer', Rule::exists('studios', 'id')->whereNull('deleted_at')],
-            'concert_booking_item_id' => ['nullable', 'integer', Rule::exists('concert_booking_items', 'id')
-                ->whereIn('item_type', [ConcertBookingItemType::Concert->value, ConcertBookingItemType::DressRehearsal->value])
-                ->whereNull('cancelled_at'),
-                Rule::unique('concerts', 'concert_booking_item_id')->ignore($concert)],
+            'concert_booking_item_id' => ['missing'],
             'name' => ['required', 'string', 'max:255'],
             'slug' => ['nullable', 'string', 'max:255', Rule::unique('concerts', 'slug')->ignore($concert)],
             'status' => ['required', Rule::enum(ConcertStatus::class)],
@@ -65,13 +60,6 @@ class SaveConcertRequest extends FormRequest
                     && $this->filled(['available_from', 'available_until'])
                     && Carbon::parse($this->input('available_until'))->lessThanOrEqualTo(Carbon::parse($this->input('available_from')))) {
                     $validator->errors()->add('available_until', 'The availability end must be after the availability start.');
-                }
-
-                if (! $validator->errors()->has('concert_booking_item_id') && $this->filled('concert_booking_item_id')) {
-                    $item = ConcertBookingItem::query()->with('schedulingEvent')->find($this->integer('concert_booking_item_id'));
-                    if ($item?->schedulingEvent?->studio_id && $item->schedulingEvent->studio_id !== $this->integer('studio_id')) {
-                        $validator->errors()->add('concert_booking_item_id', 'The booking event belongs to a different studio.');
-                    }
                 }
             },
         ];

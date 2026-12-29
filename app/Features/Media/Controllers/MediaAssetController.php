@@ -27,7 +27,7 @@ class MediaAssetController extends Controller
     public function store(StoreMediaAssetRequest $request, MediaCollection $collection, ManageMediaCatalogue $manager): JsonResponse
     {
         Gate::authorize('create', MediaAsset::class);
-        Gate::authorize('view', $collection);
+        Gate::authorize('update', $collection);
         /** @var User $user */
         $user = $request->user();
         $asset = $manager->reserveAsset($collection, $user, $request->validated(), (string) $request->header('Idempotency-Key'));

@@ -105,12 +105,13 @@ Before enabling delivery:
    CORS and CloudFront signing/delivery. Existing database file references still
    need an explicit copy/verification cutover; configuration does not move files.
 5. Follow the [restricted trial configuration](Amazon-Linux-2023.md#restricted-v3-test-before-launch).
-   Verify the network restriction separately. Keep scanning, TLS, staff 2FA,
-   signing and recovery checks enabled. Private validation requires in-memory
+   Verify the network restriction separately. Keep scanning, TLS, signing and
+   recovery checks enabled. Only the restricted trial permits an explicit pause
+   of both 2FA settings for account testing. Private validation requires in-memory
    mail and the specified empty Maps, push and cookie settings.
 6. Verify both Laravel queues and GuardDuty result consumption, minute scheduling, reboot recovery,
    upload finalisation, signed media delivery and database/object recovery.
-   Before public launch, restore real providers, verify email and cookie
+   Before public launch, restore both 2FA settings and real providers, verify email and cookie
    delivery, and run both production checks without `--private-test`.
 
 ## Manual adoption and normal updates

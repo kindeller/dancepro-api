@@ -47,7 +47,7 @@
     .directory-primary-with-logo { flex-direction: row; align-items: center; gap: 12px; }
     .directory-primary-with-logo > div:last-child { display: flex; min-width: 0; flex-direction: column; }
     .directory-contact > div { display: flex; min-width: 0; flex-direction: column; }
-    .directory-logo { width: 64px; height: 44px; flex: 0 0 64px; border: 1px solid #dbe3ea; border-radius: 8px; background: #fff; object-fit: contain; }
-    .directory-logo-placeholder { display: grid; place-items: center; background: #eef3f6; color: #71808b; font-size: 11px; font-weight: 800; letter-spacing: .08em; }
+    .directory-logo { width: 64px; height: 44px; flex: 0 0 64px; border: 1px solid var(--line); border-radius: 8px; background: #fff; object-fit: contain; }
+    .directory-logo-placeholder { display: grid; place-items: center; background: var(--paper); color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .08em; }
 </style>
 @endpush

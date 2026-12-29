@@ -1,6 +1,6 @@
 <style>
     .concert-media-list { display:grid;gap:12px;margin-top:22px }
-    .concert-media-line { display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:14px;border:1px solid #d7e4ea;border-radius:8px }
+    .concert-media-line { display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:14px;border:1px solid var(--line);border-radius:8px }
     .concert-media-controls { display:flex;align-items:center;gap:8px;flex-wrap:wrap }
     .concert-media-controls button,.concert-media-controls .button { width:auto;margin:0 }
     .concert-media-name { display:flex;align-items:center;gap:8px;flex-wrap:wrap }

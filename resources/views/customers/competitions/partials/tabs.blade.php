@@ -1,17 +1,17 @@
 @once
     @push('styles')
         <style>
-            .competition-tabs { display:flex; gap:4px; overflow-x:auto; margin:0 0 24px; border-bottom:1px solid #cbd9df; scrollbar-width:thin; }
-            .competition-tab { display:inline-flex; flex:0 0 auto; align-items:center; gap:9px; min-height:48px; padding:10px 15px; border:1px solid transparent; border-bottom:0; border-radius:9px 9px 0 0; background:#eaf1f5; color:#34434d; font-weight:750; text-decoration:none; white-space:nowrap; }
+            .competition-tabs { display:flex; gap:4px; overflow-x:auto; margin:0 0 24px; border-bottom:1px solid var(--line); scrollbar-width:thin; }
+            .competition-tab { display:inline-flex; flex:0 0 auto; align-items:center; gap:9px; min-height:48px; padding:10px 15px; border:1px solid transparent; border-bottom:0; border-radius:9px 9px 0 0; background:var(--paper); color:#34434d; font-weight:600; text-decoration:none; white-space:nowrap; }
             .competition-tab:hover, .competition-tab:focus-visible { background:#dff2fb; color:#073e58; }
-            .competition-tab[aria-current="page"] { position:relative; margin-bottom:-1px; border-color:#cbd9df; border-top:3px solid #078bc4; border-bottom:1px solid #fff; background:#fff; color:#101820; }
-            .competition-tab:focus-visible { outline:3px solid #078bc4; outline-offset:-3px; }
+            .competition-tab[aria-current="page"] { position:relative; margin-bottom:-1px; border-color:var(--line); border-top:3px solid var(--brand); border-bottom:1px solid #fff; background:#fff; color:var(--ink); }
+            .competition-tab:focus-visible { outline:3px solid var(--brand); outline-offset:-3px; }
             .competition-tab-icon { display:block; width:19px; height:19px; flex:0 0 19px; stroke:currentColor; stroke-width:1.8; fill:none; stroke-linecap:round; stroke-linejoin:round; }
             .competition-tab-logo { display:block; width:21px; height:21px; flex:0 0 21px; border-radius:4px; background:#fff; object-fit:contain; }
             .competition-tab-count { display:inline-grid; min-width:20px; height:20px; place-items:center; border-radius:10px; background:var(--notification-red); color:#fff; font-size:11px; padding:0 5px; }
             .competition-selection-links { display:flex; flex:0 0 auto; gap:7px; margin-left:auto; padding-left:18px; }
             .competition-selection-links .competition-tab { min-height:42px; margin:3px 0 5px; border:1px solid #bfd0d8; border-radius:9px; background:#fff; }
-            .competition-selection-links .competition-tab:hover,.competition-selection-links .competition-tab:focus-visible { border-color:#078bc4; background:#e7f7fe; }
+            .competition-selection-links .competition-tab:hover,.competition-selection-links .competition-tab:focus-visible { border-color:var(--brand); background:var(--soft); }
             @media (max-width:650px) { .competition-tab { padding:9px 11px; font-size:13px; } }
         </style>
     @endpush

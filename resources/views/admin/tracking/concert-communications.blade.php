@@ -10,13 +10,13 @@
     .communication { display:grid; grid-template-columns:minmax(160px,.65fr) minmax(260px,1.35fr) auto; gap:18px; align-items:start; }
     .communication-body { white-space:pre-line; line-height:1.5; }
     .communication-actions { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
-    .badge.status-scheduled, .badge.status-queued { background:#dff3ff; color:#087eae; }
-    .badge.status-failed { background:#fee2e2; color:#b42331; }
-    .badge.status-cancelled { background:#eef1f3; color:#65737d; }
+    .badge.status-scheduled, .badge.status-queued { background:var(--soft); color:var(--brand-strong); }
+    .badge.status-failed { background:#fee2e2; color:var(--danger); }
+    .badge.status-cancelled { background:var(--paper); color:var(--muted); }
     .communication-summary { display:grid; grid-template-columns:repeat(4,minmax(100px,1fr)); gap:10px; margin-bottom:18px; }
     .communication-summary div { padding:12px; border:1px solid var(--line); border-radius:8px; background:var(--soft); }
     .communication-summary strong { display:block; font-size:24px; }
-    .inbound { border-left:4px solid #42a875; }
+    .inbound { border-left:4px solid var(--progress); }
     @media(max-width:850px) { .communication { grid-template-columns:1fr; } .communication-actions { justify-content:flex-start; } }
 </style>
 @endpush

@@ -32,6 +32,8 @@ class WebsiteManagementTest extends TestCase
         $input = [...$page->draft, 'heading' => 'Fresh website heading', 'action' => 'draft'];
         $this->patch(route('admin.website.pages.update', $page), $input)->assertForbidden();
         $this->actingAs(User::factory()->admin()->create())->patch(route('admin.website.pages.update', $page), $input)->assertSessionHasNoErrors();
+        $this->get(route('admin.website.pages.edit', $page))->assertOk()
+            ->assertSee('Account section title')->assertSee('Search description');
         $this->get('/')->assertDontSee('Fresh website heading');
         $this->get(route('admin.website.pages.preview', $page))->assertOk()->assertSee('Fresh website heading')->assertSee('Draft preview');
         $this->patch(route('admin.website.pages.update', $page), [...$input, 'action' => 'publish'])->assertSessionHasNoErrors();

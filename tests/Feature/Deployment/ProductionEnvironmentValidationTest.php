@@ -215,7 +215,9 @@ class ProductionEnvironmentValidationTest extends TestCase
             'security.two_factor.enabled' => false,
             'security.two_factor.enforced' => false,
         ]);
-        $this->artisan('production:validate --private-test')->assertSuccessful();
+        $this->artisan('production:validate --private-test')
+            ->expectsOutputToContain('Two-factor authentication is disabled for private testing')
+            ->assertSuccessful();
         $this->artisan('production:validate')
             ->expectsOutputToContain('TWO_FACTOR_ENABLED must be true.')
             ->expectsOutputToContain('TWO_FACTOR_ENFORCED must be true.')
@@ -231,10 +233,10 @@ class ProductionEnvironmentValidationTest extends TestCase
             ->assertFailed();
 
         config(['app.debug' => false]);
-        foreach ([true, false] as $enabled) {
+        foreach ([[true, false], [false, true], [null, null], [false, null], [null, false]] as [$enabled, $enforced]) {
             config([
                 'security.two_factor.enabled' => $enabled,
-                'security.two_factor.enforced' => ! $enabled,
+                'security.two_factor.enforced' => $enforced,
             ]);
             $this->artisan('production:validate --private-test')
                 ->expectsOutputToContain('TWO_FACTOR_ENABLED and TWO_FACTOR_ENFORCED')

@@ -37,10 +37,10 @@
 @push('styles')
 <style>
 .email-send-card{border:1px solid var(--line);border-radius:8px;background:#fff;overflow:hidden;margin-bottom:14px;overflow-wrap:anywhere}
-.email-send-brand{padding:18px;background:#101820}.email-send-brand img{display:block;width:240px;max-width:100%;height:auto}
+.email-send-brand{padding:18px;background:var(--ink)}.email-send-brand img{display:block;width:240px;max-width:100%;height:auto}
 .email-send-content{padding:20px}.email-send-toolbar{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0;padding:10px;border:1px solid var(--line);background:var(--soft)}
 .email-send-toolbar .button{min-height:34px;padding:5px 10px;font-size:14px}.email-send-message{min-height:260px;padding:20px;border:1px solid var(--line);border-top:0;line-height:1.65;margin-bottom:20px}
-.email-send-message:focus{outline:2px solid var(--brand);outline-offset:-2px}.email-send-message h2{font-size:22px;margin:20px 0 8px}.email-send-message blockquote{margin:16px 0;border-left:4px solid var(--brand);background:var(--soft);padding:10px 14px}.email-send-message ul,.email-send-message ol{padding-left:24px}.email-send-message img{max-width:100%}[data-email-error]{color:#b42331}
+.email-send-message:focus{outline:2px solid var(--brand);outline-offset:-2px}.email-send-message h2{font-size:22px;margin:20px 0 8px}.email-send-message blockquote{margin:16px 0;border-left:4px solid var(--brand);background:var(--soft);padding:10px 14px}.email-send-message ul,.email-send-message ol{padding-left:24px}.email-send-message img{max-width:100%}[data-email-error]{color:var(--danger)}
 @media(max-width:600px){.email-send-content,.email-send-message{padding:12px}}
 </style>
 @endpush

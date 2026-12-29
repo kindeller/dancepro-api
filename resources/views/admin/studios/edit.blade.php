@@ -46,7 +46,7 @@
             <h2>Associated concerts</h2>
             <div class="muted">{{ $studio->concerts->count() }} {{ Str::plural('concert', $studio->concerts->count()) }} assigned to {{ $studio->name }}.</div>
         </div>
-        <a class="button" href="{{ route('admin.concerts.create', ['studio_id' => $studio->id]) }}">Add concert</a>
+        <a class="button" href="{{ route('admin.concerts.index', ['studio' => $studio->uuid]) }}">Concert videos</a>
     </div>
 
     <div class="card">
@@ -61,7 +61,7 @@
                     <td>{{ $concert->media_collections_count }} {{ Str::plural('collection', $concert->media_collections_count) }}</td>
                     <td>
                         <div class="actions">
-                            <a class="button secondary" href="{{ route('admin.concerts.edit', $concert) }}">Edit</a>
+                            <a class="button secondary" href="{{ route('admin.concerts.edit', $concert) }}">Open</a>
                             @if($concert->isPubliclyAvailable())
                                 <a class="button secondary" href="{{ route('concerts.show', $concert) }}" target="_blank" rel="noopener">Visit</a>
                             @endif

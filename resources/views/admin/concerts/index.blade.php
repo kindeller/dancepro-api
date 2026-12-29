@@ -1,17 +1,86 @@
-@extends('layouts.admin', ['title' => 'Concert media', 'heading' => 'Concert media', 'subheading' => 'Manage concert videos, access codes, release dates and customer presentation.'])
+@extends('layouts.admin', ['title' => 'Concert videos', 'heading' => 'Concert videos', 'subheading' => 'Approved events with videography booked. Upload counts refer to the latest batch from the Mac uploader.'])
 @section('content')
-<div class="toolbar">
-    <form class="filters" method="GET" action="{{ route('admin.concerts.index') }}">
-        <label>Search<input name="search" value="{{ $filters['search'] ?? '' }}" placeholder="Concert or venue"></label>
-        <label>Studio<select name="studio_id"><option value="">All studios</option>@foreach($studios as $studio)<option value="{{ $studio->id }}" @selected((string)($filters['studio_id'] ?? '') === (string)$studio->id)>{{ $studio->name }}</option>@endforeach</select></label>
-        <label>Status<select name="status"><option value="">Any status</option>@foreach($statuses as $status)<option value="{{ $status->value }}" @selected(($filters['status'] ?? '') === $status->value)>{{ ucfirst($status->value) }}</option>@endforeach</select></label>
-        <button type="submit">Apply filters</button><a class="button secondary" href="{{ route('admin.concerts.index') }}">Clear filters</a>
-    </form>
-    <a class="button" href="{{ route('admin.concerts.create') }}">Add concert</a>
+@include('admin.concerts._filters', ['history' => false])
+<div class="card concert-videos">
+    <table>
+        <thead><tr><th>Studio / concert</th><th>Event date</th><th>Video uploads</th><th>Director review</th><th>Release</th><th>Actions</th></tr></thead>
+        <tbody>
+        @forelse($events as $event)
+            @php
+                $item = $event->concertBookingItem;
+                $concert = $item->concert;
+                $batch = $event->latestConcertVideoBatch;
+                $review = $event->concertDirectorReview;
+                $released = $batch?->completed_at && $review?->released_at && $review->released_batch_id === $batch->id;
+                $available = $concert?->isPubliclyAvailable();
+            @endphp
+            <tr>
+                <td>
+                    <div class="concert-studio">
+                        @include('admin.concerts._studio_artwork', ['studio' => $event->studio])
+                        <div>
+                            <strong>{{ $event->studio?->name ?? $event->name }}</strong>
+                            <div class="muted">{{ $item->title ?: 'Concert' }} · {{ substr($item->starts_at, 0, 5) }}</div>
+                        </div>
+                    </div>
+                </td>
+                <td data-label="Event date">{{ $event->event_date->format('j M Y') }}</td>
+                <td data-label="Video uploads">
+                    @if(! $concert) <span class="badge attention">Missing record</span>
+                    @elseif(! $batch) Not started
+                    @elseif($batch->completed_at) {{ $batch->files_count }} uploaded
+                    @else {{ $batch->verified_count }} of {{ $batch->files_count }} verified
+                    @endif
+                </td>
+                <td data-label="Director review">
+                    @if($released) Approved
+                    @elseif($review?->revision && ! $review->corrections_completed_at) Corrections
+                    @elseif($batch?->completed_at) Pending
+                    @else — @endif
+                </td>
+                <td data-label="Release">
+                    @if($released && $available) <span class="badge success">Released</span>
+                    @elseif($released) Outside availability
+                    @elseif($available && $review?->released_at) Previous release
+                    @else Private @endif
+                </td>
+                <td>
+                    @if(! $event->studio || ($concert && $concert->studio_id !== $event->studio_id))
+                        @can('manageScheduling')<a href="{{ route('admin.concert-bookings.show', $item->booking) }}">Check studio</a>@else Check studio @endcan
+                    @elseif($concert)
+                        <a class="button secondary" href="{{ route('admin.concerts.edit', $concert) }}">Open videos</a>
+                    @else
+                        @include('admin.concerts._prepare')
+                    @endif
+                </td>
+            </tr>
+        @empty
+            <tr><td colspan="6">No concert video bookings match these filters.</td></tr>
+        @endforelse
+        </tbody>
+    </table>
+    <div class="pagination"><x-admin-pagination :paginator="$events" /></div>
 </div>
-<div class="card"><table><thead><tr><th>Concert</th><th>Studio</th><th>Release</th><th>Availability</th><th>Media</th><th></th></tr></thead><tbody>
-@forelse($concerts as $concert)
-    <tr><td><strong>{{ $concert->name }}</strong><div class="muted">{{ $concert->event_date?->format('j M Y') }} @if($concert->venue_name) · {{ $concert->venue_name }} @endif</div></td><td>{{ $concert->studio->name }}</td><td><span class="badge">{{ $concert->status->value }}</span><div class="muted">@if(!$concert->is_enabled) Disabled @elseif($concert->requires_approval && !$concert->approved_at) Awaiting approval @elseif($concert->isPubliclyAvailable()) Public @else Not public @endif</div></td><td>{{ $concert->available_from?->format('j M Y H:i') ?? 'Immediately' }}<div class="muted">to {{ $concert->available_until?->format('j M Y H:i') ?? 'no end date' }}</div></td><td>{{ $concert->media_collections_count }} collections</td><td><a class="button secondary" href="{{ route('admin.concerts.edit', $concert) }}">Edit</a></td></tr>
-@empty<tr><td colspan="6" class="muted">No concerts match this view.</td></tr>@endforelse
-</tbody></table><div class="pagination"><x-admin-pagination :paginator="$concerts" /></div></div>
 @endsection
+
+@push('styles')
+<style>
+    .concert-videos { overflow-x:auto }
+    .concert-videos :is(th,td) { vertical-align:middle;text-align:left }
+    .concert-videos td:first-child { overflow-wrap:anywhere }
+    .concert-studio { display:flex;align-items:center;gap:12px }
+    .concert-videos td:last-child { text-align:right }
+    .concert-videos .button { white-space:nowrap }
+    @media(max-width:1100px) {
+        .filters { width:100% }
+        .filters label { flex:1 1 100%;min-width:0 }
+        .filters select { width:100%;min-width:0 }
+        .concert-videos :is(table,tbody,tr) { display:block }
+        .concert-videos thead { display:none }
+        .concert-videos tr { padding:10px;border-bottom:1px solid var(--line) }
+        .concert-videos td { display:flex;justify-content:space-between;gap:12px;border:0;padding:6px }
+        .concert-videos td:first-child { display:block }
+        .concert-videos td[data-label]::before { content:attr(data-label);color:var(--muted) }
+    }
+</style>
+@endpush

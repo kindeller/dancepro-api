@@ -1,12 +1,23 @@
 @extends('layouts.admin',['title'=>'Edit '.ucfirst($page->slug),'heading'=>ucfirst($page->slug).' page','subheading'=>'Published content stays unchanged until you approve a new version.'])
 @section('content')@include('admin.website._nav')
-@php($draft=$page->draft)
 <div class="website-actions"><a class="button secondary" href="{{ route('admin.website.pages.index') }}">← Back to pages</a><a class="button secondary" href="{{ route('admin.website.pages.preview',$page) }}" target="_blank" rel="noopener">Preview saved draft ↗</a></div>
 <form class="website-editor" method="post" enctype="multipart/form-data" action="{{ route('admin.website.pages.update',$page) }}">@csrf @method('PATCH')
 <section class="card website-panel website-fields">
-@foreach(['eyebrow'=>'Blue heading text','heading'=>'Page heading','description'=>'Description'] as $key=>$label)<label>{{ $label }}<input name="{{ $key }}" value="{{ old($key,$draft[$key] ?? '') }}" required></label>
+@php
+    $draft = $page->draft;
+    $labels = $page->slug === 'home'
+        ? ['eyebrow' => 'Account section title', 'heading' => 'Browser title and logo text alternative', 'description' => 'Search description']
+        : ['eyebrow' => 'Blue heading text', 'heading' => 'Page heading', 'description' => 'Description'];
+@endphp
+@foreach($labels as $key => $label)
+    <label>{{ $label }}<input name="{{ $key }}" value="{{ old($key,$draft[$key] ?? '') }}" required></label>
 @endforeach
-<label>Introduction<textarea name="body" rows="5">{{ old('body',$draft['body'] ?? '') }}</textarea></label>@include('admin.website._image', ['imageLabel' => 'Heading photograph'])<p class="website-muted">An uploaded image replaces the curated heading photograph. Removing it restores the default photograph. Use a wide photo with room for the heading on the left.</p>
+<label>{{ $page->slug === 'home' ? 'Account introduction' : 'Introduction' }}<textarea name="body" rows="5">{{ old('body',$draft['body'] ?? '') }}</textarea></label>
+@include('admin.website._image', ['imageLabel' => 'Heading photograph'])
+<p class="website-muted">
+    An uploaded photograph replaces the default. Remove it to restore the original.
+    @if($page->slug === 'home') The aperture only appears with the original photograph. @endif
+</p>
 </section>
 <section class="card website-panel"><h2>Page sections</h2><p>Edit or remove cards below. Use Show section to temporarily hide a card. Use Move up and Move down to change their order.</p><div data-website-sections>
 @foreach(old('sections',$draft['sections'] ?? []) as $i=>$section)@include('admin.website._section',['i'=>$i,'section'=>$section])

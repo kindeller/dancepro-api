@@ -143,9 +143,9 @@
 <style>
     .biography-guidance { margin-bottom:16px; }
     .biography-status { color:#087da8; }
-    .biography-status.is-overdue { color:#b42318; }
+    .biography-status.is-overdue { color:var(--danger); }
     .biography-status.is-complete { color:#167447; }
-    .biography-guidance summary { cursor:pointer;font-weight:700; }
+    .biography-guidance summary { cursor:pointer;font-weight:600; }
     .biography-guidance li { margin:6px 0; }
     .profile-account-actions { display:flex; align-items:center; gap:8px; }
     .profile-account-actions form { margin:0; }
@@ -158,23 +158,23 @@
     .profile-badge:hover,.profile-badge:focus-visible { z-index:3; text-decoration:none; outline:none; }
     .profile-badge-roundel { position:relative; display:block; width:88px; height:88px; border-radius:50%; background:#fff; box-shadow:0 5px 14px rgba(7,54,72,.22); transition:transform .15s ease,box-shadow .15s ease; }
     .profile-badge-roundel img { display:block; width:100%; height:100%; }
-    .profile-badge-centre { position:absolute; inset:21px; display:grid; place-items:center; border:2px solid #fff; border-radius:50%; background:#082b38; box-shadow:0 1px 5px rgba(0,0,0,.24); color:#fff; font-size:24px; font-weight:900; line-height:1; }
-    .profile-badge.milestones .profile-badge-centre { background:#f3b51b; color:#102d38; font-size:21px; }
-    .profile-badge.recognition .profile-badge-centre { background:#804bc7; }
-    .profile-badge.design-dp-blue .profile-badge-centre { background:#087ca6; }
-    .profile-badge.design-gold-star .profile-badge-centre { background:#f3b51b; color:#102d38; }
-    .profile-badge.design-purple-heart .profile-badge-centre { background:#804bc7; }
-    .profile-badge.design-teal-compass .profile-badge-centre { background:#159c9c; }
-    .profile-badge.design-red-bolt .profile-badge-centre { background:#d94343; }
-    .profile-badge.design-green-shield .profile-badge-centre { background:#249b68; }
-    .profile-badge.design-midnight-crown .profile-badge-centre { background:#082b38; }
-    .profile-badge.design-rainbow .profile-badge-centre { background:conic-gradient(#ef5350,#ffca28,#45b86b,#23a9d5,#7857c8,#ef5350); }
-    .profile-badge.rewards .profile-badge-centre { background:#249b68; }
+    .profile-badge-centre { position:absolute; inset:21px; display:grid; place-items:center; border:2px solid #fff; border-radius:50%; background:var(--navy); box-shadow:0 1px 5px rgba(0,0,0,.24); color:#fff; font-size:24px; font-weight:600; line-height:1; }
+    .profile-badge.milestones .profile-badge-centre { background:var(--gold); color:var(--navy); font-size:21px; }
+    .profile-badge.recognition .profile-badge-centre { background:var(--purple); }
+    .profile-badge.design-dp-blue .profile-badge-centre { background:var(--brand-strong); }
+    .profile-badge.design-gold-star .profile-badge-centre { background:var(--gold); color:var(--navy); }
+    .profile-badge.design-purple-heart .profile-badge-centre { background:var(--purple); }
+    .profile-badge.design-teal-compass .profile-badge-centre { background:var(--teal); }
+    .profile-badge.design-red-bolt .profile-badge-centre { background:var(--danger); }
+    .profile-badge.design-green-shield .profile-badge-centre { background:var(--progress); }
+    .profile-badge.design-midnight-crown .profile-badge-centre { background:var(--navy); }
+    .profile-badge.design-rainbow .profile-badge-centre { background:conic-gradient(#ef5350,#ffca28,#45b86b,var(--brand),var(--purple),#ef5350); }
+    .profile-badge.rewards .profile-badge-centre { background:var(--progress); }
     .profile-badge:hover .profile-badge-roundel,.profile-badge:focus-visible .profile-badge-roundel { transform:translateY(-3px) scale(1.06); box-shadow:0 8px 17px rgba(7,54,72,.28); }
-    .profile-badge:focus-visible .profile-badge-roundel { outline:3px solid #f3b51b; outline-offset:3px; }
-    .profile-badge-tooltip { position:absolute; bottom:calc(100% + 10px); left:50%; display:none; width:220px; padding:11px 13px; border-radius:7px; background:#101820; box-shadow:0 10px 25px rgba(16,24,32,.24); color:#fff; text-align:left; transform:translateX(-50%); }
-    .profile-badge-tooltip::after { position:absolute; top:100%; left:50%; border:7px solid transparent; border-top-color:#101820; content:""; transform:translateX(-50%); }
-    .profile-badge-tooltip small { display:block; margin-bottom:3px; color:#82d7f7; font-size:9px; font-weight:900; letter-spacing:.1em; text-transform:uppercase; }
+    .profile-badge:focus-visible .profile-badge-roundel { outline:3px solid var(--gold); outline-offset:3px; }
+    .profile-badge-tooltip { position:absolute; bottom:calc(100% + 10px); left:50%; display:none; width:220px; padding:11px 13px; border-radius:7px; background:var(--ink); box-shadow:0 10px 25px rgba(16,24,32,.24); color:#fff; text-align:left; transform:translateX(-50%); }
+    .profile-badge-tooltip::after { position:absolute; top:100%; left:50%; border:7px solid transparent; border-top-color:var(--ink); content:""; transform:translateX(-50%); }
+    .profile-badge-tooltip small { display:block; margin-bottom:3px; color:#82d7f7; font-size:9px; font-weight:600; letter-spacing:.1em; text-transform:uppercase; }
     .profile-badge-tooltip strong,.profile-badge-tooltip span { display:block; }
     .profile-badge-tooltip span { margin-top:3px; color:#d1dde2; font-size:12px; }
     .profile-badge:hover .profile-badge-tooltip,.profile-badge:focus-visible .profile-badge-tooltip { display:block; }

@@ -3,7 +3,7 @@
 @if($editingLayout === 'layouts.crew')
 @push('styles')
 <style>
-main .tracker-bar{top:var(--editing-header-height,0px);--ink:#141719}
+main .tracker-bar{top:var(--editing-header-height,0px)}
 .tracker-bar-dialog header{position:static;background:transparent;color:inherit;box-shadow:none}
 </style>
 @endpush

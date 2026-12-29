@@ -2,35 +2,35 @@
 
 @push('styles')
 <style>
-    .concert-shop-tabs { display:flex; width:fit-content; max-width:100%; overflow-x:auto; margin:0 0 28px; border-bottom:2px solid #cddbe1; }
-    .concert-shop-tabs a { flex:0 0 auto; padding:11px 20px; border-radius:9px 9px 0 0; color:#38505d; font-weight:800; text-decoration:none; }
-    .concert-shop-tabs a[aria-current="page"] { margin-bottom:-2px; border:2px solid #cddbe1; border-bottom-color:#fff; background:#fff; color:#087eae; }
+    .concert-shop-tabs { display:flex; width:fit-content; max-width:100%; overflow-x:auto; margin:0 0 28px; border-bottom:2px solid var(--line); }
+    .concert-shop-tabs a { flex:0 0 auto; padding:11px 20px; border-radius:9px 9px 0 0; color:var(--muted); font-weight:600; text-decoration:none; }
+    .concert-shop-tabs a[aria-current="page"] { margin-bottom:-2px; border:2px solid var(--line); border-bottom-color:#fff; background:#fff; color:var(--brand-strong); }
     .concert-tab-count { display:inline-grid; min-width:20px; height:20px; margin-left:5px; place-items:center; border-radius:10px; background:var(--notification-red); color:#fff; font-size:11px; }
     .studio-cart-list { display:grid; gap:10px; max-width:800px; }
     .studio-cart-row { display:flex; align-items:center; gap:12px; padding:12px; }
-    .studio-cart-row img { width:94px; max-height:94px; object-fit:contain; background:#14212a; }
+    .studio-cart-row img { width:94px; max-height:94px; object-fit:contain; background:var(--ink); }
     .studio-cart-row .details { flex:1; }
     .studio-cart-row p { margin:3px 0; }
     .concert-favourites { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,230px)); gap:14px; align-items:start; }
     .concert-favourite { overflow:visible; }
-    .concert-favourite button[data-preview] { display:block; width:100%; aspect-ratio:4/3; overflow:hidden; border:0; border-radius:9px 9px 0 0; background:#14212a; padding:0; cursor:zoom-in; }
+    .concert-favourite button[data-preview] { display:block; width:100%; aspect-ratio:4/3; overflow:hidden; border:0; border-radius:9px 9px 0 0; background:var(--ink); padding:0; cursor:zoom-in; }
     .concert-favourite button[data-preview] img { width:100%; height:100%; object-fit:contain; }
     .concert-favourite-copy { padding:13px; }
     .concert-favourite-copy span { display:block; margin-top:4px; color:var(--muted); font-size:13px; }
     .concert-actions { display:flex; gap:8px; margin-top:12px; }
-    .concert-icon-button { position:relative; display:grid; width:40px; height:38px; place-items:center; border:1px solid #c9dbe4; border-radius:8px; background:#fff; color:#285068; cursor:pointer; }
-    .concert-icon-button.is-cart { border-color:#79d4f6; background:#078bc4; color:#fff; }
-    .concert-icon-button.is-favourite { border-color:#a9bef8; background:#edf2ff; color:#385fbe; }
+    .concert-icon-button { position:relative; display:grid; width:40px; height:38px; place-items:center; border:1px solid var(--line); border-radius:8px; background:#fff; color:#285068; cursor:pointer; }
+    .concert-icon-button.is-cart { border-color:var(--highlight); background:var(--brand); color:var(--navy); }
+    .concert-icon-button.is-favourite { border-color:#a9bef8; background:var(--lavender); color:var(--indigo); }
     .concert-icon-button.is-remove { border-color:#efb1b8; background:#fff0f1; color:#b62333; }
     .concert-icon-button svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
     .concert-icon-button.is-favourite svg { fill:currentColor; }
-    .concert-icon-button[data-tooltip]:hover::after,.concert-icon-button[data-tooltip]:focus-visible::after { position:absolute; z-index:20; right:0; bottom:calc(100% + 7px); padding:7px 9px; border-radius:6px; background:#10212c; color:#fff; content:attr(data-tooltip); font-size:12px; font-weight:700; white-space:nowrap; box-shadow:0 4px 13px #0004; }
-    .studio-cart-row button[data-preview] { width:94px; height:82px; flex:0 0 auto; overflow:hidden; border:0; border-radius:7px; background:#14212a; padding:0; cursor:zoom-in; }
+    .concert-icon-button[data-tooltip]:hover::after,.concert-icon-button[data-tooltip]:focus-visible::after { position:absolute; z-index:20; right:0; bottom:calc(100% + 7px); padding:7px 9px; border-radius:6px; background:var(--ink); color:#fff; content:attr(data-tooltip); font-size:12px; font-weight:600; white-space:nowrap; box-shadow:0 4px 13px #0004; }
+    .studio-cart-row button[data-preview] { width:94px; height:82px; flex:0 0 auto; overflow:hidden; border:0; border-radius:7px; background:var(--ink); padding:0; cursor:zoom-in; }
     .studio-cart-row button[data-preview] img { width:100%; height:100%; object-fit:contain; }
     .studio-cart-total { max-width:800px; padding:20px; margin-top:20px; }
     .studio-cart-total p { display:flex; justify-content:space-between; gap:12px; margin:7px 0; }
-    .studio-cart-total .total { border-top:1px solid #ccd9df; padding-top:12px; font-size:20px; font-weight:800; }
-    .concert-viewer { width:min(1100px,calc(100% - 24px)); max-height:calc(100% - 24px); padding:0; border:0; border-radius:12px; background:#101820; color:#fff; }
+    .studio-cart-total .total { border-top:1px solid #ccd9df; padding-top:12px; font-size:20px; font-weight:600; }
+    .concert-viewer { width:min(1100px,calc(100% - 24px)); max-height:calc(100% - 24px); padding:0; border:0; border-radius:12px; background:var(--ink); color:#fff; }
     .concert-viewer::backdrop { background:#000c; }
     .concert-viewer-header { display:flex; justify-content:space-between; align-items:center; padding:10px 16px; }
     .concert-viewer-header button { border:1px solid #5b6971; border-radius:7px; background:#253842; color:#fff; cursor:pointer; padding:8px 13px; }
@@ -39,7 +39,7 @@
     .concert-viewer-actions { position:absolute; right:10px; bottom:10px; display:flex; gap:7px; }
     .concert-viewer-actions form[data-kind="favourite"] { order:1; }
     .concert-viewer-actions form[data-kind="cart"] { order:2; }
-    .concert-feedback { position:fixed; z-index:1001; right:20px; bottom:20px; padding:12px 16px; border-radius:9px; background:#10212c; color:#fff; box-shadow:0 8px 30px #0005; font-weight:700; }
+    .concert-feedback { position:fixed; z-index:1001; right:20px; bottom:20px; padding:12px 16px; border-radius:9px; background:var(--ink); color:#fff; box-shadow:0 8px 30px #0005; font-weight:600; }
     .concert-feedback[hidden] { display:none; }
     @media(max-width:600px) { .concert-favourites { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; } }
 </style>

@@ -1,5 +1,5 @@
 <style>
-.app-switch-link,.site-header nav>a.app-switch-link{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:5px 10px;border:1px solid #5ccff5;border-radius:6px;background:#021b44;color:#dff6ff;font-size:13px;font-weight:800;line-height:1.2;text-decoration:none;white-space:nowrap}
+.app-switch-link,.site-header nav>a.app-switch-link{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:5px 10px;border:1px solid #5ccff5;border-radius:6px;background:#021b44;color:#dff6ff;font-size:13px;font-weight:600;line-height:1.2;text-decoration:none;white-space:nowrap}
 .app-switch-link img{display:block;width:24px;height:24px;object-fit:contain;border-radius:5px;flex-shrink:0}
 .app-switch-link[aria-current="page"],.site-header nav>a.app-switch-link[aria-current="page"]{background:#125575;border-color:#82e0ff;color:#fff;box-shadow:inset 0 0 0 1px #82e0ff}
 .site-header nav>a.app-switch-link::after{display:none}

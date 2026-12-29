@@ -24,7 +24,7 @@ class MediaCollectionPolicy
 
     public function update(User $user, MediaCollection $collection): bool
     {
-        return $this->view($user, $collection);
+        return $this->view($user, $collection) && ! $collection->concert?->bookingItem?->scheduling_event_id;
     }
 
     private function isStaff(User $user): bool

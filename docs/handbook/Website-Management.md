@@ -1,5 +1,8 @@
 # Website management
 
+Use the [DancePro website writing guide](Website-Writing-Style.md) when editing
+public page copy, service descriptions, crew biographies and Help articles.
+
 ## What is available
 
 The public website and DancePro Media now share one navigation and account system.
@@ -26,7 +29,8 @@ In admin, **Website management** follows **Media management**:
   it but never forces a past, cancelled or distant event into the window.
   Competition cards show logo, event name, start/finish and venue. Concerts show
   one logo tile per studio, without titles/dates; the section disappears if there
-  are no eligible studios. Missing artwork has a labelled placeholder. Upload
+  are no eligible studios. A missing studio logo falls back to the studio name.
+  Competition cards without a logo show the event details alone. Upload
   logos using the linked event/studio records. Website visibility does not release
   media or reveal crew assignments, operational notes or access codes.
 - **Crew bios:** review the submitted profile biography, edit a separate public
@@ -135,70 +139,46 @@ was retrieved from the public Portfolio, Shoot Me, Studio Promo and Studio Portr
 pages; the manifest records each source page and original image URL. Images are
 served locally rather than hotlinked to the old website.
 
-Page text, links, order and section visibility remain in the existing editor.
-The page image upload now replaces the heading photograph; removing it restores
-the curated default. Home uses an account introduction and separate concert/competition photo panels, Services uses photographic stories, About uses
-paired images and crew biographies, and long detail pages have section anchors.
-The automatic competition/concert event rules are unchanged.
+Page text, links, order and visibility remain editable. Uploading a photograph
+replaces the default and removing the upload restores it. Service photographs
+are mapped by destination in `config/website.php` so reordering the cards
+retains the right photograph. About pairs the director’s story with performance
+images and the crew biographies. Detail pages have a linked contents list.
 
-Animations progressively enhance visible HTML: intersection reveals, small hover
-transitions and browser-supported page transitions. Reduced-motion preferences
-remove movement; keyboard focus, printing and no-JavaScript views keep content
-accessible. Images below the heading load lazily; the heading image is prioritised.
+## Home and navigation
 
-Following visual review, each page uses distinct photographs rather than reusing
-its heading image in its cards. Dance photos retain their natural proportions;
-card hover effects do not zoom/crop the subjects. Hero text and full-pose images
-have separate space, with edge fades and a stacked mobile composition. Supporting
-About images retain their source framing instead of being forced into portrait
-boxes. Service photos are mapped to their destination in `config/website.php`, so reordering services retains the correct photograph. Detail pages have distinct supporting photos instead of sharing one generic image.
+The wordmark sits beside the white-hat performer on desktop and below the
+photograph on phones. The aperture in `website/_aperture.blade.php` follows
+the outline of `home-performance`. On page load the ring turns 10° and
+fades in over 1.4 seconds. The mask and photograph stay still. With reduced
+motion enabled the ring appears in its final position. Keep it off other photographs, including
+editor uploads. Leave the retired `joy` and `grand-jete` photographs out of
+public layouts.
 
-The homepage's default heading photograph is the owner-selected white-hat
-concert performer (`home-performance` in the photography manifest). Desktop
-preserves the source composition with text on the left. Mobile crops only the
-empty left stage area, keeping the performer above the headline. An uploaded
-heading image still overrides this default through Website management.
+- **Guests** can use **Find your event** to open `/galleries`. The two gallery
+  links below the photograph open concert and competition results directly.
+- **Signed-in visitors with Media access** can open My Media or add a studio
+  or event. The second link opens My Events at the Add media heading.
+- **Home editor fields** set the browser title, logo text alternative and
+  page description. Keep the account introduction and steps visible directly
+  below the opening photo, ahead of the gallery links. Guests can register or
+  sign in here. Upcoming events and organiser links follow the galleries.
 
+The website, galleries and accounts use the same header, including the Home
+link, icons, active underline, unread counts and role-specific hub shortcuts.
+Guests can sign in from the header or create an account in the homepage
+account section. Keep website-specific presentation below the shared header.
 
-## Account-focused homepage
+The public site uses a 1,200px content width and 20px phone margins.
+Photographs retain their proportions. The heading photo loads first and
+lower images load as needed. Content remains visible without JavaScript
+and with reduced motion.
 
-The homepage prioritises Sign in and Create an account for guests. Signed-in
-customers, crew and administrators who can access Media instead see Open My Media
-and Add a studio or event; the latter opens My Events at its Add media heading.
-Browse event galleries remains a smaller public link. Existing authentication,
-verification and gallery access rules still apply.
-
-The editable homepage introduction and three steps explain creating an account,
-adding a studio or event, and accessing released photos/videos. Separate concert
-and competition photo panels precede the existing six-month upcoming event lists.
-A smaller photographic organiser section links to Services and enquiries. The
-old six-story homepage, repeated gallery banner and generic promotional outro
-have been replaced. The owner's selected hero image remains unchanged.
-
-The homepage content migration updates only fields still matching the previous
-provided copy. It preserves customised fields, uploaded images, independent drafts
-and hidden pages. Rollback restores unchanged replacement fields and retains later
-edits. Portfolio, portrait and promotion images come from the owner's existing
-website; concert and competition sections use their respective supplied collections.
-
-## Shared website and account navigation
-
-Public pages, customer account pages and Studio Hub use the same main navigation
-partial and header styles. Guests see Home, Media galleries, Services, About, Help
-and Sign in. Signed-in users with Media access see Home, My Media, My Messages,
-Services, About, Help and My Profile. About uses a book icon to distinguish it
-from the profile icon. Existing unread-message badges and the separate hub
-shortcuts remain available.
-
-The shared header uses the My Media colours with consistent button dimensions,
-type, spacing and responsive wrapping; website-specific styles apply to page
-content rather than overriding this header.
-
-Website and Media page containers share a 1,320px maximum width with 40px
-side margins, reducing to 20px at widths up to 1,000px and 18px up to 700px.
-Headings, tab strips, gallery grids, account content and footers use this same
-container. Studio invoices, booking timelines and video reviews also follow it;
-individual forms and dialogs may remain compact within the page.
+The `2026_12_29_120000_refresh_dancepro_website_copy` migration uses
+`WebsiteReviewUpdates` to update the old default wording in draft and
+published copies independently. It skips changed fields, preserves uploads
+and leaves hidden pages hidden. Rollback reverses fields that still match
+the replacement wording. It makes no schema changes.
 
 ## Customer feature guides
 
