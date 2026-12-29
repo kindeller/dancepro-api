@@ -714,7 +714,8 @@
     <link rel="stylesheet" href="{{ asset('css/gallery-cards.css') }}">
 </head>
 <body>
-    @include('layouts.partials.local-account-switcher')
+    @include('support-access.banner')
+@include('layouts.partials.local-account-switcher')
     <div class="shell">
         <aside class="sidebar">
             <a class="brand" href="{{ route('website.home') }}">

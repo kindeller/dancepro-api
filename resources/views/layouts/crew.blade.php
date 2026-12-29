@@ -282,7 +282,8 @@
     @stack('styles')
 </head>
 <body>
-    @include('layouts.partials.local-account-switcher')
+    @include('support-access.banner')
+@include('layouts.partials.local-account-switcher')
     <header>
         <div class="header-inner">
             <div class="header-top">

@@ -111,6 +111,7 @@ use App\Features\Studios\Controllers\StudioBookingChangeController;
 use App\Features\Studios\Controllers\StudioEventFileController;
 use App\Features\Studios\Controllers\StudioEventRequirementsController;
 use App\Features\Studios\Controllers\StudioEventSeatsController;
+use App\Features\SupportAccess\Controllers\SupportAccessController;
 use App\Features\Timesheets\Controllers\AdminTimesheetController;
 use App\Features\Timesheets\Controllers\CrewTimesheetController;
 use App\Features\Timesheets\Controllers\InvoiceStylePreferenceController;
@@ -237,6 +238,13 @@ Route::middleware('guest')->group(function (): void {
     Route::get('reset-password/{token}', [PasswordResetController::class, 'resetForm'])->name('password.reset');
     Route::post('reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:password-reset')->name('password.update');
 });
+
+Route::middleware(['auth', 'admin.required', 'two-factor.required'])->group(function (): void {
+    Route::get('admin/support-access/{account}', [SupportAccessController::class, 'create'])->name('support-access.create');
+    Route::post('admin/support-access/{account}', [SupportAccessController::class, 'store'])->middleware('throttle:10,1')->name('support-access.store');
+});
+Route::post('support-access/stop', [SupportAccessController::class, 'destroy'])
+    ->middleware('auth')->name('support-access.destroy');
 
 Route::post('logout', [WebAuthController::class, 'destroy'])
     ->middleware('auth')

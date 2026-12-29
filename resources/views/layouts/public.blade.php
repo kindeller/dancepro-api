@@ -104,6 +104,7 @@
     <link rel="stylesheet" href="{{ asset('css/gallery-cards.css') }}">
 </head>
 <body class="{{ ($websiteDesign ?? false) ? 'website-public' : '' }}" style="--concert-brand: {{ ($concert ?? null)?->brand_color ?? ($studio ?? null)?->brand_color ?? '#0aa0db' }}">
+@include('support-access.banner')
 @include('layouts.partials.local-account-switcher')
 <header class="site-header">
     <div class="header-inner">

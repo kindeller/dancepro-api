@@ -1,4 +1,5 @@
 <h2>{{ $studio->name }}</h2>
+@foreach($supportAccounts ?? [] as $account)<div class="toolbar"><span>{{ $account->name }} · {{ $account->email }}</span>@include('support-access.button', ['account' => $account])</div>@endforeach
 <form method="post" action="{{ route('admin.concert-tracker.studio-communications.assign', $studio) }}" class="toolbar">@csrf @method('PATCH')<label>Assigned staff member<select name="assigned_user_id"><option value="">Unassigned</option>@foreach($staff as $member)<option value="{{ $member->id }}" @selected($thread->assigned_user_id === $member->id)>{{ $member->name }}</option>@endforeach</select></label><button class="secondary">Save owner</button></form>
 <div class="centre-history">
 @forelse($communications as $message)

@@ -57,7 +57,7 @@ class AdminCustomerAccountController extends Controller
     {
         $term = trim((string) $request->query('q'));
         $orderId = Order::idFromDisplayNumber($term);
-        $customers = User::query()->where('type', 'customer')->when($term !== '', function ($query) use ($term, $orderId): void {
+        $customers = User::query()->when($term !== '', function ($query) use ($term, $orderId): void {
             $query->where(function ($query) use ($term, $orderId): void {
                 $query->where('email', 'like', '%'.$term.'%')->orWhere('name', 'like', '%'.$term.'%')->orWhere('uuid', $term);
                 if ($orderId !== null) {
