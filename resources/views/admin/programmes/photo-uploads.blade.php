@@ -10,11 +10,8 @@
 @if($trackerBar)
     @include('admin.tracking._task-bar', ['bar' => $trackerBar])
 @endif
-<div class="toolbar" style="margin-bottom:16px">
-    @unless($trackerBar)<a class="button secondary" href="{{ $event->event_type->value === 'competition' ? route('admin.competition-gallery.show', $event) : route('admin.scheduling-events.show', $event) }}">{{ $event->event_type->value === 'competition' ? 'Back to gallery' : 'Back to event' }}</a>@endunless
-    @if($trackerBar)<a class="button secondary" href="{{ route('admin.concert-photo-gallery.show', $event) }}">Photo gallery</a>@endif
-    <span class="badge">Private gallery</span>
-</div>
+@include('admin.tracking._photo-workspace-tabs', ['photoEvent' => $event, 'photoTab' => 'progress'])
+@foreach($gapIssues as $issue)<div class="card card-pad" style="margin-bottom:16px;border-left:4px solid #f59e0b;background:#fff7ed"><a href="{{ $issue['url'] }}">{{ $issue['label'] }}</a><p class="muted" style="margin:8px 0 0">Check the missing section on the photographer’s laptop and sync it again. Use the role details below to identify outstanding work; record an exception only if it cannot be supplied.</p></div>@endforeach
 @include('admin.programmes._photo-upload-overview')
 @if(!$plan)
     <div class="card card-pad"><p>No working programme has been connected yet. Prepare the event and begin uploading from the Mac app first.</p></div>
@@ -25,8 +22,13 @@
                 <option value="{{ $option->uuid }}" @selected($option->id === $plan->id)>Programme {{ $option->snapshot['version'] ?? '' }} · {{ $option->created_at->format('j M Y, g:i:s a') }}</option>
             @endforeach
         </select></label>
+        @if($event->event_type->value === 'competition')
+        <label>Day<select name="day" onchange="this.form.elements.section.value=''"><option value="">All days</option>@foreach($days as $day)<option value="{{ $day['uuid'] }}" @selected(($filters['day'] ?? '') === $day['uuid'])>{{ filled($day['date'] ?? null) ? \Carbon\Carbon::parse($day['date'])->format('D j M') : $day['title'] }}</option>@endforeach</select></label>
+        <label>Section<select name="section"><option value="">All sections</option>@foreach($sections as $section)<option value="{{ $section['uuid'] }}" @selected(($filters['section'] ?? '') === $section['uuid'])>{{ $section['number'] }} {{ $section['title'] }}</option>@endforeach</select></label>
+        @endif
         <button class="secondary">View</button>
     </form>
+    @if(!empty($filters['day']) || !empty($filters['section']))<p class="muted">Filters narrow the item details below. Role totals and Whole event exceptions still cover the full programme.</p>@endif
     @if(!$progress['plan_current'])
         <p class="card card-pad">This is not the current working programme. Resolve the programme conflict before recording exceptions.</p>
     @endif

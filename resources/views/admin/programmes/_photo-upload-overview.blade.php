@@ -9,7 +9,7 @@
     @if($uploadSummary['percent'] !== null)
         <div class="upload-percentage"><strong>{{ $uploadSummary['percent'] }}% of registered photos verified</strong><progress max="100" value="{{ $uploadSummary['percent'] }}" aria-label="Registered photos verified"></progress></div>
     @endif
-    <p class="muted">The uploader registers its queued photos when Upload starts. Counts update when that list reaches DancePro; photos still only on the laptop are not included. For concerts, the uploader automatically records completion after verification. Competitions still require Upload Complete. Duplicate copies are excluded.</p>
+    <p class="muted">The uploader registers its queued photos when Upload starts. Counts update when that list reaches DancePro; photos still only on the laptop are not included. For concerts, the uploader automatically records completion after verification. Competition sections complete automatically after their Ready uploads are verified. Finished entire event confirms that role has finished all competition sections. Duplicate copies are excluded.</p>
     @if($progress)<small class="muted">Checked {{ \Illuminate\Support\Carbon::parse($progress['checked_at'])->format('j M Y, g:i:s a') }} · {{ $progress['plan_current'] ? 'Current working programme' : 'Older working programme' }}</small>@endif
     <div class="upload-role-table"><table><thead><tr><th>Photo role / crew</th><th>Registered</th><th>Verified</th><th>Remaining</th><th>Progress</th><th>Completion</th></tr></thead><tbody>
     @forelse($progress['photographers'] ?? [] as $person)

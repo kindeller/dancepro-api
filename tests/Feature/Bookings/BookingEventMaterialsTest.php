@@ -280,7 +280,7 @@ class BookingEventMaterialsTest extends TestCase
         app(ApproveConcertBooking::class)->approveItem($booking->items->first(), $staff);
         $bookingPage = route('admin.concert-bookings.show', $booking);
         $numbersPage = route('admin.concert-bookings.show', [$booking, 'tab' => 'seats-families']);
-        $this->actingAs($staff)->get($bookingPage)->assertOk()->assertSee('Back to tracker')->assertSee('booking-task-tabs')->assertDontSee('aria-label="Event management sections"', false)->assertDontSee('Pending events')->assertSee('booking-edit-form')->assertDontSee('name="final_family_count"', false);
+        $this->actingAs($staff)->get($bookingPage)->assertOk()->assertSee('Back to event tracker')->assertSee('booking-task-tabs')->assertDontSee('aria-label="Event management sections"', false)->assertDontSee('Pending events')->assertSee('booking-edit-form')->assertDontSee('name="final_family_count"', false);
         $this->get($numbersPage)->assertOk()->assertSee('Tracker task controls')->assertSee('80 families (quoted)')->assertSee('name="final_family_count"', false)->assertDontSee('name="studio_name"', false)->assertDontSee('Save booking changes');
         $update = route('admin.concert-bookings.numbers-tracker.update', $booking);
         $this->patchJson($update, ['panel' => 'assignment', 'assignee_user_id' => $staff->id])->assertOk();

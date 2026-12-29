@@ -1,8 +1,8 @@
 # Concert tracker task guide
 
-Updated 28 September 2026. The same instructions are available under **Task instructions** on each task page.
+Updated 2 October 2026. The same instructions are available under **Task instructions** on each task page.
 
-Use **Back to tracker** and **Back to event** in the top-left of the tracker bar. The first preserves your tracker view; the second opens the scheduling event. Booking-wide tasks use the first active event; pending bookings link to their event details until scheduling exists. Crew-only editing retains its authorised My Tasks navigation.
+Use **Back to event tracker** and **Back to event** in the top-left of the tracker bar. The first preserves your tracker view; the second opens the scheduling event. Booking-wide tasks use the first active event; pending bookings link to their event details until scheduling exists. Crew-only editing retains its authorised My Tasks navigation.
 
 The tracker bar changes responsibility, deadlines and follow-up notes. Automatic statuses follow their source records. Clearing a custom deadline restores the standard task deadline. Yellow means due within three days; red means overdue or a specifically flagged action. Photo uploads have their own waiting/uploading rules. Grey means not required.
 
@@ -19,14 +19,14 @@ Emails marked **Test** are captured locally and are not delivered to real recipi
 ## 1.1 Booking & services
 
 1. Review the studio contact, services, event dates, venues and requirements. Save any changes before approval.
-2. Resolve proposed venues, then use Approve booking (or Approved in the status box). Review and send the confirmation email on the next page.
-3. Booking approval completes 1.1. Confirmation delivery is recorded separately; approval alone does not send an email.
+2. Use Received when scheduling has not started; an optional acknowledgement email opens. Resolve venues, then choose Approved for all events or Partial Approval and select only the events you can confirm.
+3. Review and send the notification after approval. Cancellation requires a reason and opens an editable email. Status changes alone do not send emails; sent notifications remain in booking history and Studio messages.
 
 ## 1.2 Seats & families email
 
 1. Review the recipient and email preview, including the link to the Studio Hub.
 2. Send the email once. A successful send completes 1.2 and sets the 1.3 deadline to 10 days after sending.
-3. If no email is needed, choose Approved in the status box. This does not send a message or start the email-based deadline. Check delivery history before resending.
+3. If no email is needed, choose Approved in the status box. This does not send a message or start the email-based deadline. Previously sent, queued or scheduled events are excluded; later-ready events enter the next email.
 
 ## 1.3 Seats & families numbers
 
@@ -36,8 +36,8 @@ Emails marked **Test** are captured locally and are not delivered to real recipi
 
 ## 1.4 Concert week email
 
-1. Check the event details and final requirements in the preview; the standard deadline is seven days before this event.
-2. Send once and check the delivery result. Successful delivery completes this task; queued or scheduled messages are not yet complete.
+1. Check the event details and final requirements in the preview; events in the same booking within a 20-day window share one email, due ten days before the first event in that group, including dress rehearsals.
+2. Send once and check the delivery result. Successful delivery completes 1.4 for every event in the group; queued or scheduled messages are not yet complete.
 3. Use Approved only if the email is unnecessary. An additional copy requires explicit resend confirmation.
 
 ## 2.1 Crew ready
@@ -60,26 +60,26 @@ Emails marked **Test** are captured locally and are not delivered to real recipi
 
 ## 2.4 Post-concert email
 
-1. Review the post-concert message and studio recipient. The standard deadline is the day after this event.
-2. Send once and check delivery history. Successful delivery completes the task.
+1. Review the post-concert message and studio recipient. One email covers the same 20-day booking group as 1.4; the standard deadline is the day after the final event in that group.
+2. Review every included event. Sending after the group has finished is recommended; you may send earlier after checking the timing warning and email wording. Successful delivery completes 2.4 for all included events; scheduling alone does not complete it.
 3. Choose Approved if the email is unnecessary; review the previous delivery before confirming any resend.
 
 ## 2.5 Studio videos & slideshows
 
 1. Select the concert and review every current studio video, opening clip and slideshow. Admin can upload or replace files received separately.
 2. Approve each usable file or request a replacement. All current files must be approved for automatic completion.
-3. If files are held outside the portal, record receipt manually with a note. Choose Not required when no studio media is needed. Confirm their inclusion in the final exports in 3.4.
+3. If files are held outside the portal, record receipt manually with a note. Choose Not required when no studio media is needed. Check their separate filenames and running-order positions in 3.4.
 
 ## 3.1 Photo uploads
 
 1. Check the current working programme and each photographer role. Queued and verified counts come from the laptop uploader.
-2. Each required photographer must finish their queue and confirm Finished upload in the uploader. All required roles must be complete.
+2. Each required photographer clicks Upload. The concert uploader records completion automatically after all photos are verified. All required roles must be complete.
 3. A waiver records missing work but does not itself complete an upload or release the gallery. Waiting stays blue until overdue; uploading is blue and complete is green.
 
 ## 3.2 Concert editing
 
 1. Assign the editor in the tracker bar. Download the available programme, published titles and studio videos below.
-2. Edit the full concert consistently, in programme order, including all required titles and supplied studio media.
+2. Edit the concert consistently in programme order with the required titles. Supplied studio videos remain separate files in the concert running order.
 3. Mark the status Complete when the edit is ready for the final quality check. This does not verify uploads, approve the concert or release it to customers.
 
 ## 3.3 Final quality check
@@ -90,15 +90,15 @@ Emails marked **Test** are captured locally and are not delivered to real recipi
 
 ## 3.4 Video uploads
 
-1. Register and upload the final concert video queue from the laptop uploader. Wait for every file to be verified and confirm Finished Uploading.
-2. Complete editing and the quality checklist. Approve the current studio videos/slideshows and record which verified export includes each one.
+1. Register and upload the final concert video queue from the laptop uploader. Wait for every file to be verified. The uploader records Finished Uploading automatically.
+2. Complete editing and the quality checklist. Approve the current studio videos/slideshows and include them as separate concert files, with professional names and position prefixes where needed.
 3. Resolve every readiness reason shown here. The standard deadline is 10 days after this event; the task completes automatically when the current concert is ready for review.
 
 ## 3.5 Video approval link
 
 1. Finish the current video uploads, editing, quality checks and studio-media inclusions first. Missing requirements appear above the email action.
-2. Review the director recipient and private approval link, then send once. Successful delivery completes this email task.
-3. The director reviews through their account. Sending the link does not release the video. Check delivery history before resending.
+2. Review the count and list of ready, unsent events for this studio, the director recipient and each private review link. Send one email; successful delivery completes 3.5 for every listed event.
+3. The director reviews through their account. Sending the link does not release the video. Previously sent, queued or scheduled events are excluded; later-ready events enter the next email.
 
 ## 3.6 Director corrections
 
@@ -108,13 +108,11 @@ Emails marked **Test** are captured locally and are not delivered to real recipi
 
 ## 4.1 Photo release
 
-1. Finish every required photographer upload and prepare the studio photo albums and release group. The target is 48 hours after the final booking event.
-2. Resolve the release reasons shown for each group, choose its cover and watermark, then select Release all albums.
-3. Release publishes the gallery and opens an announcement for registered studio accounts. Review and send it separately; gallery release alone does not email customers.
+1. Finish every required photographer upload. The target is 48 hours after the final booking event.
+2. Select ready events from this studio, or use Select all ready. Release selected events makes all their photo albums available together. Watermark and release name are under Advanced options.
+3. Review the customer, guest and studio messages, then send all release announcements once. Linked customers and gallery guests receive one announcement for the selected events; Studio Hub accounts receive family instructions and a code-free joining link. Studio Hub contacts with customer access also receive the standard gallery update. Sent or queued messages are skipped. Customers find each event under their studio.
 
 ## 4.2 Invoice & payment
-
-Opens the **4.2 Invoice & payment** tab in the booking, with its tracker bar above the draft editor or issued invoice. Draft creation, discounts, notes, PDF downloads and payment history all stay in this workspace.
 
 1. Approve and link the booking to its studio, and confirm final family numbers before preparing the video invoice.
 2. Review the draft, prices, discounts and notes. Send invoice saves it to the Studio Hub and opens the invoice email; send that email to start the 14-day payment deadline.
@@ -124,4 +122,4 @@ Opens the **4.2 Invoice & payment** tab in the booking, with its tracker bar abo
 
 1. Ensure the current video is ready for studio review and any requested corrections have been completed, uploaded and emailed.
 2. The studio owner/director uses Release concert video on their review page. This automatically approves and releases the current version.
-3. The studio then shares its video Access Code with families. Admin does not manually complete this task; the tracker follows the director release.
+3. Once every concert in the 3.5 group is released, the studio receives the family information email with access codes and instructions. Admin does not manually complete this task; the tracker follows the studio release.

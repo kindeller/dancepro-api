@@ -108,7 +108,9 @@ class CompetitionMediaVideos
     {
         $programmeId = Programme::where('scheduling_event_id', $event->id)->value('id');
 
-        return $programmeId ? ProgrammeUploadPlan::where('programme_id', $programmeId)->latest('id')->first() : null;
+        $planId = $programmeId ? ProgrammeUploadPlan::where('programme_id', $programmeId)->max('id') : null;
+
+        return $planId ? ProgrammeUploadPlan::find($planId) : null;
     }
 
     private function size(string $disk, string $key): ?int

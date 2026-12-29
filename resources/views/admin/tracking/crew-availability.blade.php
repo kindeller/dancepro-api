@@ -5,6 +5,6 @@
 <section class="card card-pad" aria-label="Studio event availability" style="min-width:0">
 <h2>{{ $event->studio?->name ?? $event->name }} · Event availability</h2>
 <p class="muted">This is the live availability sheet for this studio’s events. Changes save to the same roster used in full event availability.</p>
-@include('admin.scheduling-events._availability', ['isolated' => true])
+@include('admin.tracking._crew-workspace', ['workspaceCrewEvents' => $shifts->pluck('schedulingEvent')->unique('id')])
 </section>
 @endsection

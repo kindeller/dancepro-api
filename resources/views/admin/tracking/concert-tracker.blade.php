@@ -1,13 +1,17 @@
 @extends('layouts.admin', [
-    'title' => 'Concert tracker',
-    'heading' => 'Concert tracker',
-    'subheading' => 'Concert bookings, preparation and delivery',
+    'title' => 'Event tracker',
+    'heading' => 'Event tracker',
+    'subheading' => $kind === 'competition' ? 'Competition preparation, uploads and media availability' : 'Concert bookings, preparation and delivery',
 ])
 
 @include('admin.tracking._phase-styles')
 
 @push('styles')
 <style>
+    .tracker-kind { display:inline-flex; border:1px solid var(--line); border-radius:7px; padding:3px; background:#fff; }
+    .tracker-kind a { padding:9px 18px; font-weight:800; color:var(--muted); text-decoration:none; border-radius:5px; }
+    .tracker-kind a[aria-current="page"] { background:var(--brand-strong); color:#fff; }
+    .tracker-kind a:focus-visible { outline:3px solid var(--brand-strong); outline-offset:2px; }
     .tracker-controls { display:flex; align-items:center; justify-content:flex-end; gap:14px; flex-wrap:wrap; margin-bottom:18px; }
     .tracker-tabs { display:flex; gap:0; border-bottom:1px solid var(--line); }
     .tracker-tabs a { padding:10px 16px; color:var(--muted); font-weight:800; text-decoration:none; border:1px solid transparent; border-bottom:0; border-radius:8px 8px 0 0; }
@@ -36,6 +40,9 @@
     .tracker-status { display:block; min-width:118px; color:var(--ink); text-decoration:none; border-radius:7px; padding:5px; margin:-5px; font-size:12px; }
     .tracker-status:hover { background:var(--soft); text-decoration:none; }
     .tracker-status .badge { margin-bottom:2px; }
+    .tracker-waiting-crew { margin-top:8px;max-width:220px;font-size:11px;overflow-wrap:anywhere; }
+    .tracker-waiting-crew summary { color:var(--brand-strong);cursor:pointer;line-height:1.4; }
+    .tracker-waiting-crew p { margin:7px 0;color:var(--muted);line-height:1.4; }
     .badge.status-complete { background:#dcfce7; color:#147a52; }
     .badge.status-roster { background:var(--soft); color:var(--brand-strong); }
     .badge.status-waiting { background:#e8eef4; color:#536574; }
@@ -83,6 +90,7 @@
     .compact-all .tracker-status > small { display:none; }
     .compact-all .badge { min-height:20px; padding:2px 6px; font-size:10px; }
     .compact-all .tracker-task-meta { font-size:10px; line-height:1.2; }
+    .tracker-event .tracker-complete-heading { color:#146c43; }
     .tracker-event .tracker-pending-heading { color:#b42331; }
     .tracker-not-approved { background:#ffe5e8;color:#b42331; }
     .tracker-pending-note { width:360px; max-width:65vw; margin:0; padding:12px; }
@@ -108,42 +116,51 @@
 @if($errors->any())<p class="card card-pad" role="alert" style="color:#a62232">{{ $errors->first() }}</p>@endif
 
 <div class="tracker-controls">
+    <nav class="tracker-kind" aria-label="Event type" style="margin-right:auto">
+        <a href="{{ route('admin.concert-tracker.index', ['kind' => 'concert', 'year' => $year, 'view' => 'date', 'phase' => 'all']) }}" @if($kind === 'concert') aria-current="page" @endif>Concert</a>
+        <a href="{{ route('admin.concert-tracker.index', ['kind' => 'competition', 'year' => $year, 'view' => 'date', 'phase' => 'all']) }}" @if($kind === 'competition') aria-current="page" @endif>Competition</a>
+    </nav>
     <div class="toolbar">
+        @if($kind === 'concert')
         <a class="button secondary" href="{{ route('admin.concert-tracker.templates.index') }}">Email templates</a>
         <a class="button secondary" href="{{ route('admin.concert-tracker.automation.index', ['year' => $year]) }}">Communication schedule</a>
         <a class="button secondary" href="{{ route('admin.concert-tracker.automation.settings') }}">Automation settings</a>
         <a class="button secondary" href="{{ route('admin.concert-tracker.alerts.index') }}">Alerts @if($concertTrackerAlertCount ?? 0)<span class="badge status-overdue">{{ $concertTrackerAlertCount }}</span>@endif</a>
-        <a class="button secondary" href="{{ route('admin.concert-tracker.index', ['view' => $view, 'year' => $year - 1, 'phase' => $phase]) }}" aria-label="Previous year">←</a>
+        @endif
+        <a class="button secondary" href="{{ route('admin.concert-tracker.index', ['kind' => $kind, 'view' => $view, 'year' => $year - 1, 'phase' => $phase]) }}" aria-label="Previous year">←</a>
         <strong>{{ $year }}</strong>
-        <a class="button secondary" href="{{ route('admin.concert-tracker.index', ['view' => $view, 'year' => $year + 1, 'phase' => $phase]) }}" aria-label="Next year">→</a>
+        <a class="button secondary" href="{{ route('admin.concert-tracker.index', ['kind' => $kind, 'view' => $view, 'year' => $year + 1, 'phase' => $phase]) }}" aria-label="Next year">→</a>
     </div>
 </div>
 
 <section class="tracker-summary" aria-label="Tracker summary">
-    <a class="card metric" style="text-decoration:none;color:inherit" href="{{ route('admin.concert-tracker.index', ['view' => $view, 'year' => $year, 'phase' => $phase, 'attention' => $attention ? null : 1]) }}"><span class="muted">Needs attention</span><strong style="color:#b42331">{{ $summary['attention'] }}</strong><small>{{ $attention ? 'Show all events' : 'Show pending bookings and tasks needing action' }}</small></a>
+    <a class="card metric" style="text-decoration:none;color:inherit" href="{{ route('admin.concert-tracker.index', ['kind' => $kind, 'view' => $view, 'year' => $year, 'phase' => $phase, 'attention' => $attention ? null : 1]) }}"><span class="muted">Needs attention</span><strong style="color:#b42331">{{ $summary['attention'] }}</strong><small>{{ $attention ? 'Show all events' : ($kind === 'competition' ? 'Show recorded exceptions and overdue preparation' : 'Show pending bookings and tasks needing action') }}</small></a>
     <div class="card metric"><span class="muted">Due within 3 days</span><strong style="color:#946200">{{ $summary['near_due'] }}</strong></div>
     <div class="card metric"><span class="muted">Open</span><strong>{{ $summary['open'] }}</strong></div>
     <div class="card metric"><span class="muted">Complete</span><strong style="color:var(--ok)">{{ $summary['complete'] }}</strong></div>
 </section>
 
-<section class="card tracker-sheet" id="tracker-sheet" aria-label="Concert tracker tasks">
+<section class="card tracker-sheet" id="tracker-sheet" aria-label="Event tracker tasks">
     <div class="card-pad tracker-section-heading phase-{{ $phase }}">
         <div class="tracker-sheet-toolbar">
             <nav class="tracker-tabs" aria-label="Tracker view">
-                <a href="{{ route('admin.concert-tracker.index', ['view' => 'date', 'year' => $year, 'phase' => $phase, 'attention' => $attention ? 1 : null]) }}" @if($view === 'date') aria-current="page" @endif>Date view</a>
-                <a href="{{ route('admin.concert-tracker.index', ['view' => 'studio', 'year' => $year, 'phase' => $phase, 'attention' => $attention ? 1 : null]) }}" @if($view === 'studio') aria-current="page" @endif>Studio view</a>
+                <a href="{{ route('admin.concert-tracker.index', ['kind' => $kind, 'view' => 'date', 'year' => $year, 'phase' => $phase, 'attention' => $attention ? 1 : null]) }}" @if($view === 'date') aria-current="page" @endif>Date view</a>
+                <a href="{{ route('admin.concert-tracker.index', ['kind' => $kind, 'view' => $kind === 'competition' ? 'organiser' : 'studio', 'year' => $year, 'phase' => $phase, 'attention' => $attention ? 1 : null]) }}" @if(in_array($view, ['studio', 'organiser'])) aria-current="page" @endif>{{ $kind === 'competition' ? 'Organiser view' : 'Studio view' }}</a>
             </nav>
-            <h2>{{ $attention ? 'Needs attention' : ($phase === 'all' ? 'All concert tasks' : ($phases[$phase] ?? 'Concert production')) }} · {{ $year }}</h2>
+            <h2>{{ $attention ? 'Needs attention' : ($phase === 'all' ? ($kind === 'competition' ? 'All competition tasks' : 'All concert tasks') : ($phases[$phase] ?? 'Concert production')) }} · {{ $year }}</h2>
             <button type="button" class="secondary" id="tracker-fullscreen" aria-controls="tracker-sheet" aria-pressed="false">⛶ Full screen</button>
         </div>
         <nav class="tracker-phase-key" aria-label="Tracker phase">
-            <a class="phase-all" href="{{ route('admin.concert-tracker.index', ['view' => $view, 'year' => $year, 'phase' => 'all', 'attention' => $attention ? 1 : null]) }}" @if($phase === 'all') aria-current="page" @endif>All tasks</a>
+            <a class="phase-all" href="{{ route('admin.concert-tracker.index', ['kind' => $kind, 'view' => $view, 'year' => $year, 'phase' => 'all', 'attention' => $attention ? 1 : null]) }}" @if($phase === 'all') aria-current="page" @endif>All tasks</a>
             @foreach($phases as $phaseKey => $phaseLabel)
-                <a href="{{ route('admin.concert-tracker.index', ['view' => $view, 'year' => $year, 'phase' => $phaseKey, 'attention' => $attention ? 1 : null]) }}" @if($phase === $phaseKey) aria-current="page" @endif><i class="{{ $phaseKey }}" aria-hidden="true"></i>{{ $phaseLabel }}</a>
+                <a href="{{ route('admin.concert-tracker.index', ['kind' => $kind, 'view' => $view, 'year' => $year, 'phase' => $phaseKey, 'attention' => $attention ? 1 : null]) }}" @if($phase === $phaseKey) aria-current="page" @endif><i class="{{ $phaseKey }}" aria-hidden="true"></i>{{ $phaseLabel }}</a>
             @endforeach
         </nav>
     </div>
-    <div class="tracker-table-wrap" tabindex="0" role="region" aria-label="Scrollable concert tasks"><table class="tracker-table {{ $phase === 'all' ? 'compact-all' : '' }}">
+    @if($kind === 'competition')
+        <p class="muted card-pad" style="margin:0;padding-block:10px">Statuses update from the existing event, programme and upload records. Finance is a live summary of recorded figures. Expand Days & sections for photo progress.</p>
+    @endif
+    <div class="tracker-table-wrap" tabindex="0" role="region" aria-label="Scrollable event tasks"><table class="tracker-table {{ $phase === 'all' ? 'compact-all' : '' }}">
         <thead><tr><th>Event</th>@foreach($definitions as $definition)<th class="tracker-task-heading phase-{{ $definition['phase'] }}" tabindex="0" data-task-label="{{ $definition['numbered_label'] }}" data-task-description="{{ $definition['description'] }}" aria-describedby="tracker-heading-tooltip"><span class="vertical-label">{{ $definition['numbered_label'] }}</span>@if($definition['scope'] === 'booking')<div class="muted" style="font-size:10px">Shared booking task</div>@endif</th>@endforeach</tr></thead>
         <tbody>
         @php($lastStudio = null)
@@ -164,12 +181,16 @@
                 @continue
             @endif
             @php($event = $row['event'])
+            @if($kind === 'competition' && $view === 'organiser' && $lastStudio !== $row['organiser'])
+                @php($lastStudio = $row['organiser'])
+                <tr class="tracker-studio-heading"><th colspan="{{ $definitions->count() + 1 }}">{{ $lastStudio }}</th></tr>
+            @endif
             @if($view === 'studio' && $lastStudio !== ($event->studio?->name ?? 'Studio not set'))
                 @php($lastStudio = $event->studio?->name ?? 'Studio not set')
                 <tr class="tracker-studio-heading"><th colspan="{{ $definitions->count() + 1 }}">{{ $lastStudio }}</th></tr>
             @endif
             <tr>
-                <td class="tracker-event">@include('admin.tracking._event-column', ['row' => $row])</td>
+                <td class="tracker-event">@include($kind === 'competition' ? 'admin.tracking._competition-event-column' : 'admin.tracking._event-column', ['row' => $row])</td>
                 @foreach($definitions as $definition)
                     @php($status = $row['tasks'][$definition['key']])
                     @unless($status['skip'])
@@ -192,6 +213,7 @@
                                     <span class="tracker-access-code">Access Code: <code>{{ $releaseLogins[$event->id][$definition['key']]['value'] }}</code></span>
                                 @endif
                                 <small>{{ $status['detail'] }}</small>
+                                @if($definition['key'] === 'finance')<span class="tracker-task-meta">{{ $row['financeNote'] }}</span>@endif
                                 <span class="tracker-task-meta">
                                     @if($status['activity'])<span>{{ $status['activity'] }}</span>@endif
                                     @if($status['dueDate'] && (!$status['activity'] || $definition['key'] === 'final_numbers_received'))
@@ -201,12 +223,20 @@
                                     @if($status['note_count'])<span>· {{ $status['note_count'] }} note(s)</span>@endif
                                 </span>
                             </a>
+                            @if($status['waitingCrew'] ?? [])
+                                <details class="tracker-waiting-crew">
+                                    <summary>Waiting for {{ collect($status['waitingCrew'])->pluck('name')->join(', ') }}</summary>
+                                    @foreach($status['waitingCrew'] as $waitingCrew)
+                                        <p><strong>{{ $waitingCrew['name'] }}</strong><br>{{ implode(' · ', $waitingCrew['shifts']) }}</p>
+                                    @endforeach
+                                </details>
+                            @endif
                         </td>
                     @endunless
                 @endforeach
             </tr>
         @empty
-            <tr><td colspan="{{ $definitions->count() + 1 }}" class="muted">No concert events are scheduled in {{ $year }}.</td></tr>
+            <tr><td colspan="{{ $definitions->count() + 1 }}" class="muted">No {{ $kind }} events {{ $attention ? 'need attention' : 'are scheduled' }} in {{ $year }}.</td></tr>
         @endforelse
         </tbody>
     </table></div>

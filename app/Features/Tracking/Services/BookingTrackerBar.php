@@ -48,10 +48,12 @@ class BookingTrackerBar
         $booking = $event->concertBookingItem?->booking;
 
         return [
-            'definition' => $detail['definition'], 'task' => $task, 'status' => $detail['status'],
+            'event' => $event, 'definition' => $detail['definition'], 'task' => $task, 'status' => $detail['status'],
             'context' => $detail['task']->scope_type === 'booking' && $booking ? $booking->studio_name.' · Shared across this booking’s concerts' : $event->name.' · '.$event->event_date?->format('j M Y'),
             'automaticLabel' => 'Email delivery', 'emailTask' => true,
-            'statusCaption' => $task->status_override === 'complete' ? 'Manually approved' : 'Completed when email is sent',
+            'automaticOnly' => $detail['definition']['key'] === 'approval_link_email',
+            'automaticHelp' => 'The initial 3.5 approval email must be successfully sent before the studio can review or release the concert. Queued, scheduled or failed delivery does not complete this task.',
+            'statusCaption' => $detail['definition']['key'] !== 'approval_link_email' && $task->status_override === 'complete' ? 'Manually approved' : 'Completed when email is sent',
             'statusTone' => $detail['status']['tone'],
             'dueDate' => $detail['status']['dueDate'], 'overdue' => $detail['status']['overdue'],
             'assignees' => $this->assignees()->orderBy('name')->get(),
@@ -68,7 +70,7 @@ class BookingTrackerBar
         $event = $detail['event'];
 
         return [
-            'definition' => $detail['definition'], 'task' => $detail['task'], 'status' => $detail['status'],
+            'event' => $event, 'definition' => $detail['definition'], 'task' => $detail['task'], 'status' => $detail['status'],
             'statusTone' => $detail['status']['tone'], 'automaticOnly' => true,
             'automaticHelp' => $detail['definition']['key'] === 'photos_uploaded' ? 'Upload progress comes from the uploader. Each required photo role completes automatically after its concert uploads are verified; waived work stays separate.' : ($detail['definition']['key'] === 'crew_ready' ? 'This status follows Event availability. Assign, publish and acknowledge the required crew roles there.' : $detail['definition']['description']),
             'statusCaption' => $detail['definition']['key'] === 'photos_uploaded' ? 'Automatic from photo uploads' : ($detail['definition']['key'] === 'crew_ready' ? 'Automatic from event availability' : 'Automatic from source records'),
@@ -169,7 +171,7 @@ class BookingTrackerBar
             : ($open && $due?->lte(today()->addDays(3)) ? 'near-due' : ($status['key'] === 'waiting' ? 'ready' : $status['key']));
 
         return [
-            'statusTone' => $tone,
+            'event' => $event, 'statusTone' => $tone,
             'definition' => app(ConcertTrackerTaskCatalog::class)->find('final_numbers_received'),
             'task' => $task, 'status' => $status, 'automaticOnly' => true,
             'context' => $booking->studio_name.' · Final families and all concert seats',
@@ -178,6 +180,7 @@ class BookingTrackerBar
             'assignees' => $this->assignees()->orderBy('name')->get(), 'statuses' => self::STATUSES,
             'followUpStatuses' => self::FOLLOW_UP_STATUSES,
             'updateUrl' => route('admin.concert-bookings.numbers-tracker.update', $booking),
+            'event' => $booking->items->first(fn ($item) => $item->scheduling_event_id !== null)?->schedulingEvent,
             'eventUrl' => $this->bookingEventUrl($booking),
             'returnUrl' => route('admin.concert-tracker.index', $returnContext ?: ['view' => 'date', 'year' => $booking->items->min('event_date')?->year ?? now()->year, 'phase' => 'booking']),
         ];

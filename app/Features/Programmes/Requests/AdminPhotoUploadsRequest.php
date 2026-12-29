@@ -6,6 +6,6 @@ class AdminPhotoUploadsRequest extends ProgrammeVersionRequest
 {
     public function rules(): array
     {
-        return ['plan_uuid' => ['nullable', 'uuid']];
+        return ['plan_uuid' => ['nullable', 'uuid'], 'day' => ['nullable', 'uuid'], 'section' => ['nullable', 'uuid']];
     }
 }

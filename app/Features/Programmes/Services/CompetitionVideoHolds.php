@@ -19,7 +19,8 @@ class CompetitionVideoHolds
     {
         abort_unless($event->event_type->value === 'competition', 422);
         $programme = Programme::where('scheduling_event_id', $event->id)->firstOrFail();
-        $plan = ProgrammeUploadPlan::where('programme_id', $programme->id)->latest('id')->firstOrFail();
+        $planId = ProgrammeUploadPlan::where('programme_id', $programme->id)->max('id');
+        $plan = ProgrammeUploadPlan::findOrFail($planId);
         $item = collect($this->nodes->nodes($plan))->first(fn (array $node) => $node['uuid'] === strtolower($itemUuid)
             && ($node['kind'] ?? null) === 'item' && ($node['merged_into_uuid'] ?? null) === null);
         abort_unless($item, 422, 'Choose a competition routine.');

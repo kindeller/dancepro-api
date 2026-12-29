@@ -30,6 +30,7 @@ use App\Features\Payments\Services\FakePaymentGateway;
 use App\Features\Programmes\Policies\ProgrammePolicy;
 use App\Features\Tracking\Models\ConcertTrackerAlert;
 use App\Features\Tracking\Models\ConcertTrackerEmailDelivery;
+use App\Features\Tracking\Services\CompetitionTracker;
 use App\Features\Tracking\Services\ConcertTracker;
 use App\Models\User;
 use App\Shared\Support\LocalDevelopmentSafety;
@@ -245,7 +246,7 @@ class AppServiceProvider extends ServiceProvider
             $trackerYear = request()->routeIs('admin.concert-tracker.index') ? (int) request('year', now()->year) : now()->year;
             $view->with('concertTrackerNotificationYear', $trackerYear);
             $view->with('concertTrackerAttentionCount', $user && Gate::allows('manageScheduling')
-                ? app(ConcertTracker::class)->notificationCount($trackerYear)
+                ? app(ConcertTracker::class)->notificationCount($trackerYear) + app(CompetitionTracker::class)->notificationCount($trackerYear)
                 : 0);
         });
     }

@@ -1,5 +1,6 @@
 @extends('layouts.admin', ['title' => 'Event revenue settings', 'heading' => $event['name'], 'subheading' => 'Event revenue · days, target, wages and expenses'])
 @section('content')
+@include('admin.tracking._competition-return', ['trackerEvent' => $event['scheduling_event']])
 <p><a href="{{ route('admin.media-sales.index', ['tab' => 'revenue', 'kind' => $event['kind']]) }}">← Event revenue</a></p>
 @if($event['studio'])<p><strong>{{ $event['studio'] }}</strong> · {{ $event['date']?->format('j M Y') }}</p>@endif
 @if(session('status'))<p class="notice">{{ session('status') }}</p>@endif

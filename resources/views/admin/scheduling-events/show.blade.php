@@ -1,5 +1,6 @@
 @extends('layouts.admin', ['title' => $event->name, 'heading' => $event->name, 'subheading' => ($event->venue?->name ?? 'Venue not set')])
 @section('content')
+@include('admin.tracking._competition-return', ['trackerEvent' => $event])
 <div class="toolbar" style="margin-bottom:16px"><a class="button secondary" href="{{ route('admin.programmes.show', $event) }}">Prepare programme</a> @if($event->event_type->value !== 'competition')<a class="button secondary" href="{{ route('admin.photo-uploads.show', $event) }}">Photo uploads</a>@endif</div>
 @include('admin.event-management._tabs')
 @if($event->cancelled_at)<div class="card card-pad" style="margin-bottom:20px;border-color:#b9b9b9;background:#ededed;color:#555"><span class="badge cancelled">Cancelled</span> <strong style="text-decoration:line-through">{{ $event->name }}</strong><p style="margin-bottom:0">This event is retained for history. Upcoming work, availability, roster publishing, clock-in/out and new timesheet activity are disabled.</p></div>@endif

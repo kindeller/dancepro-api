@@ -3,6 +3,7 @@
 namespace App\Features\Programmes\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class AdminCompetitionVideoRequest extends FormRequest
 {
@@ -13,6 +14,9 @@ class AdminCompetitionVideoRequest extends FormRequest
 
     public function rules(): array
     {
-        return [];
+        return [
+            'day' => ['nullable', 'uuid'], 'section' => ['nullable', 'uuid'],
+            'state' => ['nullable', Rule::in(['all', 'attention', 'available', 'held'])],
+        ];
     }
 }

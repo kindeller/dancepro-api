@@ -1,17 +1,12 @@
 @extends('layouts.admin', ['title' => $presentation['title'], 'heading' => $presentation['title'], 'subheading' => 'Competition photos · '.$eventCode])
 
 @section('content')
+@include('admin.tracking._competition-return', ['trackerEvent' => $event])
 @include('admin.media._backend-gallery-styles')
 @if(session('status'))<p class="notice" role="status">{{ session('status') }}</p>@endif
 @if($errors->any())<p class="error" role="alert">{{ $errors->first() }}</p>@endif
-<div class="toolbar" style="margin-bottom:16px">
-    <a class="button secondary" href="{{ route('admin.competition-gallery.index') }}"><span aria-hidden="true">←</span> Back to Competition photos</a>
-    <a class="button secondary" href="{{ route('admin.photo-uploads.show', $event) }}">Photo uploads</a>
-    <a class="button secondary" href="{{ route('admin.competition-gallery.settings', $event) }}">Gallery settings</a>
-    <a class="button secondary" href="{{ route('admin.competition-videos.index', $event) }}">Video matching &amp; HOLD</a>
-    <a class="button secondary" href="{{ route('admin.competition-gallery.customer-preview', $event) }}">Customer preview</a>
-    <span class="badge">Private · admin preview</span>
-</div>
+@include('admin.tracking._photo-workspace-tabs', ['photoEvent' => $event, 'photoTab' => 'gallery'])
+<details style="margin-bottom:16px"><summary>Gallery settings</summary><a href="{{ route('admin.competition-gallery.settings', $event) }}">Edit gallery settings</a></details>
 @include('admin.media._photo-gallery-tabs')
 <p class="muted">Uploaded photos from both photographers appear together. Customer access requires gallery readiness. Video upload status and HOLD are managed separately.</p>
 @if($stale)<p class="card card-pad">These photos use an earlier programme. Reconciliation is needed before customer release.</p>@endif

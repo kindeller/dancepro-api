@@ -51,6 +51,9 @@ class ConcertTracker
 
         $rows = $rows->filter(fn (array $row): bool => ! $row['pending'] || $definitions->contains('key', 'booking_received'))
             ->map(function (array $row) use ($definitions): array {
+                $row['processComplete'] = ! $row['pending'] && $row['tasks']->isNotEmpty()
+                    && $row['tasks']->every(fn (array $task): bool => in_array($task['key'], ['complete', 'not_required'], true));
+                $row['nextActions'] = app(TrackerWorkspace::class)->nextActions($row['tasks']);
                 $row['tasks'] = $row['tasks']->only($definitions->pluck('key')->all());
 
                 return $row;

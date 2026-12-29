@@ -12,6 +12,7 @@ use App\Features\Crew\Models\CrewRole;
 use App\Features\Customers\Models\CustomerStudio;
 use App\Features\Customers\Services\StudioCommunicationHistory;
 use App\Features\Media\Models\MediaCollection;
+use App\Features\Programmes\Actions\SaveProgrammeDraft;
 use App\Features\Programmes\Models\Programme;
 use App\Features\Programmes\Models\ProgrammeSource;
 use App\Features\Scheduling\Models\SchedulingEvent;
@@ -28,6 +29,7 @@ use App\Features\Studios\Notifications\StudioAccountInvitation;
 use App\Features\Tracking\Actions\ConsolidateConcertEmailTasks;
 use App\Features\Tracking\Actions\ConsolidateConcertWeekTasks;
 use App\Features\Tracking\Actions\CreateConcertTrackerAlerts;
+use App\Features\Tracking\Actions\SaveConcertTrackerTaskFields;
 use App\Features\Tracking\Actions\UpdateConcertTrackerTask;
 use App\Features\Tracking\Jobs\SendConcertTrackerEmail;
 use App\Features\Tracking\Mail\ConcertTrackerMessage;
@@ -57,6 +59,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\ViewErrorBag;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class ConcertTrackerTest extends TestCase
@@ -531,6 +534,32 @@ class ConcertTrackerTest extends TestCase
             ->assertOk()->assertSee('Confirm portrait shoot requirements')->assertSee('Complete');
     }
 
+    public function test_studio_booking_changes_close_at_midnight_on_the_event_date(): void
+    {
+        [, $event] = $this->fixture();
+        $event->update(['event_date' => '2026-10-15']);
+        $customer = User::factory()->customer()->create();
+        StudioAccountAccess::create(['studio_id' => $event->studio_id, 'user_id' => $customer->id,
+            'email' => $customer->email, 'role' => 'director', 'status' => 'active', 'activated_at' => now()]);
+        $this->actingAs($customer);
+        $card = fn () => app(StudioCommunicationHistory::class)->forUser($customer, $event->studio)['hub']['events']->firstWhere('event.id', $event->id);
+        $this->travelTo(Carbon::parse('2026-10-14 23:59:59', config('app.timezone')));
+        $this->assertTrue($card()['canRequestBookingChanges']);
+        foreach (['2026-10-15 00:00:00', '2026-10-16 12:00:00'] as $time) {
+            $this->travelTo(Carbon::parse($time, config('app.timezone')));
+            $this->assertFalse($card()['canRequestBookingChanges']);
+            $page = $this->get(route('customer.studio-communications.index', [$event->studio, 'tab' => 'events']))->assertOk();
+            $doc = new \DOMDocument;
+            @$doc->loadHTML($page->getContent());
+            $buttons = (new \DOMXPath($doc))->query('//button[contains(@class,"edit-booking") and @disabled]');
+            $this->assertSame(1, $buttons->length);
+            $this->post(route('customer.studio-events.booking-changes.store', [$event->studio, $event]),
+                ['change_type' => 'times', 'requested_value' => '19:00'])->assertSessionHasErrors('booking');
+            $this->assertDatabaseCount('studio_booking_change_requests', 0);
+            $this->assertDatabaseMissing('concert_tracker_alerts', ['type' => 'studio_booking_change']);
+        }
+    }
+
     public function test_studio_can_request_a_structured_booking_change_and_management_can_resolve_it(): void
     {
         [$staff, $event] = $this->fixture();
@@ -893,7 +922,7 @@ class ConcertTrackerTest extends TestCase
         $this->assertCount(18, $row['tasks']);
         foreach ($row['tasks'] as $task) {
             $this->followingRedirects()->get($task['detailUrl'])->assertOk()
-                ->assertSee('Task navigation')->assertSee('Back to tracker')->assertSee('Back to event')
+                ->assertSee('Task navigation')->assertSee('Back to event tracker')->assertSee('Back to event')
                 ->assertSee('Task instructions')->assertSee($task['definition']['description']);
             if ($task['sourceUrl']) {
                 $this->followingRedirects()->get(strtok($task['sourceUrl'], '#'))->assertOk();
@@ -1220,7 +1249,7 @@ class ConcertTrackerTest extends TestCase
         foreach (['invoice_sent', 'booking_received', 'final_numbers_received', 'slideshow_received'] as $key) {
             $this->get(route('admin.concert-tracker.tasks.show', [$event, $key]))->assertOk()
                 ->assertSee('This task cannot be completed yet')->assertSee('Task navigation')
-                ->assertSee('Back to tracker')->assertSee('Back to event')->assertSee('Task instructions');
+                ->assertSee('Back to event tracker')->assertSee('Back to event')->assertSee('Task instructions');
         }
     }
 
@@ -1387,7 +1416,7 @@ class ConcertTrackerTest extends TestCase
             $detail = $tracker->detail($event->fresh(), 'post_concert_email');
             $this->assertSame($first->id, $detail['task']->scope_id);
             $this->assertSame('2026-11-10', $detail['status']['dueDate']->toDateString());
-            foreach (['Junior Concert', 'Senior Concert', 'Final concert in group', 'Studio Hub', 'Upload studio files', 'Studio messages', 'Access Code', 'My Purchases', 'select multiple videos', 'Review & release concert video'] as $text) {
+            foreach (['Junior Concert', 'Senior Concert', 'Final concert in group', 'Studio Hub', 'Upload studio files', 'Studio messages', 'Access Code', 'My Gallery', 'select multiple videos', 'Review & release concert video'] as $text) {
                 $this->assertStringContainsString($text, $detail['renderedTemplate']['body']);
             }
             foreach (['Separate group', 'Cancelled concert', 'principal offer', 'Please send a PDF', "You'll have", '{{'] as $text) {
@@ -1544,6 +1573,56 @@ class ConcertTrackerTest extends TestCase
         $this->assertNull($tasks[2]->fresh()->assignee_user_id);
         $migration->down();
         $this->assertSame($staff->id, $tasks[0]->fresh()->assignee_user_id);
+    }
+
+    public function test_programme_confirmation_reopens_after_the_draft_changes(): void
+    {
+        [$staff, $event] = $this->fixture();
+        $programme = Programme::create(['scheduling_event_id' => $event->id, 'draft_version' => 1]);
+        $programme->revisions()->create(['version' => 1, 'confirmed_at' => now(), 'snapshot' => ['nodes' => []]]);
+        $status = fn () => app(ConcertTracker::class)->detail($event->fresh(), 'programme_prepared')['status'];
+        $this->assertSame('complete', $status()['key']);
+        app(SaveProgrammeDraft::class)->execute($programme, $staff, 1, []);
+        $this->assertSame('Changes to confirm', $status()['label']);
+        $this->assertNull($status()['completedAt']);
+        $programme->revisions()->create(['version' => 2, 'confirmed_at' => now(), 'snapshot' => ['nodes' => []]]);
+        $this->assertSame('complete', $status()['key']);
+    }
+
+    public function test_roster_readiness_respects_role_quantities_and_shift_overrides(): void
+    {
+        [, $event] = $this->fixture();
+        $event->update(['roster_status' => 'published']);
+        $role = CrewRole::where('code', 'concert-photographer-p1')->firstOrFail();
+        $event->roleRequirements()->create(['crew_role_id' => $role->id, 'quantity' => 2]);
+        $shift = $event->shifts()->create(['shift_date' => $event->event_date, 'period' => 'morning']);
+        $assignment = $shift->assignments()->create(['crew_role_id' => $role->id, 'crew_profile_id' => CrewProfile::factory()->create()->id, 'status' => 'published', 'acknowledgement_status' => 'acknowledged']);
+        $this->assertFalse($event->fresh()->rosterIsReady());
+        $override = $shift->roleRequirements()->create(['crew_role_id' => $role->id, 'quantity' => 1]);
+        $this->assertTrue($event->fresh()->rosterIsReady());
+        $override->update(['quantity' => 2]);
+        $this->assertFalse($event->fresh()->rosterIsReady());
+        $override->update(['quantity' => 1]);
+        $assignment->update(['acknowledgement_status' => 'reset_by_material_change']);
+        $this->assertFalse($event->fresh()->rosterIsReady());
+        $assignment->update(['acknowledgement_status' => 'acknowledged']);
+        $this->assertTrue($event->fresh()->rosterIsReady());
+    }
+
+    public function test_initial_approval_email_cannot_be_certified_by_an_old_manual_override(): void
+    {
+        [$staff, $event] = $this->fixture();
+        ConcertTrackerTask::create(['scope_type' => 'event', 'scope_id' => $event->id, 'task_key' => 'approval_link_email', 'status' => 'complete', 'status_override' => 'complete', 'completed_at' => now()]);
+        $status = app(ConcertTracker::class)->detail($event->fresh(), 'approval_link_email')['status'];
+        $this->assertSame('Not sent', $status['label']);
+        $this->assertNull($status['completedAt']);
+        $this->actingAs($staff)->get(route('admin.concert-tracker.tasks.show', [$event, 'approval_link_email']))->assertOk()->assertDontSee('name="status_override"', false);
+        try {
+            app(SaveConcertTrackerTaskFields::class)->execute('event', $event->id, 'approval_link_email', $staff, ['status_override' => 'complete']);
+            $this->fail('Initial approval delivery must not be overridden.');
+        } catch (ValidationException $error) {
+            $this->assertArrayHasKey('status', $error->errors());
+        }
     }
 
     private function fixture(string $studioCode = 'AUR'): array

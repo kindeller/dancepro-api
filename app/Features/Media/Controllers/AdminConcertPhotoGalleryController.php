@@ -15,6 +15,8 @@ use App\Features\Programmes\Models\ProgrammePhotoFile;
 use App\Features\Programmes\Models\ProgrammePhotoGallery;
 use App\Features\Programmes\Services\ProgrammePhotoPreview;
 use App\Features\Scheduling\Models\SchedulingEvent;
+use App\Features\Tracking\Services\BookingTrackerBar;
+use App\Features\Tracking\Services\ConcertTracker;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
@@ -29,10 +31,12 @@ class AdminConcertPhotoGalleryController extends Controller
             ->header('Cache-Control', 'private, no-store');
     }
 
-    public function show(AdminConcertPhotoGalleryRequest $request, SchedulingEvent $schedulingEvent, ConcertPhotoGallerySetup $gallery): Response
+    public function show(AdminConcertPhotoGalleryRequest $request, SchedulingEvent $schedulingEvent, ConcertPhotoGallerySetup $gallery, ConcertTracker $tracker, BookingTrackerBar $bar): Response
     {
+        $trackerBar = $bar->sourcePage($tracker->detail($schedulingEvent, 'photos_uploaded'), $request->session()->get('concert_tracker_context', []));
+
         return response()->view($request->validated('album') ? 'admin.media.concert-photo-album' : 'admin.media.concert-photo-gallery',
-            $request->validated('album') ? $gallery->albumView($schedulingEvent, $request->validated('album')) : $gallery->editor($schedulingEvent))
+            $request->validated('album') ? ($gallery->albumView($schedulingEvent, $request->validated('album')) + compact('trackerBar')) : ($gallery->editor($schedulingEvent)) + compact('trackerBar'))
             ->header('Cache-Control', 'private, no-store');
     }
 
@@ -63,7 +67,7 @@ class AdminConcertPhotoGalleryController extends Controller
         abort_unless($schedulingEvent->event_type->value === 'concert', 404);
         $gallery = ProgrammePhotoGallery::where('scheduling_event_id', $schedulingEvent->id)->firstOrFail();
         $file = ProgrammePhotoFile::inGallery($gallery)->where('programme_photo_files.uuid', $photo)->firstOrFail();
-        abort_unless($file->storage_disk === 'local' && Storage::disk('local')->exists($file->storage_key), 404);
+        abort_unless($file->storage_disk && Storage::disk($file->storage_disk)->exists($file->storage_key), 404);
 
         return Storage::disk('local')->response($preview->key($file, $request->validated('size', 'preview'), $schedulingEvent),
             $file->uuid.'.jpg', ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, no-store'], 'inline');
