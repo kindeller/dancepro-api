@@ -80,6 +80,13 @@ jobs:
               sed -Ei "s|^#?[[:space:]]*${env_key}=.*$|${env_key}=${env_value}|" .env
           }
 
+          # Sail sources .env before starting Compose. Match the bind-mounted checkout owner.
+          replace_env_value WWWUSER "$(id -u)"
+          replace_env_value WWWGROUP "$(id -g)"
+          for port in FORWARD_DB_PORT FORWARD_REDIS_PORT FORWARD_MAILPIT_PORT FORWARD_MAILPIT_DASHBOARD_PORT; do
+              replace_env_value "$port" "${!port}"
+          done
+
           replace_env_value DB_CONNECTION mysql
           replace_env_value DB_HOST mysql
           replace_env_value DB_PORT 3306
@@ -105,6 +112,18 @@ jobs:
       - name: Start Sail and wait for healthy services
         id: sail
         run: ./vendor/bin/sail up -d --wait --wait-timeout 180
+
+      - name: Verify Sail can write Laravel runtime files
+        run: |
+          ./vendor/bin/sail exec -T -u sail laravel.test bash -ec '
+            for path in .env storage/logs bootstrap/cache; do
+              if [[ ! -w "$path" ]]; then
+                id
+                stat -c "%n owner=%u:%g mode=%a" "$path"
+                exit 1
+              fi
+            done
+          '
 
       - name: Verify deployment permissions with separate Unix identities
         run: ./vendor/bin/sail exec -T -u root laravel.test bash tests/Deployment/permissions.sh
