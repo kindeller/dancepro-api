@@ -1,5 +1,25 @@
 # Customer web gallery
 
+## V3 private My Media customers, 29 December 2026
+
+The V3 migration queues one job on the existing database default queue.
+The migration runs under a separate database profile, so the restarted
+worker checks the site's private-test settings before creating users.
+Both steps stop provisioning on 5 January 2027 at 00:00 UTC. That cutoff
+does not deactivate accounts. Disable these test accounts before public launch.
+
+The job creates verified customer profiles for the three local test addresses
+at dancepro.test (granted.customer, ungranted.customer and orders.customer).
+Only password hashes are included. Existing, pending and soft-deleted
+addresses are skipped. It sends no mail and copies no orders or media grants.
+Rerunning the job leaves existing accounts alone. Rollback keeps customer
+records and their activity intact.
+
+Four focused tests passed for My Media access, duplicate addresses,
+the migration and the private-site restrictions. The full Sail suite
+passed 1,437 tests with two skipped. After deployment, check
+the default worker and sign in to My Media with each new account.
+
 ## Native app repositories, 29 December 2026
 
 The API ignores `apps/`. Mac Uploader and Fire TV now have separate local
