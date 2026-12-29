@@ -381,7 +381,13 @@ Route::middleware(['auth', 'two-factor.required', 'customer.onboarded'])->prefix
 Route::middleware(['auth', 'two-factor.required', 'customer.onboarded'])->prefix('my/checkout')->name('customer.checkout.')->group(function (): void {
     Route::post('account-cart', [CustomerCheckoutController::class, 'accountCart'])->name('account-cart');
     Route::get('{order}', [CustomerCheckoutController::class, 'show'])->name('show');
-    Route::post('{order}/pay', [CustomerCheckoutController::class, 'pay'])->middleware('throttle:10,1')->name('pay');
+    Route::get('{order}/invoice', [CustomerCheckoutController::class, 'invoice'])->name('invoice');
+    Route::get('{order}/photos-zip/{part}', [CustomerCheckoutController::class, 'photosZip'])
+        ->where('part', '[a-f0-9]{64}')->middleware('throttle:5,1,order-zip-download')->name('photos-zip');
+    Route::post('{order}/photos-zip/{part}', [CustomerCheckoutController::class, 'prepareZip'])
+        ->where('part', '[a-f0-9]{64}')->middleware('throttle:10,1,order-zip-prepare')->name('prepare-zip');
+    Route::get('{order}/zip-status', [CustomerCheckoutController::class, 'zipStatus'])->middleware('throttle:30,1,order-zip-status')->name('zip-status');
+    Route::post('{order}/pay', [CustomerCheckoutController::class, 'pay'])->middleware('throttle:10,1,customer-order-payment')->name('pay');
 });
 Route::middleware(['auth', 'two-factor.required', 'customer.onboarded'])
     ->get('my/purchases/{entitlement}/assets/{asset}/download', CustomerPurchasedMediaDownloadController::class)

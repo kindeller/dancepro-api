@@ -3,7 +3,9 @@
 namespace Tests\Feature\Customers;
 
 use App\Features\Customers\Models\CustomerMediaSelection;
+use App\Features\Customers\Models\GuestGalleryAccess;
 use App\Features\Customers\Services\CustomerCompetitionCart;
+use App\Features\Customers\Services\GuestCompetitionCart;
 use App\Features\Media\Models\MediaCollection;
 use App\Features\Media\Models\MediaPriceList;
 use App\Features\Media\Support\MediaType;
@@ -13,12 +15,39 @@ use App\Features\Programmes\Services\CompetitionCustomerPreview;
 use App\Features\Scheduling\Models\SchedulingEvent;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class CustomerCompetitionCartTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_customers_and_guests_can_order_pending_videos_once_routine_photos_are_available(): void
+    {
+        $user = User::factory()->customer()->create();
+        $event = SchedulingEvent::create(['name' => 'Pre-order event', 'event_type' => 'competition', 'event_date' => now()]);
+        $item = (string) Str::uuid();
+        $photo = (object) ['uuid' => (string) Str::uuid()];
+        $this->mock(CompetitionCustomerPreview::class)->shouldReceive('browse')->andReturn([
+            'selected' => ['kind' => 'item', 'label' => '01 Energy Dance Studio'], 'breadcrumbs' => [],
+            'photos' => new LengthAwarePaginator([$photo], 1, 48),
+        ]);
+        $input = ['product' => 'routine_video', 'item_uuid' => $item, 'action' => 'add'];
+        $cart = app(CustomerCompetitionCart::class);
+        $this->assertTrue($cart->save($user, $event, $input)['in_cart']);
+        $quote = $cart->forEvent($user, $event, true);
+        $this->assertSame(1800, $quote['total']);
+        $this->assertTrue(array_values($quote['selectionDetails'])[0]['can_add']);
+
+        $guest = GuestGalleryAccess::create([
+            'gallery_type' => 'competition', 'scheduling_event_id' => $event->id,
+            'email' => 'guest@example.test', 'email_hash' => hash('sha256', 'guest@example.test'), 'expires_at' => now()->addDay(),
+        ]);
+        $guestCart = app(GuestCompetitionCart::class);
+        $this->assertTrue($guestCart->save($guest, $event, $input)['in_cart']);
+        $this->assertSame(1800, $guestCart->forEvent($guest, $event)['total']);
+    }
 
     public function test_thresholds_are_inclusive_and_overlapping_photos_are_charged_once(): void
     {

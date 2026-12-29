@@ -31,6 +31,14 @@ return [
 
     'connections' => [
 
+        'media-archives' => [
+            'driver' => 'database',
+            'table' => 'jobs',
+            'queue' => 'media-archives',
+            'retry_after' => 1230,
+            'after_commit' => true,
+        ],
+
         'programmes' => [
             'driver' => 'database',
             'table' => 'jobs',

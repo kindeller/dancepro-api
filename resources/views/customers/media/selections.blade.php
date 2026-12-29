@@ -2,12 +2,7 @@
 
 @push('styles')
 <style>
-    .account-selection-nav { display:flex; align-items:center; gap:8px; margin-bottom:28px; }
-    .account-selection-links { display:flex; gap:8px; margin-left:auto; }
-    .account-selection-nav a { display:inline-flex; align-items:center; gap:8px; min-height:42px; padding:10px 15px; border:1px solid var(--line); border-radius:9px; background:#fff; color:var(--ink); font-weight:800; line-height:1; text-decoration:none; transition:border-color .18s ease,background-color .18s ease,color .18s ease,transform .18s ease; }
-    .account-selection-nav svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
-    .account-selection-nav a:hover,.account-selection-nav a:focus-visible { border-color:#078bc4; background:#e7f7fe; color:#07688f; outline:0; transform:translateY(-1px); }
-    .account-selection-nav a[aria-current="page"] { border-color:#078bc4; background:#e9f7fc; color:#07688f; }
+    @include('customers.media._item-styles')
     .event-selection-group { margin-bottom:20px; overflow:visible; }
     .event-selection-head { display:flex; align-items:center; gap:15px; padding:15px 18px; border-bottom:1px solid var(--line); }
     .event-selection-logo { width:64px; height:48px; flex:0 0 64px; border-radius:7px; background:#10212c; object-fit:contain; }
@@ -19,14 +14,9 @@
     .event-selection-group.is-deferred .event-selection-choice { border-color:var(--line); background:#f3f5f6; }
     .event-selection-items { display:grid; gap:10px; padding:14px; }
     .event-selection-items.is-favourites { grid-template-columns:repeat(auto-fill,minmax(190px,230px)); align-items:start; }
-    .event-selection-item { display:flex; align-items:center; gap:13px; padding:10px; border:1px solid var(--line); border-radius:9px; background:#fff; }
     .event-selection-items.is-favourites .event-selection-item { display:flex; flex-direction:column; align-items:stretch; padding:0; overflow:hidden; }
-    .event-selection-thumb { display:block; width:100px; height:75px; flex:0 0 100px; border-radius:6px; background:#14212a; object-fit:contain; }
     .event-selection-items.is-favourites .event-selection-thumb { width:100%; height:auto; aspect-ratio:4/3; border-radius:0; }
-    .event-selection-copy { min-width:0; flex:1; }
     .event-selection-items.is-favourites .event-selection-copy { padding:2px 12px; }
-    .event-selection-copy strong,.event-selection-copy span { display:block; }
-    .event-selection-copy span { margin-top:3px; color:var(--muted); font-size:14px; }
     .event-selection-actions { display:flex; gap:7px; }
     .event-selection-actions form:has(.selection-icon.heart) { order:1; }
     .event-selection-actions form:has(.selection-icon.cart) { order:2; }
@@ -42,7 +32,9 @@
     .event-selection-more { display:flex; justify-content:flex-end; padding:0 14px 14px; }
     .event-selection-more button { border:0; background:transparent; color:#0879a7; font:inherit; font-weight:800; cursor:pointer; }
     .event-selection-totals { color:var(--ink); padding:14px 18px; border-top:1px solid var(--line); background:#f7fafb; }
-    .event-selection-totals p { display:flex; justify-content:space-between; gap:15px; margin:4px 0; }
+    .event-selection-totals p { display:flex; justify-content:flex-end; align-items:baseline; gap:15px; margin:4px 0; }
+    .event-selection-totals p span { min-width:0; text-align:right; }
+    .event-selection-totals p strong { flex:0 0 auto; text-align:right; }
     .studio-cart-explanation { margin:0; padding:14px 18px; background:#eaf7fc; color:#215064; font-size:14px; }
     .studio-cart-event + .studio-cart-event { border-top:2px solid var(--line); }
     .studio-cart-event-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:20px 18px 0; }
@@ -72,7 +64,7 @@
     .account-favourite-preview-actions .selection-icon { border-color:#ffffff9c; background:#102a3bd9; color:#fff; backdrop-filter:blur(4px); }
     .account-favourite-preview-actions .selection-icon.heart { background:#385fbe; }
     .account-favourite-preview-actions .selection-icon.cart.is-selected { background:#078bc4; }
-    @media(max-width:600px) { .account-selection-nav { align-items:stretch; flex-direction:column; } .account-selection-links { width:100%; margin-left:0; } .account-selection-links a { flex:1; } .event-selection-item { align-items:flex-start; flex-wrap:wrap; } .event-selection-actions { margin-left:113px; } .event-selection-items.is-favourites { grid-template-columns:repeat(2,minmax(0,1fr)); } .event-selection-items.is-favourites .event-selection-actions { margin-left:0; } }
+    @media(max-width:600px) { .event-selection-item { align-items:flex-start; flex-wrap:wrap; } .event-selection-actions { margin-left:113px; } .event-selection-items.is-favourites { grid-template-columns:repeat(2,minmax(0,1fr)); } .event-selection-items.is-favourites .event-selection-actions { margin-left:0; } }
     @media(max-width:600px) {
         .studio-cart-event .event-selection-item { display:grid; grid-template-columns:80px minmax(0,1fr) 34px; align-items:start; gap:10px; }
         .studio-cart-event .event-selection-thumb { width:80px; height:60px; }
@@ -87,13 +79,13 @@
 @endpush
 
 @section('content')
-<section class="hero"><div class="container"><div class="eyebrow">Your DancePro account</div><h1>{{ $mode === 'favourites' ? 'Favourites' : 'Cart' }}</h1><p class="lead">Media saved across all your events.</p></div></section>
+<section class="hero"><div class="container">@include('customers._heading', ['heading' => $mode === 'favourites' ? 'Favourites' : 'Cart', 'description' => 'Media saved across all your events.'])</div></section>
 <section class="section"><div class="container">
-    <nav class="account-selection-nav" aria-label="Saved media"><a href="{{ route('customer.media.index') }}">My Media</a><span class="account-selection-links"><a href="{{ route('customer.media.favourites') }}" @if($mode === 'favourites')aria-current="page"@endif>♡ Favourites</a><a href="{{ route('customer.media.cart') }}" @if($mode === 'cart')aria-current="page"@endif><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.1 11h11.5l2-8H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>Cart</a></span></nav>
+    <p><a class="button secondary" href="{{ route('customer.media.index') }}">← My Media</a></p>
     @if(session('status'))<p role="status">{{ session('status') }}</p>@endif
     @if($errors->any())<div class="card card-body" role="alert">{{ $errors->first() }}</div>@endif
     @forelse($groups as $group)
-        <section class="card event-selection-group" @if($mode === 'cart')data-cart-group data-subtotal="{{ $group['subtotal'] }}" data-discount="{{ $group['discount'] }}" data-total="{{ $group['total'] }}"@endif>
+        <section class="card event-selection-group" @if($mode === 'cart')data-cart-group data-subtotal="{{ $group['displaySubtotal'] ?? $group['subtotal'] }}" data-director-discount="{{ $group['directorDiscount'] ?? 0 }}" data-discount="{{ $group['discount'] }}" data-total="{{ $group['total'] }}"@endif>
             <header class="event-selection-head">
                 @if($group['logo'])<img class="event-selection-logo" src="{{ $group['logo'] }}" alt="">@endif
                 <div><h2>{{ $group['title'] }}</h2>
@@ -117,12 +109,13 @@
             @else
                 @include('customers.media._selection-items')
             @endif
-            @if($mode === 'cart')<footer class="event-selection-totals"><p><span>{{ isset($group['events']) ? 'Studio subtotal' : 'Event subtotal' }}</span><strong>${{ number_format($group['subtotal'] / 100, 2) }}</strong></p>@if($group['discount'] > 0)<p><span>{{ isset($group['events']) ? 'Studio bulk discount' : 'Event bulk discount' }} ({{ $group['discount_percent'] }}%)</span><strong>−${{ number_format($group['discount'] / 100, 2) }}</strong></p>@endif<p><span>{{ isset($group['events']) ? 'Studio total' : 'Event total' }}</span><strong>${{ number_format($group['total'] / 100, 2) }}</strong></p></footer>@endif
+            @if($mode === 'cart')<footer class="event-selection-totals"><p><span>{{ isset($group['events']) ? 'Studio subtotal' : 'Event subtotal' }}</span><strong>${{ number_format(($group['displaySubtotal'] ?? $group['subtotal']) / 100, 2) }}</strong></p>@if(($group['directorDiscount'] ?? 0) > 0)<p><span>Studio director discount</span><strong>−${{ number_format($group['directorDiscount'] / 100, 2) }}</strong></p>@endif
+            @if($group['discount'] > 0)<p><span>{{ isset($group['events']) ? 'Studio bulk discount' : 'Event bulk discount' }} ({{ $group['discount_percent'] }}%)</span><strong>−${{ number_format($group['discount'] / 100, 2) }}</strong></p>@endif<p><span>{{ isset($group['events']) ? 'Studio total' : 'Event total' }}</span><strong>${{ number_format($group['total'] / 100, 2) }}</strong></p></footer>@endif
         </section>
     @empty
         <div class="empty"><p>{{ $mode === 'cart' ? 'Your cart is empty.' : 'Your favourites are empty.' }}</p><a href="{{ route('customer.media.index') }}">Browse My Media</a></div>
     @endforelse
-    @if($mode === 'cart' && $groups->isNotEmpty())<aside class="card account-selection-total"><p><span>Selected subtotal</span><strong data-selected-subtotal>${{ number_format($subtotal / 100, 2) }}</strong></p><p data-selected-discount-row @if($discount <= 0) hidden @endif><span>Selected discounts</span><strong data-selected-discount>−${{ number_format($discount / 100, 2) }}</strong></p><p class="total"><span>Selected total</span><strong data-selected-total>${{ number_format($total / 100, 2) }}</strong></p><p class="meta" data-selected-summary>All {{ $groups->count() }} carts selected. Untick a cart above to save that cart for later.</p><p class="meta">Concert photos are grouped by studio. Each competition is calculated separately. A discount code and account credit are applied when the order is reviewed.</p>
+    @if($mode === 'cart' && $groups->isNotEmpty())<aside class="card account-selection-total"><p><span>Selected subtotal</span><strong data-selected-subtotal>${{ number_format($displaySubtotal / 100, 2) }}</strong></p><p data-selected-director-row @if($directorDiscount <= 0) hidden @endif><span>Studio director discount</span><strong data-selected-director-discount>−${{ number_format($directorDiscount / 100, 2) }}</strong></p><p data-selected-discount-row @if($discount <= 0) hidden @endif><span>Selected discounts</span><strong data-selected-discount>−${{ number_format($discount / 100, 2) }}</strong></p><p class="total"><span>Selected total</span><strong data-selected-total>${{ number_format($total / 100, 2) }}</strong></p><p class="meta" data-selected-summary>All {{ $groups->count() }} carts selected. Untick a cart above to save that cart for later.</p>
         <form id="account-cart-checkout" class="account-checkout-form" method="post" action="{{ route('customer.checkout.account-cart') }}">@csrf
             <label>Discount code<input name="discount_code" value="{{ old('discount_code') }}" maxlength="32" autocomplete="off"><a class="meta" href="{{ route('website.detail', ['websiteSlug' => 'terms', 'tab' => 'discounts']) }}#website-content">Discount Terms &amp; Conditions</a></label>
             @if($creditBalance > 0)<label class="account-credit-choice"><input type="checkbox" name="use_account_credit" value="1" @checked(old('use_account_credit'))><span>Use my ${{ number_format($creditBalance / 100, 2) }} account credit<span class="meta">Applied after discounts. GST is calculated on the remaining paid amount.</span></span></label>@endif
@@ -175,6 +168,8 @@ const updateSelectedCartTotal = () => {
     const selected = cartGroups.filter(group => group.querySelector('[data-include-cart]').checked);
     const sum = key => selected.reduce((total, group) => total + Number(group.dataset[key] || 0), 0);
     document.querySelector('[data-selected-subtotal]').textContent = money(sum('subtotal'));
+    document.querySelector('[data-selected-director-row]').hidden = sum('directorDiscount') <= 0;
+    document.querySelector('[data-selected-director-discount]').textContent = `−${money(sum('directorDiscount'))}`;
     document.querySelector('[data-selected-discount-row]').hidden = sum('discount') <= 0;
     document.querySelector('[data-selected-discount]').textContent = `−${money(sum('discount'))}`;
     document.querySelector('[data-selected-total]').textContent = money(sum('total'));

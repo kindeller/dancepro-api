@@ -37,7 +37,7 @@ class CustomerAccountMediaSelections
 
         $competitionEventIds = CustomerMediaSelection::query()->where('user_id', $user->id)
             ->where($flag, true)->distinct()->pluck('scheduling_event_id');
-        foreach (SchedulingEvent::with('competitionContact')->whereIn('id', $competitionEventIds)->orderByDesc('event_date')->get() as $event) {
+        foreach (SchedulingEvent::with('competitionContact', 'shifts')->whereIn('id', $competitionEventIds)->orderByDesc('event_date')->get() as $event) {
             $quote = $this->competitionCart->forEvent($user, $event, includeCards: true);
             $selections = $quote['selections']->where($flag, true)->values();
             if ($selections->isNotEmpty()) {
@@ -65,6 +65,11 @@ class CustomerAccountMediaSelections
                 $events->push(['kind' => 'concert', 'event' => $concert, 'studio' => $studio,
                     'title' => $concert->name, 'date' => $concert->event_date, 'logo' => $studio->logoUrl(),
                     'selections' => $selections->values(), 'lineAmounts' => $quote['lineAmounts'],
+                    'displayLineAmounts' => $quote['displayLineAmounts'],
+                    'ownedAssetIds' => $quote['ownedAssetIds'],
+                    'principalPrice' => $quote['principalPrice'],
+                    'directorDiscount' => $quote['principalPrice'] ? $cartSelections->count() * StudioPrincipalPhotoPricing::DISCOUNT : 0,
+                    'displaySubtotal' => $quote['principalPrice'] ? $cartSelections->count() * StudioPrincipalPhotoPricing::FULL_PRICE : $subtotal,
                     'subtotal' => $subtotal, 'discount' => $discount, 'total' => $subtotal - $discount,
                     'bulk_eligible_subtotal' => $eligibleSubtotal,
                     'discount_percent' => $percent]);
@@ -83,6 +88,7 @@ class CustomerAccountMediaSelections
                     'subtotal' => $quote['subtotal'], 'discount' => $quote['discount'], 'total' => $quote['total'],
                     'bulk_eligible_subtotal' => $quote['bulk_eligible_subtotal'],
                     'discount_percent' => $quote['percent'], 'principalPrice' => $quote['principalPrice'],
+                    'directorDiscount' => $quote['directorDiscount'], 'displaySubtotal' => $quote['displaySubtotal'],
                 ]));
             } else {
                 $groups = $groups->concat($events);
@@ -100,6 +106,8 @@ class CustomerAccountMediaSelections
         })->values();
 
         return ['mode' => $mode, 'groups' => $groups, 'selectionCount' => $groups->sum(fn (array $group) => $group['selections']->count()),
+            'displaySubtotal' => $groups->sum(fn (array $group) => $group['displaySubtotal'] ?? $group['subtotal']),
+            'directorDiscount' => $groups->sum('directorDiscount'),
             'subtotal' => $groups->sum('subtotal'), 'discount' => $groups->sum('discount'), 'total' => $groups->sum('total')];
     }
 }

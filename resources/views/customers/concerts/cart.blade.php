@@ -5,7 +5,7 @@
     .concert-shop-tabs { display:flex; width:fit-content; max-width:100%; overflow-x:auto; margin:0 0 28px; border-bottom:2px solid #cddbe1; }
     .concert-shop-tabs a { flex:0 0 auto; padding:11px 20px; border-radius:9px 9px 0 0; color:#38505d; font-weight:800; text-decoration:none; }
     .concert-shop-tabs a[aria-current="page"] { margin-bottom:-2px; border:2px solid #cddbe1; border-bottom-color:#fff; background:#fff; color:#087eae; }
-    .concert-tab-count { display:inline-grid; min-width:20px; height:20px; margin-left:5px; place-items:center; border-radius:10px; background:#087eae; color:#fff; font-size:11px; }
+    .concert-tab-count { display:inline-grid; min-width:20px; height:20px; margin-left:5px; place-items:center; border-radius:10px; background:var(--notification-red); color:#fff; font-size:11px; }
     .studio-cart-list { display:grid; gap:10px; max-width:800px; }
     .studio-cart-row { display:flex; align-items:center; gap:12px; padding:12px; }
     .studio-cart-row img { width:94px; max-height:94px; object-fit:contain; background:#14212a; }
@@ -77,9 +77,9 @@
                 <div class="details">
                     <strong>{{ $selection->concert->name }}</strong>
                     <x-cart-photo-filename :filename="$selection->asset->original_filename ?: $selection->asset->display_name" />
-                    <p class="meta">{{ $selection->asset->collection?->name ?? 'Concert album' }}</p><p class="meta">Photo · ${{ number_format(($lineAmounts[$selection->id] ?? $photoPrice) / 100, 2) }}
+                    <p class="meta">{{ $selection->asset->collection?->name ?? 'Concert album' }}</p><p class="meta">Photo · ${{ number_format(($displayLineAmounts[$selection->id] ?? $lineAmounts[$selection->id] ?? $photoPrice) / 100, 2) }}
                         @if($principalPrice)
-                            · Studio principal price
+                            · $9.00 Studio director discount
                         @endif
                     </p>
                 </div>
@@ -90,7 +90,8 @@
         @empty<p>Your concert photo cart is empty.</p>@endforelse
     </div>
     @if($cart->isNotEmpty())<div class="card studio-cart-total">
-        <p><span>Subtotal</span><strong>${{ number_format($subtotal / 100, 2) }}</strong></p>
+        <p><span>Subtotal</span><strong>${{ number_format(($displaySubtotal ?? $subtotal) / 100, 2) }}</strong></p>
+        @if(($directorDiscount ?? 0) > 0)<p><span>Studio director discount</span><strong>−${{ number_format($directorDiscount / 100, 2) }}</strong></p>@endif
         <p><span>Bulk discount ({{ $percent }}%)</span><strong>−${{ number_format($discount / 100, 2) }}</strong></p>
         @if($principalPrice)<p style="display:block">Studio principal $1 photos do not count towards bulk discounts.</p>@endif
         <p class="total"><span>Total including GST</span><span>${{ number_format($total / 100, 2) }}</span></p>

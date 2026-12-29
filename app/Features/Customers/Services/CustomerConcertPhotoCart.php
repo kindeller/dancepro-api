@@ -84,6 +84,10 @@ class CustomerConcertPhotoCart
             ? StudioPrincipalPhotoPricing::PRICE
             : $this->priceLists->concertPrice($selection->concert, $selection->asset?->collection)])->all();
         $subtotal = array_sum($lineAmounts);
+        $directorDiscount = $principalPrice ? $cart->count() * StudioPrincipalPhotoPricing::DISCOUNT : 0;
+        $displaySubtotal = $subtotal + $directorDiscount;
+        $displayLineAmounts = $principalPrice
+            ? array_fill_keys(array_keys($lineAmounts), StudioPrincipalPhotoPricing::FULL_PRICE) : $lineAmounts;
         $bulkEligibleSubtotal = $principalPrice ? 0 : $subtotal;
         $percent = $this->settings->discountPercent($bulkEligibleSubtotal);
         $discount = intdiv($bulkEligibleSubtotal * $percent, 100);
@@ -94,12 +98,12 @@ class CustomerConcertPhotoCart
         $favouriteCount = CustomerConcertPhotoSelection::query()->where('user_id', $user->id)->where('is_favourite', true)->count()
             + CustomerMediaSelection::query()->where('user_id', $user->id)->where('is_favourite', true)->count();
 
-        return compact('studio', 'selections', 'cart', 'subtotal', 'percent', 'discount', 'ownedAssetIds',
+        return compact('directorDiscount', 'displaySubtotal', 'displayLineAmounts', 'studio', 'selections', 'cart', 'subtotal', 'percent', 'discount', 'ownedAssetIds',
             'photoPrice', 'principalPrice', 'lineAmounts', 'cartCount', 'favouriteCount')
             + ['bulk_eligible_subtotal' => $bulkEligibleSubtotal, 'total' => $subtotal - $discount];
     }
 
-    private function ownedAssetIds(User $user)
+    public function ownedAssetIds(User $user)
     {
         return OrderItem::query()->whereNotNull('media_asset_id')->whereHas('order', fn ($query) => $query
             ->where('user_id', $user->id)->whereIn('status', [OrderStatus::Paid->value, OrderStatus::Fulfilled->value])

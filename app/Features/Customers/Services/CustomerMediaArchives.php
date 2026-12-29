@@ -4,6 +4,7 @@ namespace App\Features\Customers\Services;
 
 use App\Features\Customers\Models\CustomerMediaArchive;
 use App\Features\Media\Models\MediaAsset;
+use App\Features\Payments\Services\CustomerMediaNotifications;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
@@ -13,9 +14,9 @@ use ZipArchive;
 
 class CustomerMediaArchives
 {
-    public function archive(User $user, string $kind, string $eventUuid, string $title, Collection $assets): CustomerMediaArchive
+    public function archive(User $user, string $kind, string $eventUuid, string $title, Collection $assets, ?int $maxSourceBytes = null): CustomerMediaArchive
     {
-        abort_if($assets->count() < 2, 404);
+        abort_if($assets->isEmpty() || ($kind !== 'order' && $assets->count() < 2), 404);
         $fingerprint = hash('sha256', $assets->sortBy('id')->map(fn (MediaAsset $asset): string => implode('|', [
             $asset->id, $asset->storage_disk, $asset->storage_key, $asset->size_bytes, $asset->updated_at?->getTimestamp(),
         ]))->implode("\n"));
@@ -33,6 +34,7 @@ class CustomerMediaArchives
         $filename = Str::slug($title) ?: 'dancepro-media';
         $filename .= '.zip';
         $key = "customer-media-archives/{$uuid}.zip";
+        $archiveDisk = (string) config('media.archive_disk');
         $temporaryDirectory = storage_path("framework/cache/media-archives/{$uuid}");
         $zipPath = $temporaryDirectory.'/archive.zip';
         if (! mkdir($temporaryDirectory, 0700, true) && ! is_dir($temporaryDirectory)) {
@@ -45,6 +47,7 @@ class CustomerMediaArchives
                 throw new RuntimeException('Could not create the media archive.');
             }
             $usedNames = [];
+            $sourceBytes = 0;
             foreach ($assets as $index => $asset) {
                 $stream = Storage::disk($asset->storage_disk)->readStream($asset->storage_key);
                 if (! is_resource($stream)) {
@@ -52,16 +55,41 @@ class CustomerMediaArchives
                 }
                 $assetPath = $temporaryDirectory.'/asset-'.$index;
                 $output = fopen($assetPath, 'wb');
-                stream_copy_to_stream($stream, $output);
+                if (! is_resource($output)) {
+                    fclose($stream);
+                    throw new RuntimeException('Could not copy a purchased media file.');
+                }
+                $copied = stream_copy_to_stream($stream, $output, $maxSourceBytes === null ? null : max(1, $maxSourceBytes - $sourceBytes + 1));
+                $sourceBytes += $copied;
                 fclose($stream);
                 fclose($output);
+                if ($copied === false) {
+                    throw new RuntimeException('A purchased media file could not be copied.');
+                }
+                if ($maxSourceBytes !== null && $sourceBytes > $maxSourceBytes) {
+                    $zip->close();
+                    throw new RuntimeException('The source files exceed this ZIP part size.');
+                }
                 $name = $this->uniqueName($asset, $usedNames);
                 $zip->addFile($assetPath, $name);
+                if ($kind === 'order') {
+                    $zip->setCompressionName($name, ZipArchive::CM_STORE);
+                }
             }
             if (! $zip->close()) {
                 throw new RuntimeException('Could not finish the media archive.');
             }
-            Storage::disk('local')->put($key, fopen($zipPath, 'rb'));
+            if ($kind === 'order' && filesize($zipPath) > 1_000_000_000) {
+                throw new RuntimeException('This ZIP exceeds the 1 GB limit.');
+            }
+            $archiveStream = fopen($zipPath, 'rb');
+            try {
+                if (! Storage::disk($archiveDisk)->put($key, $archiveStream, ['visibility' => 'private'])) {
+                    throw new RuntimeException('Could not save the media archive.');
+                }
+            } finally {
+                fclose($archiveStream);
+            }
         } finally {
             foreach (glob($temporaryDirectory.'/*') ?: [] as $file) {
                 @unlink($file);
@@ -69,15 +97,21 @@ class CustomerMediaArchives
             @rmdir($temporaryDirectory);
         }
 
-        return CustomerMediaArchive::query()->updateOrCreate([
+        $archive = CustomerMediaArchive::query()->updateOrCreate([
             'scope' => $scope, 'kind' => $kind, 'event_uuid' => $eventUuid, 'fingerprint' => $fingerprint,
             'user_id' => $ownerId,
         ], [
-            'uuid' => $uuid, 'storage_disk' => 'local', 'storage_key' => $key, 'filename' => $filename,
+            'uuid' => $uuid, 'storage_disk' => $archiveDisk, 'storage_key' => $key, 'filename' => $filename,
             'asset_count' => $assets->count(), 'source_bytes' => (int) $assets->sum('size_bytes'),
-            'archive_bytes' => Storage::disk('local')->size($key),
+            'archive_bytes' => Storage::disk($archiveDisk)->size($key),
             'expires_at' => now()->addDays($scope === 'shared' ? 30 : 2),
         ]);
+        if ($kind !== 'order') {
+            app(CustomerMediaNotifications::class)->zipReady($user, $archive, $title,
+                route('customer.media.library.show', ['kind' => $kind, 'event' => $eventUuid]), $archive->uuid);
+        }
+
+        return $archive;
     }
 
     private function uniqueName(MediaAsset $asset, array &$used): string

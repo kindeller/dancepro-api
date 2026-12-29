@@ -49,8 +49,8 @@ class CustomerCompetitionCart
             abort_unless($exists, 404);
         }
         if ($product === 'routine_video' && $action === 'add'
-            && ! $this->videoAvailable($event, $item)) {
-            throw ValidationException::withMessages(['product' => 'This routine’s video is not available for purchase yet.']);
+            && ! $this->videoAvailable($event, $item) && ! ($routine['photos']?->total() ?? 0)) {
+            throw ValidationException::withMessages(['product' => 'This routine will be available to order when its photos are released.']);
         }
         if ($action === 'add' && $this->isOwned($this->owned($user, $event), $product, $item, $photo)) {
             throw ValidationException::withMessages(['product' => 'You already own this media. Open it from My Media.']);
@@ -152,7 +152,7 @@ class CustomerCompetitionCart
                 ], fn ($value) => $value !== null)) : route('customer.competitions.show', $event),
                 'can_add' => match ($selection->product) {
                     'photo' => $photoUuid !== null,
-                    'routine_video' => $routine['available'] && $this->videoAvailable($event, $selection->item_uuid),
+                    'routine_video' => $routine['available'] && ($this->videoAvailable($event, $selection->item_uuid) || $routine['thumbnail_photo_uuid'] !== null),
                     default => $routine['thumbnail_photo_uuid'] !== null,
                 },
             ]];
