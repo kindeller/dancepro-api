@@ -1,6 +1,6 @@
 @extends('layouts.admin', [
-    'title' => 'Crew',
-    'heading' => 'Crew',
+    'title' => 'Crew management',
+    'heading' => 'Crew management',
     'subheading' => 'Manage crew details, onboarding, qualifications and employment information.',
 ])
 

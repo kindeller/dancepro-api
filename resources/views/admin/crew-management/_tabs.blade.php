@@ -1,5 +1,5 @@
 <div class="contact-tabs" role="navigation" aria-label="Crew management sections">
-    <a class="{{ request()->routeIs('admin.crew.*') ? 'active' : '' }}" href="{{ route('admin.crew.index') }}">Crew</a>
+    <a class="{{ request()->routeIs('admin.crew.*') ? 'active' : '' }}" href="{{ route('admin.crew.index') }}">Crew management</a>
     <a class="{{ request()->routeIs('admin.crew-roles.*') ? 'active' : '' }}" href="{{ route('admin.crew-roles.index') }}">Crew roles</a>
     <a class="{{ request()->routeIs('admin.crew-contracts.*') ? 'active' : '' }}" href="{{ route('admin.crew-contracts.index') }}">Crew contracts</a>
     <a class="{{ request()->routeIs('admin.crew-management.recognitions-rewards') ? 'active' : '' }}" href="{{ route('admin.crew-management.recognitions-rewards') }}">Recognitions &amp; rewards</a>

@@ -10,6 +10,7 @@ use App\Features\Customers\Models\CustomerAccountEmail;
 use App\Features\Customers\Models\CustomerSupportRequest;
 use App\Features\Customers\Observers\CustomerInboxSourceObserver;
 use App\Features\Customers\Observers\CustomerSupportRequestObserver;
+use App\Features\Customers\Services\CustomerAccountMediaSelections;
 use App\Features\Customers\Services\CustomerInbox;
 use App\Features\Customers\Services\CustomerProfileCompletion;
 use App\Features\Customers\Services\EmailVerificationMessage;
@@ -76,6 +77,8 @@ class AppServiceProvider extends ServiceProvider
         }
         View::composer('layouts.public', function (ViewContract $view): void {
             $crewCounts = auth()->user()?->canAccessCrew() ? app(CrewNavigationIndicators::class)->for(auth()->user()) : [];
+            $view->with('publicSelectionCounts', $view->getData()['selectionCounts'] ?? (auth()->user()?->canAccessCustomer()
+                ? app(CustomerAccountMediaSelections::class)->counts(auth()->user()) : ['favourites' => 0, 'cart' => 0]));
             $view->with('publicCrewActionCount', ($crewCounts['shifts'] ?? 0) + ($crewCounts['timesheets'] ?? 0));
             $view->with('customerInboxCounts', auth()->user()?->canAccessCustomer()
                 ? app(CustomerInbox::class)->counts(auth()->user()) : ['notifications' => 0, 'conversations' => 0, 'total' => 0]);

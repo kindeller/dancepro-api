@@ -1,10 +1,10 @@
-@extends('layouts.admin', ['title' => $event->name.' · TV Slideshows', 'heading' => $event->name, 'subheading' => 'Publicity · TV Slideshows'])
+@extends('layouts.admin', ['title' => $event->name.' · TV slideshows', 'heading' => $event->name, 'subheading' => 'Publicity · TV slideshows'])
 @section('content')
 @include('admin.media._publicity-tabs')
 @include('admin.publicity._styles')
 @if(session('status'))<p class="notice" role="status">{{ session('status') }}</p>@endif
 @if($errors->any())<p class="error" role="alert">{{ $errors->first() }}</p>@endif
-<div class="publicity-toolbar"><a class="button secondary" href="{{ route('admin.publicity.tv-slideshows', ['type'=>$type]) }}">← TV Slideshows</a><div class="publicity-actions"><a class="button secondary" href="{{ route('admin.top-pics.show', $event) }}">View Top Pics</a><a class="button" href="{{ route('admin.publicity.preview', $event) }}" target="_blank" rel="noopener">Preview slideshow</a></div></div>
+<div class="publicity-toolbar"><a class="button secondary" href="{{ route('admin.publicity.tv-slideshows', ['type'=>$type]) }}">← TV slideshows</a><div class="publicity-actions"><a class="button secondary" href="{{ route('admin.top-pics.show', $event) }}">View Top Pics</a><a class="button" href="{{ route('admin.publicity.preview', $event) }}" target="_blank" rel="noopener">Preview slideshow</a></div></div>
 <section class="card card-pad"><h2>Playback settings</h2><p>Top Pics update automatically after uploader changes sync. Standard advertising and event slides are mixed into the photo sequence. Preview works while TV playback is disabled.</p>
 <form method="post" action="{{ route('admin.publicity.update', $event) }}">@csrf @method('PUT')<div class="publicity-fields">
 <label class="wide">TV playback<select name="enabled"><option value="0" @selected(!$settings->enabled)>Disabled</option><option value="1" @selected($settings->enabled)>Enabled for paired screens</option></select></label>

@@ -22,9 +22,9 @@
         .crew-nav a { display:flex; align-items:center; justify-content:center; text-align:center; min-height:34px; padding:5px 8px; border-radius:4px; color:#bcd0d9; font-size:11px; font-weight:700; text-decoration:none; }
         .crew-nav a.active { background:#153b4d; color:white; }
         .nav-indicator { display:inline-block; width:7px; height:7px; margin-right:2px; border-radius:50%; vertical-align:1px; box-shadow:0 0 0 2px rgba(255,255,255,.12); }
-        .nav-indicator.shifts { background:#ef4444; }
-        .nav-indicator.timesheets { background:#f2bd4c; }
-        .nav-indicator.chat { background:#20a9df; }
+        .nav-indicator.shifts { background:var(--notification-red); }
+        .nav-indicator.timesheets { background:var(--notification-red); }
+        .nav-indicator.chat { background:var(--notification-red); }
         .user-menu { display:flex; flex-wrap:wrap; align-items:center; gap:10px; max-width:100%; margin-left:auto; }
         .admin-return { display:inline-flex; align-items:center; min-height:30px; padding:5px 9px; border:1px solid #54707d; border-radius:5px; color:#dce9ee; font-size:11px; font-weight:800; text-decoration:none; white-space:nowrap; }
         .admin-return:hover { border-color:#8bb5c7; background:#153b4d; color:white; }
@@ -93,7 +93,7 @@
         .filter-tabs span { display:inline-grid; min-width:17px; height:17px; margin-left:3px; place-items:center; border-radius:50%; background:#f1bc4b; color:#382300; font-size:9px; }
         .main-shift-menu { margin-top:20px; }
         .main-shift-menu a { flex:1; text-align:center; }
-        .main-shift-menu .alert-count { margin:0 3px 0 0; background:#e04444; color:white; }
+        .main-shift-menu .alert-count { margin:0 3px 0 0; background:var(--notification-red); color:white; }
         .shift-title { min-width:0; }
         .shift-title h3 { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
         .detail-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:14px; padding-top:12px; border-top:1px solid #e7edf0; }
@@ -116,7 +116,7 @@
         .updates-list p { margin:2px 0; font-size:12px; }
         .updates-list span { font-size:10px; }
         .notification-title { display:flex; align-items:center; gap:7px; }
-        .unread-dot { width:8px; height:8px; flex:0 0 8px; border-radius:50%; background:#e04444; box-shadow:0 0 0 2px #fee2e2; }
+        .unread-dot { width:8px; height:8px; flex:0 0 8px; border-radius:50%; background:var(--notification-red); box-shadow:0 0 0 2px #fee2e2; }
         .chat-shell { display:grid; grid-template-columns:330px minmax(0,1fr); min-height:620px; margin-top:16px; overflow:hidden; border:1px solid var(--line); border-radius:9px; background:white; }
         .chat-sidebar { border-right:1px solid var(--line); background:white; }
         .chat-sidebar-top { padding:14px; border-bottom:1px solid var(--line); }
@@ -139,7 +139,7 @@
         .chat-preview strong,.chat-preview span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
         .chat-preview span { margin-top:2px; color:var(--muted); font-size:11px; }
         .chat-list-meta { display:flex; align-items:flex-end; flex-direction:column; gap:6px; color:var(--muted); font-size:9px; white-space:nowrap; }
-        .unread-count { display:grid; min-width:18px; height:18px; padding:0 5px; place-items:center; border-radius:99px; background:#20a9df; color:white; font-size:9px; font-weight:900; }
+        .unread-count { display:grid; min-width:18px; height:18px; padding:0 5px; place-items:center; border-radius:99px; background:var(--notification-red); color:white; font-size:9px; font-weight:900; }
         .chat-window { display:flex; min-width:0; flex-direction:column; background:#eef8fc; }
         .chat-window-header { padding:15px 18px; border-bottom:1px solid var(--line); background:white; }
         .chat-window-header p { margin:2px 0 0; color:var(--muted); font-size:11px; }
@@ -202,6 +202,7 @@
         .timesheet-pending-status { display:grid; justify-items:end; gap:5px; }
         .timesheet-edit-times { margin-bottom:0; }
         .next-shift-workflow { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:16px; }
+        .next-shift-workflow.without-prestart { grid-template-columns:repeat(2,minmax(0,1fr)); }
         .workflow-step { position:relative; display:flex; min-height:145px; flex-direction:column; align-items:flex-start; gap:9px; padding:16px; border:1px solid #ead8a8; border-radius:7px; background:#fff8e8; }
         .workflow-step.complete { border-color:#a5d8c5; background:#edf9f4; }
         .workflow-step h3 { margin:0; padding-right:28px; }
@@ -262,7 +263,7 @@
             .profile-grid,.vehicle-row { grid-template-columns:1fr 1fr; }
             .invoice-overview { grid-template-columns:1fr; }
             .resource-grid { grid-template-columns:1fr; }
-            .next-shift-workflow { grid-template-columns:1fr; }
+            .next-shift-workflow, .next-shift-workflow.without-prestart { grid-template-columns:1fr; }
             .profile-grid .wide,.vehicle-row .wide { grid-column:1/-1; }
             .calendar-day { min-height:39px; padding:3px; }
             .chat-shell { grid-template-columns:1fr; min-height:0; }
@@ -277,8 +278,15 @@
             .directory-contact { grid-column:1; }
             .directory-action { grid-column:2; grid-row:1/3; }
         }
-    </style>
+        .shift-action:has(.changes-review) { display:block; padding:0; background:transparent; }
+    .changes-review { margin:0 0 12px; padding:12px 14px; border-left:3px solid #0aa0db; border-radius:5px; background:#eaf6fc; color:#123b50; }
+    .changes-review ul { display:grid; gap:6px; margin:8px 0 0; padding:0; list-style:none; }
+    .changes-review li { line-height:1.5; overflow-wrap:anywhere; }
+    .changes-review .change-label { font-weight:600; }
+    .changes-review .change-before { color:#536b78; }
+</style>
     @include('layouts.partials.app-switch-styles')
+    @include('layouts.partials.notification-colours')
     @stack('styles')
 </head>
 <body>

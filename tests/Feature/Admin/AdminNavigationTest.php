@@ -11,6 +11,34 @@ class AdminNavigationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_admin_landing_page_headings_match_their_navigation_labels(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        foreach ([
+            'admin.crew.index' => 'Crew management',
+            'admin.concert-bookings.index' => 'Event management',
+            'admin.website.pages.index' => 'Website pages',
+            'admin.website.events.index' => 'Website events',
+            'admin.messages.index' => 'Messages',
+        ] as $route => $expected) {
+            $url = route($route);
+            $response = $this->get($url)->assertOk();
+            $document = new \DOMDocument;
+            @$document->loadHTML($response->getContent());
+            $xpath = new \DOMXPath($document);
+            $heading = $xpath->query('//header[@class="topbar"]/div/h1')->item(0);
+            $link = $xpath->query('//nav[@id="admin-navigation" or @aria-label="Admin quick access"]//a[@href="'.$url.'"]')->item(0);
+            $this->assertNotNull($heading);
+            $this->assertNotNull($link);
+            foreach (iterator_to_array($xpath->query('.//span[contains(@class,"nav-notification")]', $link)) as $badge) {
+                $badge->parentNode->removeChild($badge);
+            }
+            $this->assertSame($expected, trim($heading->textContent));
+            $this->assertSame($expected, trim($link->textContent));
+            $this->assertSame($expected, trim($xpath->query('//title')->item(0)->textContent));
+        }
+    }
+
     public function test_admin_navigation_groups_hub_management_and_media_links(): void
     {
         $staff = User::factory()->staff()->create();
@@ -34,7 +62,7 @@ class AdminNavigationTest extends TestCase
             ->assertSee('Venue management')
             ->assertSee('Crew management')
             ->assertSee('Crew payments')
-            ->assertSee('Concert tracker')
+            ->assertSee('Event tracker')
             ->assertSee(route('admin.concert-tracker.index'), false)
             ->assertDontSee('>Payment settings</a>', false)
             ->assertSee('Media')

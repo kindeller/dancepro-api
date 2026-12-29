@@ -75,7 +75,9 @@
 @push('styles')
 <style>
     .role-edit-row { display:grid; grid-template-columns:minmax(180px,1.3fr) minmax(160px,1fr) minmax(150px,1fr) 120px auto; align-items:end; gap:10px; padding:14px 0; border-top:1px solid var(--line); }
-    .role-matrix-wrap { max-width:100%; overflow:auto; border:1px solid var(--line); border-radius:6px; }
+    .role-matrix-wrap { position:relative; width:100%; max-width:100%; min-width:0; overflow:auto; border:1px solid var(--line); border-radius:6px; }
+    .role-matrix-wrap table { width:max-content; }
+    .role-edit-row > label { min-width:0; }
     .role-matrix { min-width:max-content; margin:0; }
     .role-matrix th,.role-matrix td { min-width:110px; text-align:center; vertical-align:middle; }
     .role-matrix thead th:first-child,.role-matrix tbody th { position:sticky; z-index:1; left:0; min-width:190px; background:#fff; text-align:left; }

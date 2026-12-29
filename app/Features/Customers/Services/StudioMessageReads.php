@@ -24,7 +24,7 @@ class StudioMessageReads
             $message->newQuery()->whereKey($message->id)->whereNull('studio_read_at')->update(['studio_read_at' => now()]);
         }
 
-        return ['studio' => $this->unreadCount($studio)];
+        return ['studio' => $this->unreadCount($studio), 'studio_hub' => app(StudioHubNavigationIndicators::class)->count($user)];
     }
 
     public function unreadCount(Studio $studio): int

@@ -1,5 +1,7 @@
 <style data-dancepro-foundation>
     *, *::before, *::after { box-sizing: border-box; }
+    :focus-visible { outline: 3px solid #0aa0db; outline-offset: 3px; }
+    ::selection { background: #0aa0db; color: #fff; }
     [hidden] { display: none !important; }
     input[type="checkbox"], input[type="radio"] {
         width: 18px;
@@ -9,7 +11,7 @@
         flex: 0 0 18px;
         margin: 0;
         padding: 0;
-        accent-color: var(--accent, var(--brand, #0aa0db));
+        accent-color: #0aa0db;
         vertical-align: middle;
     }
     input[type="checkbox"]:not(:disabled), input[type="radio"]:not(:disabled) { cursor: pointer; }

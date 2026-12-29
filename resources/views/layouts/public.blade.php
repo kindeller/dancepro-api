@@ -20,7 +20,7 @@
         .header-back svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; transition:transform .18s ease; }
         .header-back:hover,.header-back:focus-visible { border-color:#6ed8ff; background:#17303c; color:#fff; outline:0; transform:translateY(-1px); }
         .header-back:hover svg,.header-back:focus-visible svg { transform:translateX(-2px); }
-        .inbox-badge { display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;margin-left:7px;border-radius:99px;background:#b72435;color:#fff;font-size:12px;font-weight:800;line-height:1; }
+        .inbox-badge { display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;margin-left:7px;border-radius:99px;background:var(--notification-red);color:#fff;font-size:12px;font-weight:800;line-height:1; }
         .site-header nav { display: flex; align-items:center; gap:7px; }
         .site-header nav>a { position:relative; display:inline-flex; min-height:42px; align-items:center; justify-content:center; gap:8px; padding:9px 13px; border-radius:7px; color:#dff6ff; font-size:13px; font-weight:750; line-height:1; text-decoration:none; transition:background-color .18s ease,color .18s ease,transform .18s ease; }
         .site-header nav>a svg { width:18px;height:18px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round; }
@@ -31,8 +31,6 @@
         .site-header nav form { display:flex; align-items:center; margin:0; }
         .site-header nav .button { min-height:42px; padding:9px 15px; line-height:1; transition:border-color .18s ease,background-color .18s ease,color .18s ease,transform .18s ease; }
         .site-header nav .button:hover,.site-header nav .button:focus-visible { border-color:#6ed8ff; background:#e8f8fe; color:#087eae; outline:0; transform:translateY(-1px); }
-        .site-header nav>a.studio-hub-link { gap:8px;margin-right:12px;border:1px solid #5ccff5;background:#123d4f;color:#bcefff; }
-        .site-header nav>a.studio-hub-link:hover,.site-header nav>a.studio-hub-link:focus-visible,.site-header nav>a.studio-hub-link[aria-current="page"] { background:#087eae;border-color:#9de6ff;color:#fff; }
         .section-tabs { position:sticky;top:0;z-index:10;border-bottom:1px solid var(--line);background:rgba(244,248,250,.96);backdrop-filter:blur(12px); }
         .section-tabs .container { display:flex;gap:4px;overflow-x:auto; }
         .section-tabs a { border-bottom:3px solid transparent;padding:15px 17px;color:var(--muted);font-size:14px;font-weight:800;text-decoration:none;white-space:nowrap; }
@@ -93,13 +91,14 @@
         @media (max-width: 1100px) { .grid, .utility-grid, .player-grid { grid-template-columns: 1fr; } .hero { padding-top: 48px; background: #101820; } .header-inner { align-items:flex-start; flex-direction:column; gap:10px; padding:14px 0; } .site-header nav { width:100%; overflow-x:auto; padding-bottom:2px; } .site-header nav>a { flex:0 0 auto; } }
         @media (max-width: 460px) { .logo span { display:none; } .header-brand { width:100%; } .header-back { margin-left:auto; } }
         @media (prefers-reduced-motion: reduce) { .header-back,.header-back svg,.site-header nav>a,.site-header nav>a::after,.site-header nav .button { transition:none; } .header-back:hover,.header-back:focus-visible,.site-header nav>a:hover,.site-header nav>a:focus-visible,.site-header nav .button:hover,.site-header nav .button:focus-visible { transform:none; } }
-        .hub-row{padding-top:10px;padding-bottom:12px;border-top:1px solid #29404b}.hub-row nav{justify-content:flex-end;flex-wrap:wrap}.site-header .hub-row nav>a{min-height:36px;font-size:13px;padding:5px 10px;margin-right:0}.site-header .hub-row nav>a.studio-hub-link{background:#021b44}.site-header nav{flex-wrap:wrap}@media(max-width:600px){.site-header .hub-row nav{justify-content:flex-start}}
+        .hub-row{padding-top:10px;padding-bottom:12px;border-top:1px solid #29404b}.hub-row nav{justify-content:flex-end;flex-wrap:wrap}.site-header .hub-row nav>a{min-height:36px;font-size:13px;padding:5px 10px;margin-right:0}.site-header nav{flex-wrap:wrap}@media(max-width:600px){.site-header .hub-row nav{justify-content:flex-start}}
         .site-header nav>a.sign-in-link{margin-right:0;border-radius:3px}
         @media(max-width:1100px){.site-header .header-inner{min-height:0;padding:18px 0}}
         @media(max-width:1000px){.header-inner,.container{width:calc(100% - 40px)}}
         @media(max-width:700px){.header-inner,.container{width:calc(100% - 36px)}.site-header .logo img{width:175px}.site-header nav{gap:1px}.site-header .header-inner nav>a{font-size:12px;padding:10px 8px}}
     </style>
     @include('layouts.partials.app-switch-styles')
+    @include('layouts.partials.notification-colours')
     @stack('styles')
     <link rel="stylesheet" href="{{ asset('css/gallery-cards.css') }}">
 </head>
@@ -120,11 +119,13 @@
         </div>
         @include('layouts.partials.customer-navigation')
     </div>
-    @if(auth()->user() && (auth()->user()->canAccessStudioHub() || auth()->user()->canAccessCrew() || auth()->user()->canAccessAdmin()))
-    <div class="hub-row container"><nav aria-label="Your hubs">
+    @if(auth()->user()?->canAccessCustomer())
+    @php($hasHubLinks = auth()->user()->canAccessStudioHub() || auth()->user()->canAccessCrew() || auth()->user()->canAccessAdmin())
+    <div class="hub-row container" data-account-shortcuts @if(!$hasHubLinks && !$publicSelectionCounts['favourites'] && !$publicSelectionCounts['cart']) hidden @endif><nav aria-label="Your media and hubs">
         @if(auth()->user()->canAccessStudioHub())<x-studio-hub-link />@endif
         @if(auth()->user()->canAccessCrew())<x-app-switch-link app="crew" label="Crew Hub" :count="$publicCrewActionCount ?? 0" />@endif
         @if(auth()->user()->canAccessAdmin())<x-app-switch-link app="admin" />@endif
+        @include('layouts.partials.media-selection-links')
     </nav></div>
     @endif
 </header>
