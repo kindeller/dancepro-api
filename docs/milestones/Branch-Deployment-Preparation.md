@@ -147,7 +147,7 @@ results as well as existing asynchronous studio acceptance. See ADR 0062.
 Added opt-in versioned intake, EventBridge/SQS result consumption, database
 receipts and release to existing destinations. Covered shared direct uploads,
 studio background jobs, ordinary operations storage and message attachments.
-ClamAV remains the default. No AWS setup or deployment performed.
+The original rollout was opt-in. No AWS setup or deployment performed.
 
 Local Sail migration applied, rollback guard reviewed. All 1,162 tests passed
 with 12,370 assertions, including nine GuardDuty tests using AWS doubles.

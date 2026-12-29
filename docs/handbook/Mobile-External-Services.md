@@ -26,12 +26,9 @@ the Flutter client.
 
 ## Upload malware scanning
 
-Run ClamAV's `clamd` service on a private application network and configure
-`UPLOAD_MALWARE_SCAN_ENABLED=true`, its host and port. Files are streamed to
-clamd before private storage. Detected files receive a validation error;
-unavailable or indeterminate scanning fails closed and prevents storage.
-
-Keep ClamAV signatures current and monitor both the service and update process.
+Configure [GuardDuty intake](V3-S3-Uploads.md#guardduty-intake-and-release)
+and supervise the results consumer. Detected files receive a validation error.
+Missing or indeterminate results block release.
 Use the harmless EICAR test signature only in an isolated, authorised launch
 test. Never upload it to a live customer workflow.
 

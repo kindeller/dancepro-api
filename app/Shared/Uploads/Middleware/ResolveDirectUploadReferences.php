@@ -2,6 +2,7 @@
 
 namespace App\Shared\Uploads\Middleware;
 
+use App\Features\Operations\Services\GuardDuty\ScanPlan;
 use App\Shared\Uploads\Models\DirectUpload;
 use App\Shared\Uploads\Services\S3UploadedFile;
 use Closure;
@@ -23,7 +24,7 @@ class ResolveDirectUploadReferences
             foreach ($references as $field => $uuid) {
                 abort_unless(is_string($uuid) && Str::isUuid($uuid), 422);
                 $upload = DirectUpload::where('uuid', $uuid)->where('user_id', $request->user()->id)->whereIn('purpose', ['internal', 'customer'])->where('status', 'complete')->where('expires_at', '>', now())->firstOrFail();
-                abort_if(str_starts_with($upload->storage_key, 'incoming/') || (config('guardduty.enabled') && ! $upload->guardduty_version), 409, 'This upload requires security scanning.');
+                abort_if(str_starts_with($upload->storage_key, 'incoming/') || (ScanPlan::required() && ! $upload->guardduty_version), 409, 'This upload requires security scanning.');
                 $allowed = $upload->purpose === 'customer' ? $request->user()->canAccessCustomer() : ($request->user()->canAccessAdmin() || $request->user()->canAccessCrew());
                 abort_unless($allowed && $upload->target_path === $request->getPathInfo()
                     && $upload->target_method === $request->method() && $upload->field === $field, 403, 'This upload belongs to a different form.');

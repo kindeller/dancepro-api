@@ -5,11 +5,11 @@ AWS resources, credentials or bucket policies were inspected or changed.
 
 ## GuardDuty intake and release
 
-GuardDuty is opt-in under [ADR 0062](../decisions/ADR-0062-Incoming-Upload-Scanning.md).
-ClamAV remains the default. No infrastructure is created by switching configuration.
-Keep the switch off until a private acceptance environment passes the checks below.
+[ADR 0065](../decisions/ADR-0065-GuardDuty-Only.md) requires GuardDuty for
+production and restricted trials. Provision infrastructure before enabling
+uploads. Configuration alone cannot create the plan or run the consumer.
 
-With GuardDuty enabled, all shared direct uploads, including studio videos, internal
+All shared direct uploads, including studio videos, internal
 forms and customer attachments, stage at `incoming/<original-key>`. Ordinary
 operational and conversation uploads stage at `incoming/forms/<uuid>`. GuardDuty
 must cover the **physical** prefix, including the operations disk root if set.
@@ -31,8 +31,8 @@ photo ingest and backups do not use this transport.
    Give the application role receive, delete-message and get-queue-attributes
    access to this queue. Include GetBucketVersioning, GetObjectVersion on intake,
    existing multipart, checksum and final write permissions, and relevant KMS access.
-4. Apply the migration. Drain old sessions and jobs before switching either way.
-   Set `UPLOAD_MALWARE_SCAN_ENABLED=true`, `UPLOAD_GUARDDUTY_ENABLED=true`,
+4. Apply the migration. Drain old upload sessions and jobs before cutover.
+   Set `UPLOAD_MALWARE_SCAN_ENABLED=true`,
    `UPLOAD_GUARDDUTY_PLAN_ARN` and `UPLOAD_GUARDDUTY_QUEUE_URL`. Use a regional
    HTTPS queue URL in the bucket's region and plan account. Refresh cached
    configuration and restart workers. Run `artisan uploads:guardduty-results` as
@@ -64,9 +64,8 @@ work and recovery needs before rollback.
 ## Upload behaviour
 
 Set `DIRECT_UPLOADS_ENABLED=true` after configuring the private operations S3 disk,
-CORS, the default queue worker, scheduler and the selected scanner. It defaults off locally.
-Local development can enable it using signed local emulation; local mode never
-contacts AWS. Production validation still requires S3 for every durable disk.
+CORS, the default queue worker, scheduler and the GuardDuty consumer. It defaults off locally.
+For offline development use signed local emulation with scanning disabled. Production validation still requires S3 for every durable disk.
 
 Studio Hub programmes, videos/slideshows and the equivalent booking forms use
 the existing `S3MediaStorage` multipart service: 32 MiB parts, CRC64/NVME checksums,
@@ -84,11 +83,9 @@ Internal admin and crew web file forms automatically stage through the same
 transport. A verified opaque reference is bound to its owner, target path, HTTP
 method and input field. The original Form Request and action still authorise,
 validate and save the file; claiming an image MIME type does not bypass content
-validation. Direct internal submissions skip AV only under the legacy ClamAV path.
-Customer message/reply and studio message attachments also prefer direct S3;
-their existing 10 MiB cap remains. In default mode these attachments stream through
-ClamAV during completion before a usable reference is issued. They are not queued
-as large studio submissions are. Message creation and access permissions still
+validation. Internal submissions and customer and studio messages wait for
+a clean result before completion. The 10 MiB message attachment cap remains.
+Message creation and access permissions still
 run through the existing controllers/actions.
 
 Existing purpose-specific limits, such as 20 MiB programme PDFs, remain enforced.
@@ -146,8 +143,8 @@ URLs**, never a PUT URL for the completed object, and Laravel never reopens the
 same key. This prevents reuse of upload URLs to overwrite an already scanned file.
 Do not grant clients bucket credentials, arbitrary key selection or object PUTs.
 
-In default mode the scan job streams the S3 object into ClamAV `INSTREAM` without an application
-copy. Scanner outages retry three times. Scheduler command `uploads:retry-scans`
+The studio job waits for the exact version's verdict and copies only clean
+content to its destination. It has three attempts. The `uploads:retry-scans` command
 recovers interrupted dispatches/scans after 20 minutes. Failed scans remain
 visible and blocked; after correcting the service/limits, an operator can run:
 
@@ -160,31 +157,10 @@ This command does not delete S3 objects. Inspect queue failures and records with
 `scan_status` pending/scanning/error/failed/limited/infected, and alert on old
 pending records, processing errors and scanner unavailability.
 
-## ClamAV limits and scratch space
+## Processing limits and scratch space
 
-The 2 GiB **upload** allowance is independent of scan capability. ClamAV has an
-internal roughly 2 GiB file ceiling and can skip oversized content. This app caps
-scanning at 2,147,483,647 bytes, checks the configured application ceiling before
-streaming, requires the complete expected byte count and accepts only the exact
-clean protocol response. Limit-exceeded results are blocked, not clean.
-Align `UPLOAD_MALWARE_SCAN_MAX_BYTES` with `MaxFileSize`, `MaxScanSize` and
-`StreamMaxLength`; **enable `AlertExceedsMax yes`** so incomplete archive/document
-scans cannot silently pass. See the mergeable
-[scanner profile](../../deploy/production/clamd-upload.conf.example).
-[ClamAV documents the ceiling and limit alerts](https://blog.clamav.net/2023/08/clamav-120-feature-version-and-111-102.html),
-and [INSTREAM requires bytes within StreamMaxLength](https://docs.clamav.net/manual/Usage/ClamdProtocol.html).
-
-A file at the maximum upload boundary, or an archive exceeding expansion limits,
-can upload successfully and still require a different scanner or smaller safe
-replacement. There is no automatic scan bypass. Do not split a file into arbitrary
-scan chunks and claim the original was completely scanned.
-
-ClamAV itself may spool streams and extracted content to its own temporary area.
-Host it on a separate private scanner machine/container with its own bounded
-scratch storage if avoiding application EC2 scratch is essential. Keep TCP 3310
-private. Raising the supplied limits requires load testing and memory/concurrency
-sizing; the profile alone does not prove that a 2 GiB scan will complete in time.
-The default scan job has a 900-second timeout, so large scans must be rehearsed.
+The 2 GiB studio allowance is an upload limit. Files that exceed scan limits
+remain blocked. Rehearse large scans within the job timeout.
 
 Some processors need filesystem paths: PDF/OCR extraction, ZIP inspection,
 image decoding and ffmpeg/ffprobe. Direct internal uploads materialise only on
@@ -268,7 +244,7 @@ photo-upload-staging/<event-uuid>/<photo-file-uuid>/<attempt-uuid>.jpg
 ```
 
 The first two hold private studio originals. GuardDuty mode populates them
-only after a clean verdict. ClamAV mode gates reads at the original key. Message/internal
+only after a clean verdict. Message/internal
 `direct-uploads/` and `photo-upload-staging/` objects are staging: consumers retain results in established
 feature prefixes such as `programme-sources/`, `operations/`, `logos/` or media
 paths. Do not apply staging expiration to `studio-event-files/` or other retained

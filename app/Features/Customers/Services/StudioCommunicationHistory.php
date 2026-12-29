@@ -200,7 +200,7 @@ class StudioCommunicationHistory
 
     private function scanAttachment(?UploadedFile $file): void
     {
-        if ($file && config('guardduty.enabled')) {
+        if ($file) {
             app(UploadMalwareScanner::class)->scan($file);
         }
     }

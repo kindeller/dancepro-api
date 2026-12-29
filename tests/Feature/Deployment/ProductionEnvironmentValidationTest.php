@@ -227,6 +227,16 @@ class ProductionEnvironmentValidationTest extends TestCase
             ->assertFailed();
     }
 
+    public function test_production_requires_guardduty_even_for_private_trials(): void
+    {
+        $this->setSecureProductionConfiguration();
+        config(['guardduty.plan_arn' => null]);
+
+        foreach (['production:validate', 'production:validate --private-test'] as $command) {
+            $this->artisan($command)->expectsOutputToContain('GuardDuty requires')->assertFailed();
+        }
+    }
+
     private function setSecureProductionConfiguration(): void
     {
         $this->app['env'] = 'production';
@@ -264,8 +274,10 @@ class ProductionEnvironmentValidationTest extends TestCase
             'mobile.app.support_url' => 'https://dancepro.example/support',
             'mobile.app.privacy_url' => 'https://dancepro.example/privacy',
             'operations.malware_scan.enabled' => true,
-            'operations.malware_scan.host' => 'clamav',
-            'operations.malware_scan.port' => 3310,
+            'filesystems.disks.s3.region' => 'ap-southeast-2',
+            'filesystems.disks.s3.bucket' => 'test-bucket',
+            'guardduty.plan_arn' => 'arn:aws:guardduty:ap-southeast-2:123456789012:malware-protection-plan/test',
+            'guardduty.queue_url' => 'https://sqs.ap-southeast-2.amazonaws.com/123456789012/scans',
             'mail.default' => 'smtp',
             'mail.from.address' => 'noreply@dancepro.example',
             'logging.default' => 'daily',

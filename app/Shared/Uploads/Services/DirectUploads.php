@@ -8,7 +8,6 @@ use App\Features\Operations\Services\GuardDuty\GuardDutyScanner;
 use App\Features\Operations\Services\GuardDuty\ScanPlan;
 use App\Features\Operations\Services\MalwareDetected;
 use App\Features\Operations\Services\OperationsFileStorage;
-use App\Features\Operations\Services\UploadMalwareScanner;
 use App\Features\Scheduling\Models\SchedulingEvent;
 use App\Features\Studios\Jobs\ScanStudioEventFile;
 use App\Features\Studios\Models\StudioEventFile;
@@ -58,7 +57,7 @@ class DirectUploads
         $key = $event
             ? 'studio-event-files/'.$event->uuid.'/'.$input['kind'].'/'.$uuid.'/source'
             : 'direct-uploads/'.$uuid.'/source';
-        if (config('guardduty.enabled')) {
+        if (ScanPlan::required()) {
             app(ScanPlan::class);
             $key = 'incoming/'.$key;
         }
@@ -130,7 +129,7 @@ class DirectUploads
                 throw ValidationException::withMessages(['upload' => 'S3 did not confirm the expected file size and checksum.']);
             }
             $intake = str_starts_with($upload->storage_key, 'incoming/');
-            abort_unless($intake === config('guardduty.enabled'), 409, 'The scanning configuration changed. Start a new upload.');
+            abort_unless($intake === ScanPlan::required(), 409, 'The scanning configuration changed. Start a new upload.');
             if ($intake) {
                 $version = $head['version_id'] ?? null;
                 abort_unless(is_string($version) && filled($version) && $version !== 'null', 503, 'The upload could not be versioned.');
@@ -141,18 +140,6 @@ class DirectUploads
                     } catch (MalwareDetected $exception) {
                         throw ValidationException::withMessages(['attachment' => $exception->getMessage()]);
                     }
-                }
-            } elseif ($upload->purpose === 'customer') {
-                // Small message attachments stay within their existing 10 MiB cap.
-                // Scan the private S3 source before issuing a reference to the message action.
-                abort_unless(config('operations.malware_scan.enabled') || app()->environment(['local', 'testing']), 503, 'The upload security scanner is unavailable.');
-                $stream = (new S3UploadedFile($upload))->readStream();
-                try {
-                    app(UploadMalwareScanner::class)->scanStream($stream, $upload->size_bytes);
-                } catch (MalwareDetected $exception) {
-                    throw ValidationException::withMessages(['attachment' => $exception->getMessage()]);
-                } finally {
-                    fclose($stream);
                 }
             }
             $upload->update(['status' => 'complete', 'completed_at' => now()]);

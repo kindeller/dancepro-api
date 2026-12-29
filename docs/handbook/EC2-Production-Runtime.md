@@ -23,7 +23,7 @@ do not run these apt commands there.
 | Poppler | `pdfinfo`, `pdftotext`, `pdftoppm` | Programme extraction checks pages, reads bounding boxes, renders scanned pages. |
 | Tesseract | `tesseract`, English `eng` trained data | Extraction uses `-l eng --psm 3`, TSV output and `OMP_THREAD_LIMIT=1`. |
 | FFmpeg (optional) | `ffmpeg` and `ffprobe`, H.264 decoder | `AdvertisingVideo` probes/decodes MP4, limited to 100 MiB/120 seconds/1080p60. Checks run only when both tools are found; otherwise upload request type/size validation remains and the configured slide duration is used. No server video transcode daemon is present. |
-| ClamAV | daemon with TCP INSTREAM and current signatures | `UploadMalwareScanner` connects to port 3310. Installing only `clamscan` is insufficient. |
+| GuardDuty | Versioned S3 intake and dedicated SQS queue | Supervise the scan results consumer separately. |
 | MySQL client | Oracle MySQL 8.4 client and `mysqldump` for the 8.4 target | PDO MySQL handles requests; `DatabaseBackup` separately calls a dump binary against configured host/port. Verify the actual RDS engine before choosing another client series. |
 | Image/PDF processing | GD JPEG/PNG/WebP/FreeType, EXIF, ZIP, dompdf | GD thumbnails/watermarks/QR, EXIF orientation, `ZipArchive` exports; invoice PDFs use locked dompdf plus bundled DejaVu fonts. Imagick, Ghostscript and ImageMagick are not required by application code. |
 
@@ -56,7 +56,7 @@ host; local PHP/Composer/testing commands continue through Sail.
 sudo apt-get update
 sudo apt-get install -y software-properties-common ca-certificates curl gnupg \
     git unzip zip nginx cron logrotate util-linux python3 poppler-utils \
-    tesseract-ocr tesseract-ocr-eng clamav clamav-daemon clamav-freshclam
+    tesseract-ocr tesseract-ocr-eng
 sudo add-apt-repository -y ppa:ondrej/php
 sudo apt-get update
 sudo apt-get install -y php8.5-cli php8.5-fpm php8.5-common php8.5-mysql \
@@ -212,7 +212,7 @@ Normal processing removes its temporary copies. A hard kill/reboot can leave
 scratch files; inspect abandoned workspaces with workers stopped before any
 local cleanup. Size and monitor free space/inodes for the largest simultaneous
 ZIP and staged release builds. Optional logical backups additionally need raw SQL/gzip space. Memory must cover FPM concurrency,
-GD-decoded images, ClamAV's signature database and programme Python's 768 MiB
+GD-decoded images and programme Python's 768 MiB
 address-space cap, in addition to its PHP worker. Tune FPM's initial four children
 against measured peak RSS; worker `--memory` is a recycle threshold, not an OS
 limit on child processes.
@@ -253,46 +253,15 @@ media transfer paths use presigned S3 requests. Review aggregate multipart limit
 when changing batch sizes; the much larger Sail upload limits are development
 settings. FPM still limits each request to 180 seconds; large archives are queued.
 
-Edit `/etc/clamav/clamd.conf`, retaining Ubuntu's other package defaults:
-
-```text
-TCPAddr 127.0.0.1
-TCPSocket 3310
-StreamMaxLength 110M
-MaxFileSize 110M
-MaxScanSize 220M
-AlertExceedsMax true
-```
-
-The block above is a 100 MiB scanner profile. Studio direct uploads now accept
-2 GiB independently of PHP limits; use the [direct-upload guide](V3-S3-Uploads.md)
-and [larger scanner profile](../../deploy/production/clamd-upload.conf.example)
-if enabling them. Set `UPLOAD_MALWARE_SCAN_MAX_BYTES` to the actual daemon ceiling
-and enable `AlertExceedsMax yes`. Limit-exceeded files remain blocked; raising
-limits requires capacity/load testing, including scanner scratch. The exact
-2 GiB upload boundary cannot be fully scanned by this ClamAV path. Keep the port private; the application streams bytes via
-INSTREAM and does not need filesystem access as the `clamav` user. Initialise
-signatures and enable both services:
-
-```bash
-sudo systemctl stop clamav-freshclam
-sudo freshclam
-sudo systemctl enable --now clamav-freshclam clamav-daemon
-sudo systemctl restart clamav-daemon
-sudo install -m 0644 deploy/production/dancepro.logrotate /etc/logrotate.d/dancepro
-```
-
-Configure `UPLOAD_MALWARE_SCAN_ENABLED=true`, host `127.0.0.1`, port `3310` and a
-measured timeout (start with 60 seconds for 100 MiB streams). Verify clean and
-EICAR upload behavior plus oversize rejection through the actual application.
-The dependency command checks daemon availability, not scan coverage/signature
-freshness. See [ClamAV configuration](https://docs.clamav.net/manual/Usage/Configuration.html).
+Provision [GuardDuty intake](V3-S3-Uploads.md#guardduty-intake-and-release).
+Run `uploads:guardduty-results` as a separate supervised application process.
+Verify clean and rejected outcomes before accepting uploads.
 
 ## Queues and scheduler
 
 Laravel's persistent **database queue is appropriate** for the implemented mail,
 push, receipt, archive and programme jobs. RDS stores `jobs`/`failed_jobs`; no
-Horizon or SQS service is required. Queue delivery is at least once: monitor
+Horizon service is required. GuardDuty uses a separate SQS queue. Queue delivery is at least once: monitor
 failures and review a job before retrying side effects. The programmes connection
 is explicitly selected by `QueueProgrammeExtraction`, regardless of the default
 connection. It shares the database/jobs table but consumes a separate queue.
@@ -384,8 +353,8 @@ LOG_CHANNEL=daily
 LOG_LEVEL=info
 LOG_DAILY_DAYS=14
 UPLOAD_MALWARE_SCAN_ENABLED=true
-UPLOAD_MALWARE_SCAN_HOST=127.0.0.1
-UPLOAD_MALWARE_SCAN_PORT=3310
+UPLOAD_GUARDDUTY_PLAN_ARN=
+UPLOAD_GUARDDUTY_QUEUE_URL=
 UPLOAD_MALWARE_SCAN_TIMEOUT_SECONDS=60
 DURABLE_STORAGE_DISK=s3
 OPERATIONS_FILESYSTEM_DISK=s3
@@ -549,7 +518,7 @@ sudo -n -u dancepro -- /usr/bin/php8.5 /var/www/dancepro-api/artisan production:
 sudo -n -u dancepro -- /usr/bin/php8.5 /var/www/dancepro-api/artisan migrate:status
 sudo -n -u dancepro -- /usr/bin/php8.5 /var/www/dancepro-api/artisan schedule:list
 sudo -n -u dancepro -- /usr/bin/php8.5 /var/www/dancepro-api/artisan queue:failed
-systemctl is-active php8.5-fpm nginx cron clamav-daemon clamav-freshclam \
+systemctl is-active php8.5-fpm nginx cron \
     dancepro-queue dancepro-programmes
 journalctl -u dancepro-queue -u dancepro-programmes --since '15 minutes ago'
 ```
@@ -559,8 +528,7 @@ reading rights. Workers print to their service journals; job exceptions also
 use Laravel's `storage/logs/laravel-YYYY-MM-DD.log` with daily rotation. Scheduler
 output is `storage/logs/scheduler.log`, PHP pool errors `storage/logs/php-fpm.log`,
 deployments `/var/log/dancepro-deploy/deploy-*.log`, web logs
-`/var/log/nginx/dancepro-{access,error}.log`. ClamAV writes its package logs under
-`/var/log/clamav`; PHP master/service and cron errors appear in the journal.
+`/var/log/nginx/dancepro-{access,error}.log`. PHP and cron errors appear in the journal.
 The included logrotate policy rotates scheduler/PHP logs; Laravel handles daily
 logs. Retain/export deploy logs under the operational log-retention policy.
 

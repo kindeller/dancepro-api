@@ -2,6 +2,7 @@
 
 namespace App\Features\Deployment\Services;
 
+use App\Features\Operations\Services\GuardDuty\ScanPlan;
 use App\Features\Operations\Services\UploadMalwareScanner;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -71,7 +72,7 @@ final class ProductionDependencyCheck
         }
         $checks[] = 'queue';
 
-        if (config('operations.malware_scan.enabled')) {
+        if (ScanPlan::required()) {
             $this->malwareScanner->assertAvailable();
             $checks[] = 'upload malware scanner';
         }

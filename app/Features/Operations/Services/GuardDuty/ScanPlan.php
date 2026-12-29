@@ -18,6 +18,11 @@ final readonly class ScanPlan
 
     public string $queue;
 
+    public static function required(): bool
+    {
+        return config('operations.malware_scan.enabled') || ! app()->environment(['local', 'testing']);
+    }
+
     public function __construct()
     {
         $disk = config('operations.filesystem_disk');
@@ -28,7 +33,7 @@ final readonly class ScanPlan
         $this->arn = (string) config('guardduty.plan_arn');
         $this->queue = (string) config('guardduty.queue_url');
 
-        if (! config('guardduty.enabled') || ! config('operations.malware_scan.enabled')
+        if (! config('operations.malware_scan.enabled')
             || config("filesystems.disks.$disk.driver") !== 's3' || $this->bucket === ''
             || ! preg_match('~^arn:aws:guardduty:([a-z0-9-]+):(\d{12}):malware-protection-plan/[a-zA-Z0-9-]+$~D', $this->arn, $matches)
             || $matches[1] !== $this->region

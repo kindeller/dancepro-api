@@ -2,6 +2,14 @@
 
 ## Completed locally
 
+- 29 December 2026. [ADR 0065](../decisions/ADR-0065-GuardDuty-Only.md)
+  makes GuardDuty the sole scanner for V3 upload intake. Production and
+  restricted trials require a configured plan and results queue. Local checks
+  passed for formatting and environment inventory. The suite passed 1,186 of
+  1,187 tests before correcting a demo tracker year assumption. All 37 tests
+  in the targeted rerun passed. No open provider decision remains. Next verify
+  the live intake prefix, result consumer and end-to-end upload outcomes.
+
 - 22 December 2026. The Director Hub release test now uses the concert year for both tracker lookups so January concerts work across the December rollover. The individual Sail test passed all 41 assertions and Pint passed. No open decisions. Next, include the regression in the next scheduled suite run.
 
 - Booking drafts/acknowledgements verification (29 September 2026): full Sail suite passed 1,043 tests (10,876 assertions); desktop/mobile browser checks covered pending cards, collapsed estimates, matching buttons, receipt branding and saving incomplete drafts. Migrations and protected route checks passed. Next: rehearse a real studio draft → submission → approval using the local test inbox.
@@ -1736,7 +1744,7 @@ remain open; local tests do not prove live AWS integration.
 Prepared the Ubuntu 24.04/PHP 8.5 production runtime from composer.lock, Sail and
 actual application dependencies. Confirmed the locked PHP floor is 8.4.1 and
 Composer runtime API requires 2.2+. Added host configuration for Nginx/FPM,
-private ClamAV, a TLS/GTID-aware RDS MySQL dump wrapper, two systemd workers,
+a TLS/GTID-aware RDS MySQL dump wrapper, two systemd workers,
 minute cron, restricted service permissions and log retention. Runtime setup,
 required environment, writable scratch paths, first install, deployment,
 recovery and real-host checks are in the EC2 runtime handbook.
@@ -1825,7 +1833,7 @@ intentional. No product code, migrations, routes or AWS infrastructure changed.
 
 Found a remaining launch mismatch: studio uploads accept/advertise 2 GiB per file
 through PHP/scanning, while the production PHP file limit is 200 MiB, HTTP request
-limit is 220 MiB and documented ClamAV stream/file limit is 110 MiB. Photo
+limit is 220 MiB. Photo
 reservations also exceed the proposed Nginx body limit. Align the intended upload
 contract and runtime/scanner settings before enabling those workflows. Existing
 file-record cutover, unconditional Maps/push preflight requirements, remote
@@ -1854,7 +1862,7 @@ of those workflows remains conditional on these checks.
 Implemented a shared browser multipart transport using the existing
 `S3MediaStorage` protocol. Studio Hub/booking submissions retain the 2 GiB limit
 and use controlled private event/kind/upload prefixes. The existing studio file
-records now track uploads and queued streaming ClamAV scans; pending, infected,
+records now track uploads and queued security scans; pending, infected,
 limit-blocked and failed records cannot be reviewed/downloaded as accepted files.
 Only successful processing replaces current versions or updates programme inputs.
 Admin withdrawal of a failed submission requires a note and retains its original.
@@ -1876,8 +1884,8 @@ changed. Added [Application settings](../epics/Application-Settings.md) to futur
 work for central settings and internal/all-files AV policies; no settings UI,
 table or policy toggle was implemented.
 
-Temporary pathname-based processing and ClamAV's own scratch remain explicit
-capacity requirements. Legacy/mobile multipart clients retain their contracts;
+Temporary pathname-based processing remains an explicit
+capacity requirement. Legacy/mobile multipart clients retain their contracts;
 S3 deployment acceptance and a macOS uploader build remain outstanding.
 
 Verification: both migrations applied in Sail; rollback guards reviewed. Focused
@@ -1897,7 +1905,7 @@ The Mac check `swift test --package-path apps/mac-uploader` could not run: Swift
 absent here and the app uses macOS SwiftUI. The isolated Playwright Chromium
 launch probe could not run because its browser executable is not installed;
 no application/browser global setup or database reset was attempted. Real S3
-CORS/IAM/KMS, ClamAV signatures/large-file capacity and native/browser acceptance
+CORS/IAM/KMS, large-file scan capacity and native/browser acceptance
 remain deployment checks.
 
 Next: configure the new private test origins/CORS/instance-role access, scanner

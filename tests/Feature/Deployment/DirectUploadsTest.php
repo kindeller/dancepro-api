@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Deployment;
 
+use App\Features\Operations\Services\GuardDuty\GuardDutyScanner;
 use App\Features\Operations\Services\MalwareDetected;
 use App\Features\Operations\Services\ScanLimitExceeded;
-use App\Features\Operations\Services\UploadMalwareScanner;
 use App\Features\Scheduling\Models\SchedulingEvent;
 use App\Features\Studios\Jobs\ScanStudioEventFile;
 use App\Features\Studios\Models\Studio;
@@ -31,7 +31,7 @@ class DirectUploadsTest extends TestCase
         parent::setUp();
         $this->app->detectEnvironment(fn () => 'local');
         $this->withoutMiddleware(PreventRequestForgery::class);
-        config(['uploads.direct_enabled' => true, 'operations.filesystem_disk' => 's3', 'filesystems.disks.s3.driver' => 'local', 'operations.malware_scan.enabled' => true]);
+        config(['uploads.direct_enabled' => true, 'operations.filesystem_disk' => 's3', 'filesystems.disks.s3.driver' => 'local', 'operations.malware_scan.enabled' => false]);
         Storage::fake('s3');
         Storage::fake('local');
         Queue::fake();
@@ -49,11 +49,8 @@ class DirectUploadsTest extends TestCase
         Queue::assertPushed(ScanStudioEventFile::class);
         $this->assertSame('pending', $file->fresh()->scan_status);
         $this->assertFalse($file->fresh()->is_current);
-        $this->mock(UploadMalwareScanner::class)->shouldReceive('scanStream')->once()->withArgs(function ($stream, $size): bool {
-            return is_resource($stream) && $size === 9 && stream_get_contents($stream) === '123456789';
-        });
         app()->call([new ScanStudioEventFile($upload->id), 'handle']);
-        $this->assertSame('clean', $file->fresh()->scan_status);
+        $this->assertSame('skipped', $file->fresh()->scan_status);
         $this->assertTrue($file->fresh()->is_current);
         $this->assertSame('received', $file->fresh()->status);
         $this->get(route('studio-event-files.download', $file))->assertOk();
@@ -83,7 +80,8 @@ class DirectUploadsTest extends TestCase
         foreach ([new MalwareDetected('Infected'), new ScanLimitExceeded('Too large')] as $exception) {
             $upload = $this->start($customer, $event, ['kind' => 'programme']);
             $this->finish($upload);
-            $this->mock(UploadMalwareScanner::class)->shouldReceive('scanStream')->once()->andThrow($exception);
+            $this->stageForGuardDuty($upload);
+            $this->mock(GuardDutyScanner::class)->shouldReceive('release')->once()->andThrow($exception);
             app()->call([new ScanStudioEventFile($upload->id), 'handle']);
             $this->assertFalse($upload->studioFile->fresh()->isAvailable());
             $this->assertFalse($upload->studioFile->fresh()->is_current);
@@ -114,7 +112,6 @@ class DirectUploadsTest extends TestCase
         $this->post('/admin/studios', $reference + ['name' => 'Direct studio'])->assertSessionHasErrors('logo');
         $this->actingAs(User::factory()->admin()->create())->post('/admin/studios', $reference + ['name' => 'Other'])->assertNotFound();
         $this->actingAs($admin)->post('/admin/venues', $reference)->assertForbidden();
-        $this->mock(UploadMalwareScanner::class)->shouldNotReceive('scanStream');
         $remote = new S3UploadedFile($upload->fresh());
         $this->assertSame('text/plain', $remote->getMimeType());
         $path = $remote->store('internal-documents', 's3');
@@ -134,10 +131,9 @@ class DirectUploadsTest extends TestCase
         Queue::assertNothingPushed();
     }
 
-    public function test_customer_message_references_require_scanning_and_remain_bound_to_message_routes(): void
+    public function test_customer_message_references_remain_bound_to_message_routes(): void
     {
         [$customer, $event] = $this->studio();
-        $this->mock(UploadMalwareScanner::class)->shouldReceive('scanStream')->once()->withArgs(fn ($stream, $size) => is_resource($stream) && $size === 9);
         $upload = $this->start($customer, $event, ['purpose' => 'customer', 'target_path' => '/my/messages', 'target_method' => 'POST', 'field' => 'attachment']);
         $this->finish($upload);
         $this->assertSame('complete', $upload->fresh()->status);
@@ -162,18 +158,41 @@ class DirectUploadsTest extends TestCase
         [$customer, $event] = $this->studio();
         $upload = $this->start($customer, $event);
         $this->finish($upload);
-        $this->mock(UploadMalwareScanner::class)->shouldReceive('scanStream')->once()->andThrow(new RuntimeException('Private daemon address'));
+        $this->stageForGuardDuty($upload);
+        $this->mock(GuardDutyScanner::class)->shouldReceive('release')->once()->andThrow(new RuntimeException('Private queue address'));
         try {
             app()->call([new ScanStudioEventFile($upload->id), 'handle']);
             $this->fail('Expected a failed scan.');
         } catch (RuntimeException) {
             $this->assertSame('error', $upload->studioFile->fresh()->scan_status);
-            $this->assertStringNotContainsString('Private daemon', $upload->studioFile->fresh()->scan_error);
+            $this->assertStringNotContainsString('Private queue', $upload->studioFile->fresh()->scan_error);
             $this->assertFalse($upload->studioFile->fresh()->isAvailable());
         }
-        $this->mock(UploadMalwareScanner::class)->shouldReceive('scanStream')->once();
+        $this->mock(GuardDutyScanner::class)->shouldReceive('release')->once()->andReturnUsing(function (DirectUpload $file) {
+            $destination = substr($file->storage_key, strlen('incoming/'));
+            Storage::disk('s3')->copy($file->storage_key, $destination);
+            $file->update(['storage_key' => $destination]);
+        });
         app()->call([new ScanStudioEventFile($upload->id), 'handle']);
         $this->assertTrue($upload->studioFile->fresh()->isAvailable());
+    }
+
+    public function test_unversioned_studio_upload_cannot_be_marked_clean_when_scanning_is_required(): void
+    {
+        [$customer, $event] = $this->studio();
+        $upload = $this->start($customer, $event);
+        $this->finish($upload);
+        config(['operations.malware_scan.enabled' => true]);
+
+        $this->assertThrows(fn () => app()->call([new ScanStudioEventFile($upload->id), 'handle']), RuntimeException::class);
+        $this->assertFalse($upload->studioFile->fresh()->isAvailable());
+    }
+
+    private function stageForGuardDuty(DirectUpload $upload): void
+    {
+        // The local transport has no S3 versions. Simulate a completed intake before the worker runs.
+        Storage::disk('s3')->move($upload->storage_key, 'incoming/'.$upload->storage_key);
+        $upload->refresh()->update(['storage_key' => 'incoming/'.$upload->storage_key, 'guardduty_version' => 'test-version']);
     }
 
     private function studio(): array

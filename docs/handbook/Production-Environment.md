@@ -40,18 +40,13 @@ Keep CloudFront PEM files outside Git with the runtime permissions in the EC2 gu
 - **DEVELOPMENT ONLY**: local Sail, fixtures, browser review or build-tool settings;
   these are commented and are not EC2 application runtime requirements.
 
-The PHP token audit found **308 distinct literal `env()` names**, including local
+The PHP token audit found **307 distinct literal `env()` names**, including local
 configuration and locked Laravel framework defaults. It found no dynamic `env()`
 lookups. Application code uses `config()` rather than direct runtime `env()` calls.
 Manual inspection additionally covered shell scripts, Compose, the Dockerfile,
 JavaScript/Vite, test tooling, SDK credential behavior and commented examples.
-The table classifies **364 distinct names**: 339 have active or commented template
-assignments; 25 remain documentation-only because they are static AWS credential
-names or inactive/overridden configuration. All existing `.env.example` names
-are accounted for. **136** PHP-source names are missing from that example; the
-full inventory has **179** missing names when framework alternatives, bootstrap,
-SDK and development-only settings are included. These counts do not mean that
-179 additional values must be obtained for launch.
+The inventory includes inactive framework alternatives and development settings.
+Use the launch classifications to identify which values the host needs.
 
 Reproduce the source coverage check locally without loading `.env` or printing values:
 
@@ -203,8 +198,7 @@ authorized upload rehearsal if that feature must launch. Confirm the actual
 published terms/privacy URLs. Preserve `CUSTOMER_POLICY_VERSION=faq-2026-09-22`
 for existing consent records unless an approved reacceptance rollout changes it.
 
-**Tooling and monitoring have host configuration too.** Malware scanning defaults to private clamd INSTREAM. Configure signatures
-and stream limits or commission [GuardDuty intake](V3-S3-Uploads.md#guardduty-intake-and-release).
+**Upload scanning.** Provision [GuardDuty intake and its dedicated result consumer](V3-S3-Uploads.md#guardduty-intake-and-release) before deployment.
 Python, Poppler, Tesseract and GD are runtime packages; FFmpeg/FFprobe are optional
 and detailed advertising checks are skipped when either is absent. These tools
 have no additional application dotenv dependency/path variables. Daily Laravel
@@ -270,7 +264,7 @@ that all mail needs SMTP credentials, or that local public storage is durable.
   photo uploads launch, whether studio card payments launch. For studio cards,
   obtain Braintree live merchant ID/public key/private key/AUD account and select
   `production`. Paid customer checkout additionally needs a live implementation.
-- **Operations:** private clamd or GuardDuty and its result worker; public TLS certificates,
+- **Operations:** GuardDuty and its result worker; public TLS certificates,
   logging/alert destinations if selected; database/object/key retention and recovery
   custody. Install the backup wrapper and host processing packages from the EC2
   guide. None of these resources were provisioned or modified in this task.
@@ -301,7 +295,6 @@ assignment in the production example.
 | `APP_CONFIG_CACHE` | OPTIONAL | `vendor/laravel/framework/src/Illuminate/Foundation/Application.php:1319` | No | Framework bootstrap override; leave unset so web/CLI and default bootstrap/cache paths remain consistent. Not a required launch setting. |
 | `APP_DEBUG` | REQUIRED FOR LAUNCH | `config/app.php:42`<br>`vendor/laravel/framework/config/app.php:45` | Yes | Never expose debug details in production. |
 | `DIRECT_UPLOADS_ENABLED` | REQUIRED FOR SPECIFIC FEATURE | `config/uploads.php` | Yes | Enable direct S3 multipart web uploads and preferred Mac photo PUTs after private S3/CORS/workers/scanner setup. |
-| `UPLOAD_MALWARE_SCAN_MAX_BYTES` | REQUIRED FOR SPECIFIC FEATURE | `config/operations.php` | Yes | Application scan ceiling, at most 2147483647 bytes; align with clamd and enable AlertExceedsMax. Oversized uploads remain blocked. |
 | `AWS_BACKUPS_BUCKET` | REQUIRED FOR SPECIFIC FEATURE | `config/filesystems.php` | Yes | Optional private logical-backup bucket when selecting s3_backups; unused with RDS-managed backups. |
 | `AWS_BACKUPS_ROOT` | OPTIONAL | `config/filesystems.php` | Yes | Intentional backup object prefix; initially empty. |
 | `APP_ENV` | REQUIRED FOR LAUNCH | `config/payments.php:4`<br>`config/app.php:29`<br>`config/filesystems.php:5`<br>`config/programme-media.php:6`<br>`config/studio-billing.php:4`<br>`vendor/laravel/framework/config/app.php:32` | Yes | Selects real remote disks and disables local safety/test behavior. |
@@ -598,13 +591,10 @@ assignment in the production example.
 
 | Variable | Classification | Source references | In `.env.example` | Production use |
 | --- | --- | --- | --- | --- |
-| `UPLOAD_GUARDDUTY_ENABLED` | OPTIONAL | `config/guardduty.php:4` | Yes | Opt into managed scanning after acceptance. Defaults off. |
-| `UPLOAD_GUARDDUTY_PLAN_ARN` | REQUIRED FOR SPECIFIC FEATURE | `config/guardduty.php:5` | Yes | Full S3 malware protection plan ARN for GuardDuty. |
-| `UPLOAD_GUARDDUTY_QUEUE_URL` | REQUIRED FOR SPECIFIC FEATURE | `config/guardduty.php:6` | Yes | Dedicated regional standard SQS queue URL for GuardDuty. |
-| `UPLOAD_MALWARE_SCAN_ENABLED` | REQUIRED FOR LAUNCH | `config/operations.php:6` | Yes | Required for both ClamAV and GuardDuty. |
-| `UPLOAD_MALWARE_SCAN_HOST` | REQUIRED FOR SPECIFIC FEATURE | `config/operations.php:7` | Yes | Private clamd TCP endpoint, not the Sail hostname clamav. |
-| `UPLOAD_MALWARE_SCAN_PORT` | REQUIRED FOR SPECIFIC FEATURE | `config/operations.php:8` | Yes | Private clamd INSTREAM listener. |
-| `UPLOAD_MALWARE_SCAN_TIMEOUT_SECONDS` | OPTIONAL | `config/operations.php:9` | Yes | Socket timeout or maximum GuardDuty verdict wait per attempt in seconds. |
+| `UPLOAD_GUARDDUTY_PLAN_ARN` | REQUIRED FOR LAUNCH | `config/guardduty.php:4` | Yes | S3 malware protection plan ARN covering the physical intake prefix. |
+| `UPLOAD_GUARDDUTY_QUEUE_URL` | REQUIRED FOR LAUNCH | `config/guardduty.php:5` | Yes | Dedicated regional SQS results queue in the plan account. |
+| `UPLOAD_MALWARE_SCAN_ENABLED` | REQUIRED FOR LAUNCH | `config/operations.php:6` | Yes | Must be true for production and restricted trials. |
+| `UPLOAD_MALWARE_SCAN_TIMEOUT_SECONDS` | OPTIONAL | `config/operations.php:7` | Yes | Maximum GuardDuty verdict wait per attempt in seconds. |
 
 ### Media processing
 

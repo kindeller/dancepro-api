@@ -46,7 +46,6 @@ class GuardDutyUploadsTest extends TestCase
         Queue::fake();
         $this->s3 = new MockHandler;
         config([
-            'guardduty.enabled' => true,
             'guardduty.plan_arn' => 'arn:aws:guardduty:ap-southeast-2:123456789012:malware-protection-plan/test',
             'guardduty.queue_url' => 'https://sqs.ap-southeast-2.amazonaws.com/123456789012/scans',
             'operations.malware_scan.enabled' => true, 'operations.malware_scan.timeout_seconds' => 0,

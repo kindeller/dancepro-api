@@ -11,16 +11,15 @@ be reused to overwrite a scanned object, so private retained studio keys do not
 need a quarantine-to-ready move. Only clean, completely processed files replace
 the current version. Old records retain an explicitly unverified `legacy` state.
 
-Scan asynchronously by streaming S3 into private ClamAV INSTREAM. Fail closed on
-scan errors, incomplete reads and limit alerts. Accepting a 2 GiB upload does not
-promise a successful ClamAV scan at that boundary. Preserve rejected originals
+Follow [ADR 0065](ADR-0065-GuardDuty-Only.md) for asynchronous studio scans.
+A 2 GiB upload allowance does not guarantee a clean result. Preserve rejected originals
 privately for review; add no destructive S3 cleanup automation.
 
 Internal web forms use owner/path/method/field-bound verified references adapted
 to existing UploadedFile validation and actions. Persist copies inside S3 where
 possible; materialise bounded temporary files only for pathname-based processors.
-Internal submissions skip AV for now. Small customer message attachments also
-use bound references but require a streamed scan during completion. Failed studio
+Internal submissions and customer messages require a clean verdict before
+issuing bound references. Failed studio
 submissions can be withdrawn with a review note; original objects are retained
 and scans cannot turn a withdrawn submission current. API/mobile multipart
 compatibility remains.

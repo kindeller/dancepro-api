@@ -101,10 +101,11 @@ class LocalDevelopmentSeederTest extends TestCase
         $competitionVideos->assertSee('SDC926_07_01.mp4')->assertSee('1 verified clip(s)', false);
         $this->get(route('admin.competition.objects.index', ['prefix' => '2026/SDC926']))
             ->assertOk()->assertSee('SDC926_07_01.mp4');
-        $concertTracker = $this->get(route('admin.concert-tracker.index'));
-        $this->assertSame(200, $concertTracker->getStatusCode(), 'Concert tracker redirected to '.$concertTracker->headers->get('Location'));
-        $concertTracker
-            ->assertSee('Aurora Matinee')->assertSee('Aurora Spring Gala');
+        foreach (['Aurora Matinee', 'Aurora Spring Gala'] as $title) {
+            $event = SchedulingEvent::where('name', $title.' - TRACKER DEMO')->firstOrFail();
+            $this->get(route('admin.concert-tracker.index', ['year' => $event->event_date->year]))
+                ->assertOk()->assertSee($title);
+        }
         $mediaSales = $this->get(route('admin.media-sales.index'));
         $this->assertSame(200, $mediaSales->getStatusCode(), 'Media sales redirected to '.$mediaSales->headers->get('Location'));
         $mediaSales->assertSee('$108.00');

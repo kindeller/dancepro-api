@@ -23,8 +23,8 @@ until a trusted clean result matches the exact uploaded version. Release only
 that version. Handle duplicate and delayed results safely. Block missing,
 failed, skipped or unsafe results. A replacement requires its own scan.
 
-Keep clamd and production readiness checks in place until all paths have a
-tested replacement. Verify ordinary forms and direct multipart S3 uploads,
+[ADR 0065](ADR-0065-GuardDuty-Only.md) supersedes the initial opt-in rollout.
+Keep readiness checks in place. Verify ordinary forms and direct multipart uploads,
 including oversized files, failed scans and attempts to bypass intake.
 
 ## Compatibility requirement

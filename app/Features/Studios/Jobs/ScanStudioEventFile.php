@@ -3,9 +3,9 @@
 namespace App\Features\Studios\Jobs;
 
 use App\Features\Operations\Services\GuardDuty\GuardDutyScanner;
+use App\Features\Operations\Services\GuardDuty\ScanPlan;
 use App\Features\Operations\Services\MalwareDetected;
 use App\Features\Operations\Services\ScanLimitExceeded;
-use App\Features\Operations\Services\UploadMalwareScanner;
 use App\Features\Studios\Actions\AcceptScannedStudioEventFile;
 use App\Features\Studios\Models\StudioEventFile;
 use App\Shared\Uploads\Models\DirectUpload;
@@ -45,7 +45,7 @@ class ScanStudioEventFile implements ShouldBeUnique, ShouldQueue
         return [(new WithoutOverlapping('studio-upload:'.$this->uploadId))->releaseAfter(60)->expireAfter(960)];
     }
 
-    public function handle(UploadMalwareScanner $scanner, AcceptScannedStudioEventFile $accept): void
+    public function handle(AcceptScannedStudioEventFile $accept): void
     {
         $upload = DirectUpload::with('studioFile')->find($this->uploadId);
         if (! $upload || $upload->status !== 'complete' || ! $upload->studioFile || in_array($upload->studioFile->scan_status, ['infected', 'limited'], true)) {
@@ -72,16 +72,8 @@ class ScanStudioEventFile implements ShouldBeUnique, ShouldQueue
                 $source = new S3UploadedFile($upload);
                 if (str_starts_with($upload->storage_key, 'incoming/')) {
                     app(GuardDutyScanner::class)->release($upload);
-                } elseif (! $upload->guardduty_version) {
-                    if (config('guardduty.enabled')) {
-                        throw new RuntimeException('Resolve pre-cutover studio uploads before enabling GuardDuty.');
-                    }
-                    $stream = $source->readStream();
-                    try {
-                        $scanner->scanStream($stream, $file->size_bytes);
-                    } finally {
-                        fclose($stream);
-                    }
+                } elseif (ScanPlan::required() && ! $upload->guardduty_version) {
+                    throw new RuntimeException('The studio upload has no verified GuardDuty version.');
                 }
                 $file->update(['scan_status' => config('operations.malware_scan.enabled') ? 'clean' : 'skipped', 'scanned_at' => now(), 'mime_type' => $source->getMimeType(), 'scan_error' => null]);
             }
@@ -91,7 +83,7 @@ class ScanStudioEventFile implements ShouldBeUnique, ShouldQueue
         } catch (MalwareDetected $exception) {
             $file->update(['scan_status' => 'infected', 'status' => 'rejected', 'scan_error' => 'The file failed its security scan. Upload a safe replacement.', 'scanned_at' => now()]);
         } catch (Throwable $exception) {
-            // Do not expose daemon addresses, AWS errors or internal paths to customers.
+            // Do not expose AWS errors or internal paths to customers.
             $file->update(['scan_status' => $file->isAvailable() ? $file->scan_status : 'error', 'status' => 'processing_error', 'scan_error' => 'Processing did not complete. The file remains blocked; DancePro will retry or review it.']);
             throw $exception;
         }

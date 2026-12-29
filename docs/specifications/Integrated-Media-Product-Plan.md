@@ -2528,10 +2528,9 @@ cutover. Live AWS transfer, recovery and delivery validation remain pending.
 
 Web studio submissions reuse the managed media multipart transport with private
 server-assigned S3 keys, existing studio-file records extended for upload/scan
-state, asynchronous ClamAV streaming and availability/replacement gates. Internal
-admin/crew forms use verified S3 references with their existing validation and
-may skip AV for now. Small customer message attachments use S3 references and
-stream scanning during completion. Failed studio submissions can be withdrawn
+state, asynchronous GuardDuty checks and availability/replacement gates. Internal
+forms and small customer message attachments use verified references after
+a clean result for the exact S3 version. Failed studio submissions can be withdrawn
 with a review note without deleting their private source. The 2 GiB studio allowance remains; files outside scanner
 limits remain blocked. Mac photo transfers prefer signed S3 PUTs and retain the
 existing reserved/verified JPEG and gallery tracking contract.

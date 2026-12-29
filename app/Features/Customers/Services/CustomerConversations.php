@@ -92,9 +92,7 @@ class CustomerConversations
         if (! $file) {
             return;
         }
-        if (config('guardduty.enabled')) {
-            app(UploadMalwareScanner::class)->scan($file);
-        }
+        app(UploadMalwareScanner::class)->scan($file);
         $disk = config('durable-storage.disks.attachments');
         $path = $file->store('customer-messages/'.$message->uuid, $disk);
         throw_unless($path, \RuntimeException::class, 'The attachment could not be saved. Please try again.');

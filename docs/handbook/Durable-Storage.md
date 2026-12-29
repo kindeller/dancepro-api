@@ -204,7 +204,7 @@ the real source inventory and a separately authorised AWS cutover.
 ## Intentionally local usage and remaining deployment prerequisites
 
 Keep private UUID scratch files for GD/ZIP, uploaded-file validation, FFprobe/FFmpeg,
-ClamAV streams, PDF extraction and Python/Poppler/Tesseract raster/OCR processing.
+PDF extraction and Python/Poppler/Tesseract raster/OCR processing.
 Keep shipped fonts, logos, watermark fallback artwork, JSON content, Vite assets,
 logs and framework caches local as appropriate. PHP temporary upload files and
 `tmpfile()` streams are disposable. CLI contact import/export archives are operator

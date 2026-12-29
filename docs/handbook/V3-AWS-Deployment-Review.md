@@ -47,7 +47,7 @@ current status here before treating them as outstanding implementation work.
    references are now implemented. The Mac photo uploader also prefers signed
    direct S3 transfers with its existing reservation/verification workflow. See
    [the fresh bucket and upload handbook](V3-S3-Uploads.md). The 2 GiB studio
-   allowance remains independent of ClamAV's ceiling; limit-exceeded scans stay
+   allowance remains independent of scan limits; limit-exceeded scans stay
    blocked. PHP/Nginx size limits still apply to legacy/mobile multipart clients.
    Actual S3 CORS/IAM, large-file timing, scanner limits and queue operation remain
    deployment acceptance checks. No AWS resources were provisioned.
@@ -55,7 +55,7 @@ current status here before treating them as outstanding implementation work.
 2. **Deployment scope decision: production preflight still requires optional
    product integrations.** `ProductionEnvironmentValidator` unconditionally
    requires Maps, an HTTPS mobile push gateway and its authentication, mobile
-   support/privacy URLs, ClamAV and application backups. `ProductionDependencyCheck`
+   support/privacy URLs, GuardDuty and application backups. `ProductionDependencyCheck`
    also probes the legacy concert disk and concert signing regardless of which
    galleries are in the initial rollout. The deploy script invokes these checks
    before activation. Either provision the required integrations or explicitly
@@ -84,7 +84,7 @@ current status here before treating them as outstanding implementation work.
    checks. The general and `programmes` workers and minute cron are all needed.
    Database sessions/cache/queues can use RDS; Redis/SQS are not mandatory.
    Keep writable processing space on EC2, size it for concurrent originals plus
-   ZIPs and SQL/gzip backups, and measure image/ClamAV/FPM memory. This temporary
+   ZIPs and SQL/gzip backups, and measure image/FPM memory. This temporary
    disk use is compatible with deployment; it is not authoritative media storage.
 
 5. **Provider/data verification remains necessary.** Check RDS connectivity/TLS,
@@ -284,9 +284,8 @@ photo workflows and delivery, customer payments, and production verification.
   not already available. This repository documents the HTTP contract but does
   not contain the APNs/FCM provider gateway. It may run on EC2 or elsewhere;
   SNS is not a drop-in replacement for its current custom HTTP contract.
-- **Malware scanning:** run ClamAV privately on EC2 or another private host,
-  update signatures and configure its endpoint. No managed AWS scanning service
-  is required by the current implementation.
+- **Malware scanning:** provision GuardDuty for S3 intake and supervise
+  the dedicated SQS results consumer separately from Laravel workers.
 - **Other providers:** mobile address lookup requires Google Places; browser
   maps have a separate browser key. Payments require Braintree configuration
   where implemented. These values are not all in `.env.example`.
