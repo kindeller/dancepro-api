@@ -17,6 +17,7 @@ struct PhotoFileReservations: Codable {
   let crewUuid: String?
   let roleUuid: String
   let files: [PhotoFileReservation]
+  var processingVersion: Int? = nil
 
   func validate(links: PhotoContributionLinks, photos: [QueuedUploadPhoto]) throws {
     let expected = Dictionary(uniqueKeysWithValues: photos.map { ($0.photoUuid.lowercased(), $0) })
@@ -83,6 +84,8 @@ extension APIClient {
     try links.validate(
       receipt: receipt, photographer: photographer, itemIDs: Set(photos.map(\.itemUuid)))
     var reserved: [PhotoFileReservation] = []
+    var processingVersion: Int?
+
     for start in stride(from: 0, to: photos.count, by: 500) {
       try Task.checkCancellation()
       let batch = Array(photos[start..<min(start + 500, photos.count)])
@@ -96,11 +99,15 @@ extension APIClient {
         APIEnvelope<PhotoFileReservations>.self, from: data
       ).data
       try response.validate(links: links, photos: batch)
+      if !reserved.isEmpty, response.processingVersion != processingVersion {
+        throw PreparationError.invalid("The server changed photo processing capabilities during reservation. Retry.")
+      }
+      processingVersion = response.processingVersion
       reserved += response.files
     }
     let result = PhotoFileReservations(
       eventUuid: links.eventUuid, planUuid: links.planUuid,
-      crewUuid: links.crewUuid, roleUuid: links.roleUuid, files: reserved)
+      crewUuid: links.crewUuid, roleUuid: links.roleUuid, files: reserved, processingVersion: processingVersion)
     try result.validate(links: links, photos: photos)
     return result
   }

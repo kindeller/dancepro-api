@@ -1,7 +1,7 @@
 import Foundation
 import PreparationCore
 
-struct CompetitionRoleFolder: Decodable, Identifiable {
+struct CompetitionRoleFolder: Codable, Identifiable {
   let roleUuid: String
   let roleName: String
   let status: String
@@ -12,12 +12,13 @@ struct CompetitionRoleFolder: Decodable, Identifiable {
     switch status {
     case "matched": return "Folder seen"
     case "name_difference": return "Name differs: " + names.joined(separator: ", ")
+    case "shared_name": return "Shared name updated"
     case "not_seen": return "Not seen on reported stations"
     default: return "Not checked yet"
     }
   }
 }
-struct CompetitionFolderRow: Decodable, Identifiable {
+struct CompetitionFolderRow: Codable, Identifiable {
   let uuid: String
   let kind: String
   let date: String
@@ -28,7 +29,7 @@ struct CompetitionFolderRow: Decodable, Identifiable {
   var id: String { uuid }
   var differs: Bool { roles.contains { ["name_difference", "not_seen"].contains($0.status) } }
 }
-struct CompetitionFolderProgress: Decodable {
+struct CompetitionFolderProgress: Codable {
   let eventUuid: String
   let revisionUuid: String
   let checkedAt: String
@@ -41,12 +42,22 @@ struct CompetitionFolderProgress: Decodable {
       Set(items.map(\.uuid)).count == items.count,
       items.allSatisfy({ row in
         UUID(uuidString: row.uuid) != nil && ["section", "item"].contains(row.kind)
+          && !row.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && row.title.count <= 500
           && Set(row.roles.map(\.roleUuid)).count == row.roles.count
           && row.roles.allSatisfy { role in
             UUID(uuidString: role.roleUuid) != nil
-              && ["matched", "name_difference", "not_seen", "not_checked"].contains(role.status)
+              && ["matched", "shared_name", "name_difference", "not_seen", "not_checked"].contains(role.status)
           }
       }) else { throw PreparationError.invalid("The folder comparison does not match this competition.") }
+  }
+  static func read(root: URL, manifest: PreparedEvent) -> CompetitionFolderProgress? {
+    guard let data = try? Data(contentsOf: root.appendingPathComponent("competition-folder-names.json")),
+      let value = try? ProgrammeCoding.decoder().decode(Self.self, from: data),
+      (try? value.validate(manifest)) != nil else { return nil }
+    return value
+  }
+  func save(root: URL) throws {
+    try ProgrammeCoding.encoder().encode(self).write(to: root.appendingPathComponent("competition-folder-names.json"), options: .atomic)
   }
 }
 private struct CompetitionFolderReport: Encodable {
@@ -54,10 +65,15 @@ private struct CompetitionFolderReport: Encodable {
   let roleUuid: String
   let deviceUuid: String
   let nodes: [ProgrammeNode]
-  let folders: [CompetitionObservedFolder]
+  let folders: [CompetitionReportFolder]
+}
+private struct CompetitionReportFolder: Encodable {
+  let nodeUuid: String
+  let title: String
+  let sharedTitle: String?
 }
 extension APIClient {
-  func competitionFolders(_ manifest: PreparedEvent, discovery: CompetitionFolderDiscovery?, role: EventPhotographer?, deviceUuid: String) async throws -> CompetitionFolderProgress {
+  func competitionFolders(_ manifest: PreparedEvent, discovery: CompetitionFolderDiscovery?, role: EventPhotographer?, deviceUuid: String, sharedTitles: [String: String] = [:]) async throws -> CompetitionFolderProgress {
     let origin = try APIClient(server: manifest.server).base
     guard origin.scheme == base.scheme, origin.host == base.host, origin.port == base.port,
       manifest.programme.eventType == "competition", UUID(uuidString: deviceUuid) != nil else {
@@ -66,15 +82,8 @@ extension APIClient {
     let path = "/api/staff/events/\(manifest.programme.eventUuid)/programme/competition-folders"
     let data: Data
     if let discovery, let role {
-      // Report only dates served by this station role; the approved programme stays intact.
-      let nodes = Dictionary(uniqueKeysWithValues: manifest.programme.nodes.map { ($0.uuid, $0) })
-      let dates = Set(role.shifts.map(\.date))
-      let folders = discovery.observed.filter { folder in
-        guard let node = nodes[folder.nodeUuid] else { return false }
-        let section = node.kind == "section" ? node : nodes[node.parentUuid ?? ""]
-        guard let day = nodes[section?.parentUuid ?? ""], let date = day.date else { return false }
-        return dates.contains(date)
-      }
+      // Observed folder identities determine the report; printed dates are optional.
+      let folders = discovery.observed.map { CompetitionReportFolder(nodeUuid: $0.nodeUuid, title: $0.title, sharedTitle: sharedTitles[$0.nodeUuid]) }
       let body = CompetitionFolderReport(revisionUuid: manifest.programme.revisionUuid,
         roleUuid: role.roleUuid, deviceUuid: deviceUuid, nodes: manifest.programme.nodes, folders: folders)
       data = try await request(path, jsonBody: ProgrammeCoding.encoder().encode(body))

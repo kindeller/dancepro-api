@@ -18,7 +18,7 @@ final class PhotoReviewModel: ObservableObject {
   var canStartPhotoUpload: Bool {
     !busy && roleConfirmed && photographerSelection?.selected != nil
       && photographerSelection?.selected?.isVideo != true
-      && (isConcert ? (photos.contains(where: { !$0.uploaded }) || needsConcertCompletion) : !queuedIDs.isEmpty)
+      && (isConcert ? (photos.contains(where: { !$0.uploaded }) || needsConcertCompletion) : (!queuedIDs.isEmpty || needsSectionCompletion))
   }
   func beginVisit() {
     if isConcert { confirmedConcertRole = nil }
@@ -112,6 +112,7 @@ final class PhotoReviewModel: ObservableObject {
     photographerSelection = PhotographerSelection.read(
       root: local.url, manifest: local.manifest)
     folderID = local.manifest.folders.first?.itemUuid ?? "top-pics"
+    competitionProgress = CompetitionFolderProgress.read(root: local.url, manifest: local.manifest)
   }
   @Published var competitionProgress: CompetitionFolderProgress?
   @Published var competitionProgressError: String?
@@ -134,8 +135,19 @@ final class PhotoReviewModel: ObservableObject {
       let stored = defaults.string(forKey: key)
       let device = stored.flatMap { UUID(uuidString: $0)?.uuidString } ?? UUID().uuidString
       if stored != device { defaults.set(device, forKey: key) }
-      competitionProgress = try await client.competitionFolders(local.manifest,
-        discovery: competitionFolders, role: photographerSelection?.selected, deviceUuid: device)
+      let reportedFolders = competitionFolders
+      let sharedNames = Dictionary(uniqueKeysWithValues: (competitionProgress?.items ?? []).map { ($0.uuid, $0.title) })
+      let progress = try await client.competitionFolders(local.manifest,
+        discovery: reportedFolders, role: photographerSelection?.selected, deviceUuid: device, sharedTitles: sharedNames)
+      competitionProgress = progress
+      try progress.save(root: local.url)
+      guard !busy, photographerSelection?.selected != nil else { return } // Report the selected role before changing its folders.
+      let ownRole = photographerSelection?.selected?.roleUuid
+      let titles = Dictionary(uniqueKeysWithValues: progress.items.filter { row in
+        !row.roles.contains { $0.roleUuid == ownRole && $0.status == "name_difference" }
+      }.map { ($0.uuid, $0.title) })
+      let expected = reportedFolders.map { Dictionary(uniqueKeysWithValues: $0.observed.map { ($0.nodeUuid, $0.title) }) }
+      applySnapshot(try await library.applyCompetitionTitles(titles, expectedLocalTitles: expected))
       competitionProgressError = nil
     } catch { competitionProgressError = error.localizedDescription }
   }
@@ -297,6 +309,45 @@ final class PhotoReviewModel: ObservableObject {
       && photos.allSatisfy(\.uploaded) && pending.values.allSatisfy { $0 == 0 }
   }
 
+  private func sectionUploads(in receipt: ProgrammeSyncReceipt) -> [SectionUploadBatch] {
+    if let pending = receipt.pendingSectionUploads { return pending }
+    guard !isConcert, let files = receipt.photoFiles else { return [] }
+    // Recover verified sections from receipts saved by older uploader versions.
+    return SectionUploadBatch.make(programme: local.manifest.programme, roleUuid: files.roleUuid,
+      fileItems: Dictionary(uniqueKeysWithValues: files.files.map { ($0.uuid, $0.itemUuid) }),
+      blockedItems: Set(photos.filter { !$0.uploaded }.map(\.itemID)))
+  }
+
+  var needsSectionCompletion: Bool {
+    guard !isConcert, let receipt = syncReceipt, receipt.matches(local.manifest),
+      let role = photographerSelection?.selected?.roleUuid else { return false }
+    return sectionUploads(in: receipt).contains {
+      $0.roleUuid == role && $0.isLocallyVerified(programme: local.manifest.programme,
+        unuploadedItems: Set(photos.filter { !$0.uploaded }.map(\.itemID)))
+    }
+  }
+
+  private func completeVerifiedSections(client: APIClient, photographer: EventPhotographer) async throws -> Int {
+    guard needsSectionCompletion, var receipt = syncReceipt, receipt.matches(local.manifest) else { return 0 }
+    var completed = 0
+    receipt.pendingSectionUploads = sectionUploads(in: receipt)
+    try receipt.save(root: local.url)
+    syncReceipt = receipt
+    for batch in receipt.pendingSectionUploads ?? [] {
+      guard batch.roleUuid == photographer.roleUuid,
+        batch.isLocallyVerified(programme: local.manifest.programme,
+          unuploadedItems: Set(photos.filter { !$0.uploaded }.map(\.itemID))) else { continue }
+      uploadStatus = "Photos verified · completing section…"
+      try await client.finishSectionUploads(manifest: local.manifest, receipt: receipt,
+        photographer: photographer, batch: batch)
+      receipt.pendingSectionUploads?.removeAll { $0.sectionUuid == batch.sectionUuid && $0.roleUuid == batch.roleUuid }
+      try receipt.save(root: local.url)
+      syncReceipt = receipt
+      completed += 1
+    }
+    return completed
+  }
+
   var needsConcertCompletion: Bool {
     guard isConcert, let receipt = syncReceipt, receipt.matches(local.manifest),
       let role = photographerSelection?.selected?.roleUuid,
@@ -366,6 +417,9 @@ final class PhotoReviewModel: ObservableObject {
 
   private func runUploads(client: APIClient, photographer: EventPhotographer) async {
     var completed = 0
+    let photoPreparer = PhotoVariantPreparer()
+    var watermarkArtwork: [String: Data] = [:]
+    var completedSections = 0
     var failures = 0
     defer {
       isUploading = false
@@ -387,6 +441,7 @@ final class PhotoReviewModel: ObservableObject {
         let prepared = try await library.queuedUploadPhotos()
         let refreshed = try await library.scan()
         applySnapshot(refreshed)
+        completedSections += try await completeVerifiedSections(client: client, photographer: photographer)
         if prepared.isEmpty && !refreshed.queuedIDs.isEmpty { continue }
         guard !prepared.isEmpty else {
           try Task.checkCancellation()
@@ -395,7 +450,8 @@ final class PhotoReviewModel: ObservableObject {
             try await recordUploadCompletion(client: client, photographer: photographer)
           } else {
             uploadStatus =
-              completed > 0 ? "\(completed) photos uploaded · gallery private" : "No photos queued"
+              completedSections > 0 ? "\(completedSections) section\(completedSections == 1 ? "" : "s") complete for \(photographer.roleName)"
+                : (completed > 0 ? "\(completed) photos uploaded · gallery private" : "No photos queued")
             if isConcert && !completionRecorded && (!photos.isEmpty || !pending.isEmpty) {
               uploadStatus = "More photos found · click Upload when they are ready"
             }
@@ -410,6 +466,22 @@ final class PhotoReviewModel: ObservableObject {
         receipt.photoFiles = try await client.reservePhotos(
           manifest: local.manifest,
           receipt: receipt, photographer: photographer, photos: prepared)
+        if let version = receipt.photoFiles?.processingVersion, version != 1 {
+          throw PreparationError.invalid("This server requires a newer photo-processing protocol. Update the uploader before transferring media.")
+        }
+        if !isConcert {
+          let previous = syncReceipt.flatMap { $0.plan.uuid == receipt.plan.uuid ? sectionUploads(in: $0) : nil } ?? []
+          let batches = SectionUploadBatch.make(programme: local.manifest.programme, roleUuid: photographer.roleUuid,
+            fileItems: Dictionary(uniqueKeysWithValues: receipt.photoFiles!.files.map { ($0.uuid, $0.itemUuid) }),
+            blockedItems: Set(photos.filter { !$0.uploaded && !queuedIDs.contains($0.id) }.map(\.itemID)))
+          var pending = previous
+          for batch in batches {
+            if let index = pending.firstIndex(where: { $0.sectionUuid == batch.sectionUuid && $0.roleUuid == batch.roleUuid }) {
+              pending[index].fileUuids = Array(Set(pending[index].fileUuids + batch.fileUuids)).sorted()
+            } else { pending.append(batch) }
+          }
+          receipt.pendingSectionUploads = pending
+        }
         try receipt.save(root: local.url)
         syncReceipt = receipt
         let reservations = Dictionary(
@@ -420,15 +492,55 @@ final class PhotoReviewModel: ObservableObject {
           let staged = try await library.stageUpload(photo)
           defer { try? FileManager.default.removeItem(at: staged.deletingLastPathComponent()) }
           let reservation = reservations[photo.photoUuid.lowercased()]!
+          var package: LocalPhotoPackage?
+          if receipt.photoFiles?.processingVersion == 1 {
+            uploadStatus = "Preparing photo versions \(index + 1) of \(prepared.count)…"
+            let profile = try await client.photoProcessingProfile(eventUuid: local.manifest.programme.eventUuid,
+              reservation: reservation, roleUuid: photographer.roleUuid)
+            if watermarkArtwork[profile.watermark.artworkSha256] == nil {
+              watermarkArtwork[profile.watermark.artworkSha256] = try await client.photoWatermark(profile.watermark)
+            }
+            let cover = profile.canPrepareCover && (profile.requiredCover ?? photo.isTopPic)
+            if cover && watermarkArtwork[profile.coverWatermark.artworkSha256] == nil {
+              watermarkArtwork[profile.coverWatermark.artworkSha256] = try await client.photoWatermark(profile.coverWatermark)
+            }
+            package = try await photoPreparer.prepare(original: staged.resolvingSymlinksInPath(),
+              cacheRoot: local.url.appendingPathComponent(".dancepro-photo-variants"),
+              sha256: photo.sha256, byteCount: photo.byteCount, profile: profile,
+              watermark: watermarkArtwork[profile.watermark.artworkSha256]!,
+              coverWatermark: cover ? watermarkArtwork[profile.coverWatermark.artworkSha256] : nil, includeCover: cover)
+            uploadStatus = "Uploading photo versions \(index + 1) of \(prepared.count)…"
+            try await client.transferPhotoPackage(eventUuid: local.manifest.programme.eventUuid,
+              reservation: reservation, package: package!)
+          }
           let verified = try await client.transferPhoto(
             manifest: local.manifest, receipt: receipt,
-            reservation: reservation, stagedFile: staged)
+            reservation: reservation, stagedFile: staged, package: package?.descriptor)
           // Record a received acknowledgement even if Pause was pressed just after
           // the response. Otherwise a lost response is safely replayed on Resume.
           try await library.acknowledgeUpload(photo, serverFileUuid: verified.uuid)
+          if let package {
+            do {
+              let receipts = local.url.appendingPathComponent("photo-processing-receipts")
+              guard receipts.standardizedFileURL == receipts.resolvingSymlinksInPath() else {
+                throw PreparationError.invalid("The receipt directory contains a symbolic link.")
+              }
+              try FileManager.default.createDirectory(at: receipts, withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700])
+              let saved = receipts.appendingPathComponent(verified.uuid + "-" + package.descriptor.profile + ".json")
+              guard (try? saved.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) != true else {
+                throw PreparationError.invalid("The receipt is a symbolic link.")
+              }
+              try ProgrammeCoding.encoder().encode(verified).write(to: saved, options: .atomic)
+              try await photoPreparer.removeVerified(package)
+            } catch {
+              self.error = "Photo uploaded. Generated copies were kept on this Mac: " + error.localizedDescription
+            }
+          }
           completed += 1
           failures = 0
           applySnapshot(try await library.scan())
+          completedSections += try await completeVerifiedSections(client: client, photographer: photographer)
         }
         // Ready actions during this session join the next batch.
       } catch {
@@ -440,12 +552,12 @@ final class PhotoReviewModel: ObservableObject {
           continue
         }
         self.error = error.localizedDescription
-        uploadStatus = needsConcertCompletion ? "Photos uploaded · tracker update failed · retry completion" : "Upload paused · photos kept on this Mac"
+        uploadStatus = needsSectionCompletion ? "Photos uploaded · section update failed · retry completion" : needsConcertCompletion ? "Photos uploaded · tracker update failed · retry completion" : "Upload paused · photos kept on this Mac"
         uploadPaused = true
         return
       }
     }
-    uploadPaused = !queuedIDs.isEmpty || needsConcertCompletion
+    uploadPaused = !queuedIDs.isEmpty || needsConcertCompletion || needsSectionCompletion
     uploadStatus = uploadPaused ? "Upload paused" : "Uploads verified · gallery private"
   }
 
@@ -478,7 +590,12 @@ final class PhotoReviewModel: ObservableObject {
   var position: Int { visiblePhotos.firstIndex { $0.id == photoID } ?? 0 }
   var folderTitle: String {
     if folderID == "top-pics" { return "Top Pics" }
-    return local.manifest.programme.nodes.first { $0.uuid == folderID }?.title ?? "Photos"
+    guard let node = local.manifest.programme.nodes.first(where: { $0.uuid == folderID }) else { return "Photos" }
+    return displayTitle(node)
+  }
+
+  func displayTitle(_ node: ProgrammeNode) -> String {
+    competitionProgress?.items.first { $0.uuid == node.uuid }?.title ?? node.title
   }
   func watch() async {
     while !Task.isCancelled {

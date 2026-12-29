@@ -23,6 +23,7 @@ struct ProgrammeSyncReceipt: Codable {
   var photoContributions: PhotoContributionLinks? = nil
   var photoFiles: PhotoFileReservations? = nil
   var photoCompletion: PhotoCompletion? = nil
+  var pendingSectionUploads: [SectionUploadBatch]? = nil
 
   static func fingerprint(_ programme: Programme) throws -> String {
     SHA256.hash(data: try ProgrammeCoding.encoder().encode(programme))

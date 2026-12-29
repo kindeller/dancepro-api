@@ -2,6 +2,24 @@
 
 Date: 2026-09-21
 
+## 2 October 2026: improvisation capture folders
+
+Competition programme extraction now provides one shared `1 Improvisation` item
+per improvisation section. Following the owner's subsequent clarification,
+folder preparation uses `01 Improvisation`, within the original numbered section,
+and the existing leading-zero padding for all competition folders. It does not
+create competitor-specific improvisation folders.
+The printed/programme item number is still 1, so section/competitor filename
+matching such as `EDC926_07_01.mp4` resolves the shared album correctly.
+
+All 112 native tests passed via `swift test`, including actual folder creation,
+discovery and video matching. The release app was rebuilt and locally signed
+using `./build-app.sh`. The first sandboxed full test attempt could not access
+macOS Trash for isolated test fixtures; rerunning with the required local access
+passed all tests. Existing capture folders and immutable revisions were preserved;
+re-read/review/approve the programme and restart the rebuilt uploader for new
+preparations. Full Sail verification is recorded in the programme milestone.
+
 ## Owner direction
 
 There is no existing Mac uploader to reuse. Build it as a standalone Mac app.

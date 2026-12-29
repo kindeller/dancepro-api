@@ -44,8 +44,6 @@ public struct FolderPlan: Sendable {
       } else if programme.eventType == "competition" {
         guard let parent = item.parentUuid, let section = byID[parent], section.kind == "section",
           let dayID = section.parentUuid, let day = byID[dayID], day.kind == "day",
-          let date = day.date,
-          date.range(of: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", options: .regularExpression) != nil,
           let sectionNumber = section.number, let itemNumber = item.number,
           sectionNumber.range(of: "^[0-9]+[a-zA-Z]?$", options: .regularExpression) != nil,
           itemNumber.range(of: "^[0-9]+[a-zA-Z]?$", options: .regularExpression) != nil

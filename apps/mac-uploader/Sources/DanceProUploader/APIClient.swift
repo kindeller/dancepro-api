@@ -21,6 +21,14 @@ struct SavedSession: Codable {
 }
 
 final class NoRedirects: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+  private let progress: (@Sendable (Int64, Int64) -> Void)?
+
+  init(progress: (@Sendable (Int64, Int64) -> Void)? = nil) { self.progress = progress; super.init() }
+
+  func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64,
+    totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
+    progress?(totalBytesSent, totalBytesExpectedToSend)
+  }
   func urlSession(
     _ session: URLSession, task: URLSessionTask,
     willPerformHTTPRedirection response: HTTPURLResponse,
@@ -111,7 +119,8 @@ struct APIClient {
     return try checked(data, response: response)
   }
 
-  func uploadPresigned(_ address: String, headers: [String: String], from file: URL) async throws {
+  func uploadPresigned(_ address: String, headers: [String: String], from file: URL,
+    progress: (@Sendable (Int64, Int64) -> Void)? = nil) async throws {
     guard let url = URL(string: address), let host = url.host,
       url.user == nil, url.password == nil,
       url.scheme == "https" || (url.scheme == "http" && ["localhost", "127.0.0.1", "::1"].contains(host))
@@ -120,7 +129,7 @@ struct APIClient {
     request.httpMethod = "PUT"
     request.timeoutInterval = 3600
     for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
-    let (data, response) = try await session.upload(for: request, fromFile: file)
+    let (data, response) = try await session.upload(for: request, fromFile: file, delegate: NoRedirects(progress: progress))
     _ = try checked(data, response: response)
   }
 

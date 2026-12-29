@@ -64,16 +64,17 @@ struct PhotoReviewView: View {
         if model.isUploading {
           Button("Pause", action: model.pauseUploads).buttonStyle(.borderedProminent)
         } else {
-          Button(model.needsConcertCompletion ? "Retry completion" : (model.uploadPaused ? "Resume" : "Upload"), action: uploadPhotos)
+          Button(model.needsSectionCompletion && model.queuedIDs.isEmpty ? "Retry section completion" : model.needsConcertCompletion ? "Retry completion" : (model.uploadPaused ? "Resume" : "Upload"), action: uploadPhotos)
             .buttonStyle(.borderedProminent).tint(.blue)
             .disabled(!model.canStartPhotoUpload)
+            .help("Prepares watermarked previews and thumbnails before upload. P1: select Top Pics first to prepare gallery covers. Originals stay unchanged.")
         }
         if model.isConcert {
           Label(model.completionRecorded ? "Complete" : "Completes automatically after upload",
                 systemImage: model.completionRecorded ? "checkmark.circle.fill" : "arrow.triangle.2.circlepath")
             .font(.caption).foregroundStyle(model.completionRecorded ? Color.green : Color.secondary)
         } else {
-          Button("Upload Complete") {
+          Button("Finished entire event") {
             confirmFinish = true
           }
           .disabled(!model.canFinishUploads)
@@ -106,7 +107,7 @@ struct PhotoReviewView: View {
       Button("Finished Uploading Event") { Task { await finishUploads() } }
       Button("Cancel", role: .cancel) {}
     } message: {
-      Text("Confirm that all photos for \(model.photographerSelection?.selected?.roleName ?? "this role") have been uploaded, including work from other Macs. Empty items are included. The gallery stays private.")
+      Text("Confirm that all photos for \(model.photographerSelection?.selected?.roleName ?? "this role") have been uploaded, including work from other Macs. Empty items are included. Ready sections complete automatically after their uploads are verified.")
     }
     .sheet(isPresented: $showPhotoImport) { ConcertPhotoImportView(model: model) }
     .sheet(isPresented: $showProgramme) { programmeSheet }
@@ -194,7 +195,7 @@ struct PhotoReviewView: View {
                   .top, 14)
               } else if node.kind == "section" {
                 HStack {
-                  Text([node.number, node.title].compactMap { $0 }.joined(separator: " ")).font(
+                  Text([node.number, model.displayTitle(node)].compactMap { $0 }.joined(separator: " ")).font(
                     .headline)
                   Spacer()
                   if !model.isConcert { readyButton(node.uuid) }
@@ -203,7 +204,7 @@ struct PhotoReviewView: View {
                 HStack(spacing: 4) {
                   folderButton(
                     id: node.uuid,
-                    title: [node.folderNumber ?? node.number, node.title].compactMap { $0 }.joined(
+                    title: [node.folderNumber ?? node.number, model.displayTitle(node)].compactMap { $0 }.joined(
                       separator: " · "),
                     count: model.photos.filter { $0.itemID == node.uuid }.count, symbol: nil
                   )
@@ -439,7 +440,7 @@ struct PhotoReviewView: View {
           Button("Check folders") { Task { await checkCompetitionFolders() } }
             .disabled(model.busy || model.checkingCompetitionFolders)
         }
-        Text("Folders are compared by day, section and competitor number. Names can differ without stopping uploads. Video folder checks do not mean video has uploaded.")
+        Text("Folders are matched by day, section and competitor number. Corrected names are shared with the gallery and connected laptops. Video folder checks do not mean video has uploaded.")
           .font(.caption).foregroundStyle(.secondary)
         if let error = model.competitionProgressError { Text(error).foregroundStyle(.orange).font(.caption) }
         if let checked = model.competitionProgress?.checkedAt { Text("Last server check: " + checked).font(.caption).foregroundStyle(.secondary) }
@@ -468,7 +469,7 @@ struct PhotoReviewView: View {
       } else {
       List(model.local.manifest.programme.nodes.filter { $0.mergedIntoUuid == nil }) { node in
         Text(
-          [node.folderNumber ?? node.number, node.title].compactMap { $0 }.joined(separator: " · "))
+          [node.folderNumber ?? node.number, model.displayTitle(node)].compactMap { $0 }.joined(separator: " · "))
       }
       }
     }.padding(20).frame(width: 720, height: 560)

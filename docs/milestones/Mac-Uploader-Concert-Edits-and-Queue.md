@@ -1388,3 +1388,258 @@ web gallery milestone for delivery checks and remaining rollout work.
   of a more recently prepared project.
 - All 111 Swift tests passed and the signed release app rebuilt. Reopen the rebuilt
   uploader to load the updated ordering.
+
+## Concert video upload clarity — 2 October 2026
+
+Edited concert video entry points appear only for a selected video role, including
+Admin upload access; selecting a photographer hides them. The upload screen shows
+the studio, specific event and event date. New preparations cache these optional
+fields; older preparations fall back to the current online event list and show an
+explicit warning if studio details are unavailable.
+
+Scan is renamed Refresh: it rereads the folder rather than processing a video.
+Overall percentage is weighted by file bytes, with verification count alongside.
+All verified exports automatically complete the queue. A failed completion can be
+retried without uploading again; changed/added exports still invalidate completion.
+A green completed state and enabled Done button make the finish explicit. This
+creates private review media and does not release a concert or bypass quality gates.
+
+Verification: **111 Swift tests passed** and the locally signed release app was
+rebuilt at `apps/mac-uploader/dist/DancePro Uploader.app`. Backend regression checks
+and the full Laravel suite are recorded with this session's final results below.
+URLSession's task upload delegate reports byte progress while retaining redirect
+refusal ([Apple API documentation](https://developer.apple.com/documentation/foundation/urlsession/upload%28for%3Afromfile%3Adelegate%3A%29)).
+
+Final session verification: **1,176 Laravel tests / 12,908 assertions passed**;
+**111 Swift tests passed**. Both gallery keyboard regressions passed. Revenue
+rendering passed at 1440px and 390px without page overflow. All **732 routes**
+registered, scoped Pint and `git diff --check` passed, and the rebuilt app's
+code signature verified. No branch, commit, push or production deployment.
+
+Next: owner review of the local dashboard and rebuilt uploader, enter any
+historical costs/partial-day figures, and apply the reviewed published Help
+updates. Real provider payments and a real remote multi-video upload remain
+separate operational checks; this session did not send customer emails for QA.
+
+
+## Competition programme days and upload dates — 5 October 2026
+
+Programme dates describe day grouping and matching shift metadata, not upload
+permission. Competition contribution registration and capture-folder reports no
+longer reject old programmes, undated days or absent matching roster dates.
+Event cancellation, configured role, approved revision and stable item identity
+checks remain. Existing files stay on the Mac; no event/roster dates were changed.
+
+Programme confirmation accepts optional dates. PDF extraction recognises standalone
+weekdays and Day 1 / Day 2 headings; readable dates are normalised. Unreadable day
+headings propose Day 1 with a grouping warning rather than requiring a date.
+Gallery and uploader folders retain printed labels and order when dates are missing;
+fully dated programmes keep chronological ordering. Admin day filters show labels
+rather than inventing today's date. P1/P2 completion remains required on undated or
+historical days; uploads do not bypass section readiness.
+
+All **113 Swift tests passed**, including undated preparation/discovery and existing
+folder identity checks. Focused backend checks found two old date-block expectations;
+those now verify waiting-for-media and retained completion, matching this decision.
+The full Sail suite passed: **1,274 tests / 14,072 assertions**. Scoped Pint,
+JavaScript syntax and whitespace checks passed. The local release app rebuilt at
+`apps/mac-uploader/dist/DancePro Uploader.app` and its signature verified. No routes
+changed. No customer emails were sent, production data altered or commits created.
+
+Next: reopen the rebuilt local uploader and retry the paused test upload. Existing
+approved day groups need no date edits; review proposed grouping on new PDF reads.
+
+
+## Competition section completion — 5 October 2026
+
+Fixed the whole-event completion dependency: Ready section uploads now persist
+server reservation identities and automatically confirm that role's section once
+all its queued photos are verified. Completion is checked while later sections
+continue uploading. The server checks every reserved section/role file, not only
+the client's count; paused/failed uploads and another Mac's pending files block it.
+P1 alone never releases P2's expected work. Other sections stay outstanding.
+
+Pending confirmations survive restart and offer Retry section completion without
+sending JPEGs again. Legacy verified reservation receipts can recover a finished
+section when Upload is retried. New photos reopen contribution readiness. The
+whole-role button is labelled Finished entire event and remains separate. Concert
+automatic completion and release gates are preserved. The existing API endpoint
+has additive optional section fields; no migrations/routes were added.
+
+Focused backend checks passed, including both roles, other-section isolation,
+empty routines, idempotency, later arrivals and foreign/unfinished batches. Full
+Laravel regression passed: **1,276 tests / 14,108 assertions**. All **115 Swift
+tests passed**, including automatic section confirmation and retry after restart
+without retransferring photos. Scoped Pint, whitespace checks and rebuilt release
+signature verification passed. No database migrations or route changes.
+
+The owner's EDC1126 section 01 (8 & 10 Years & Under Hip Hop Duo) was reconciled
+through the same audited section action against exactly 62 P1 and 28 P2 verified
+files. All three routines are complete for both roles and section readiness is
+now ready. No whole-event completion was recorded; other sections stay outstanding.
+No emails were sent by these repair/verification scripts.
+
+Next: reopen the rebuilt uploader; retry section completion for previous verified
+uploads, then test Ready + Upload on another section using both P1 and P2.
+
+## Folder-check sort memory fix — 5 October 2026
+
+MySQL could run out of sort memory when Check folders selected an upload plan
+with a large JSON programme snapshot. Folder comparison now selects the earliest
+matching plan ID separately before loading its snapshot. Admin photo uploads
+sorts its already-loaded plans in memory, preserving newest-first ordering.
+The same identifier-first lookup is used by programme preparation, competition
+tracker and video workspaces, preventing the same failure elsewhere.
+No database buffer configuration, programme data, or uploader installation changes
+are needed.
+
+A regression with two large snapshots and a deliberately small MySQL session
+sort buffer passes, preserving the original plan for comparisons and newest-first
+admin ordering. The actual EDC1126 folder check returns all 837 comparison rows
+successfully; its admin upload overview also loads. The first full regression exposed the same sort in the tracker fallback before
+a gallery exists; that lookup is also fixed and the large-snapshot regression
+passes again. The final full Sail suite passes: **1,277 tests / 14,110
+assertions**. Scoped Pint and whitespace checks pass.
+
+Next: click Check folders again in the running uploader.
+
+Follow-up questions: individual routine videos currently require availability
+before purchase; the owner was asked whether to allow pre-orders. EDC1126 section
+02 P2 reports corrected titles Energy Dance Studio, Studio 26 and Dance Excellence
+in place of Isla Mead, Poppy Leeson and Alivia Mills. These local folders can be
+uploaded, but the saved programme/gallery titles remain unchanged pending the
+owner's confirmation of whether to apply those corrections throughout the site
+or only display local names in the uploader.
+
+## Shared competition folder names — 5 October 2026
+
+The owner confirmed that corrected Finder names must replace names throughout
+the programme/gallery and connected P1/P2/V laptops. Added a programme/node title
+registry rather than mutating approved snapshots or media identities. Genuine
+local renames share the correction; first stale reports cannot roll it back.
+Known old names return Shared name updated, while unrelated conflicts still need
+review. Editable draft and existing routine catalogue names follow corrections.
+
+Connected uploaders apply names on the existing 30-second idle check or Check
+folders and cache display names offline. Recognised section/competitor folders
+rename safely with number prefixes preserved. Queue paths, photo IDs, uploaded
+state and Top Pics survive; conflicts keep folders/media and failed moves attempt
+rollback. Folder moves are deferred if uploads start during the request.
+
+The owner's three EDC1126 section 02 P2 corrections have been applied through
+the same inventory action: Energy Dance Studio, Studio 26 and Dance Excellence.
+No upload-plan or file references changed. Migration applied successfully; down
+behaviour reviewed as naming-metadata removal only. ADR-0060 records the decision.
+
+119 Swift tests pass, including shared rename with queued/uploaded photos, conflict
+protection and offline cache validation. Release app rebuilt and signature verified.
+Scoped Pint and browser product checks pass; backend regression is in progress.
+
+Next: reopen the rebuilt uploader and use Check folders; other connected laptops
+need this build to adopt shared names automatically.
+
+Final focused checks pass: shared naming/stale-station behaviour, administrator
+draft edits, customer/guest video ordering, paid-video release and absence of
+readiness messaging before payment with its presence after payment (4 tests /
+93 assertions). The first full run only retained the old disabled-video UI
+expectation; that test is updated and the final full suite is running.
+
+Concurrent update safeguards now preserve Finder edits made during a network
+request and distinguish adopted server names from genuine local renames via the
+optional shared_title report baseline. Selected roles are required before moving
+folders. All 119 native tests pass after these safeguards; final backend checks
+include follower reports against a newer correction.
+
+Final verification: full Sail regression passes **1,280 tests / 14,148
+assertions**. Final focused shared-name follower/baseline, P1/P2/V inventory,
+customer/guest ordering and paid-video release checks pass **4 tests / 56
+assertions**. All **119 Swift tests** pass; release app rebuilt and signature
+verified. Scoped Pint and whitespace checks pass. The new naming migration is
+applied locally; no routes changed. No commit, branch switch, push or deployment.
+
+
+## Uploader prepared photo packages — 8 October 2026
+
+Owner request and explicit backend-edit authorisation supersede the earlier
+customer-chat backend restriction for this scoped processing work. Normal JPEG
+photo variants now prepare locally and ingest into the canonical private gallery
+flow: unchanged original, watermarked 1600 preview and 480 thumbnail, plus P1
+Top Pic 600-edge branded 3:2 covers. P2 prepares no covers. Current event/album
+artwork, settings and fingerprints come from the server. ImageIO's setting was
+calibrated against the approved GD88 samples; the seven unchanged 57.58 MB
+originals generated 1,734,843 extra bytes (21 derivatives).
+
+Added version-advertised profile/artwork/package routes and the
+`prepared_photo_packages` migration. Current event/role/plan policies are reused.
+Stored JPEG bytes, SHA-256, decoding and geometry are checked; only a current,
+complete package permits original receipt. Client acknowledgement binds every
+variant and source identity. Safe retries skip verified variants, repair missing
+stored copies, reject conflicting bytes and freeze required covers while stars
+change. After matching server verification and durable local acknowledgement,
+small receipts remain and exact generated packages are removed locally.
+Originals, unexpected files and incomplete transfers are preserved.
+
+Customer web/mobile routes reuse prepared private derivatives. Backend changes
+and legacy uploads retain regeneration. Concert thumbnails now use their concert
+watermark. Source orientation is shared outside watermark-specific rendering,
+including publicity. Covers do not consult sales watermark settings; new
+automatic covers prefer P1, while explicit/historical choices remain. Customer
+release, family, entitlement, pricing and tracked original delivery remain intact.
+
+Verification: **143 native tests**, including real rendering/orientation, path
+and cancellation boundaries and the client missing-variant retry; **1,350 Laravel
+tests / 17,488 assertions** pass. Focused processing/cover/publicity checks passed
+before the final full suite. Scoped Sail Pint, scoped diff whitespace, registered
+routes and new migration checks passed. Migration down was reviewed to retain
+stored files. Only this new migration was applied to the local app database.
+The local Mac app rebuilt successfully and strict signature verification passed.
+Use the complete native suite with `--parallel --num-workers 4` on this Mac.
+
+The actual final renderer produced/verified all 21 sample derivatives; originals
+remain byte-identical. These images were not ingested into customer events.
+No production deployment/provider setup, live email/payment, Git or app-store
+work occurred. Automatic approval review rejected increasing the API request
+limit; its existing limit remains, with normal safe retries for throttling.
+
+Next: operator rehearsal with a genuinely unuploaded prepared event, then the
+separate paired video/poster/thumbnail contract and deferred storage/provider
+rehearsal. Long/full-catalogue quality and production transport remain unverified.
+The [handbook](../handbook/Uploader-Prepared-Photo-Packages-2026-10-08.md) and
+[decision](../decisions/Uploader-Prepared-Photo-Packages.md) document the interface,
+roles, versioning and remaining gates.
+
+
+## Shared four-version photo delivery audit — 8 October 2026
+
+Owner confirmation: shared unchanged original, watermarked large preview, logo
+cover and watermarked thumbnail. Purchase changes original access, without adding
+clean previews or a second cover/thumbnail. Purchased covers now use the uploaded
+cover; current purchased thumbnails and phone pixel-version URLs handle later
+watermark changes. Metadata retains trusted original SHA. App copies bind exact
+original versions across changing grant links and display from memory without a
+plaintext viewing file. Uploader cleanup removes old complete preparations of the
+same exact source only after confirmed upload/acknowledgement, preserving other
+sources and all unknown/incomplete/corrupt content.
+
+An optional synthetic cross-language rehearsal exports Laravel profiles/artwork,
+processes two real JPEG packets through the actual Swift renderer, ingests them
+through photo APIs, serves exact web/API variants, follows tracked original
+handoffs and checks the app's encrypted view/export bytes. No real customer data
+or provider success is fabricated. Four server JPEGs remained after all reads;
+the app kept one authorised original and exported without another request.
+
+Verification: **144 native tests**, **1,353 Laravel tests / 17,574 assertions**,
+**152 Flutter tests**, clean Flutter analysis, scoped Pint/diff checks and local
+Mac/iOS simulator/Android builds pass. Native sharing/Photos channel mocks verify
+supplied bytes; they do not establish physical-device results. Full operator/cloud
+rehearsals remain. The native XCTest suite uses four workers. Widget tests keep
+real file operations out of fake-clock waits; teardown permits already-cleaned
+programme fixture directories without weakening behaviour assertions.
+
+Remaining cost boundaries: server validation still hashes/decodes/checks geometry;
+changed or missing derivatives may regenerate. Historical server cache versions
+are retained, requiring reference-aware cleanup. Desktop paid preview and later
+Download can transfer the same original twice; browser-memory reuse with tracking
+is a separate optimisation. These do not introduce a fifth current image type.
+No S3 objects, original media, live provider configuration or Git actions changed.
+See [the full audit](../handbook/Photo-Pipeline-Audit-2026-10-08.md).

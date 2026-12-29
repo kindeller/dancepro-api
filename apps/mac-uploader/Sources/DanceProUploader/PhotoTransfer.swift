@@ -2,7 +2,7 @@ import Foundation
 import PhotoReviewCore
 import PreparationCore
 
-struct VerifiedPhotoReceipt: Decodable {
+struct VerifiedPhotoReceipt: Codable {
   let uuid: String
   let photoUuid: String
   let eventUuid: String
@@ -14,6 +14,7 @@ struct VerifiedPhotoReceipt: Decodable {
   let byteCount: Int64
   let status: String
   let visibility: String
+  var photoPackage: PhotoPackageReceipt? = nil
 
   func validate(reservation: PhotoFileReservation, receipt: ProgrammeSyncReceipt) throws {
     guard uuid.lowercased() == reservation.uuid.lowercased(),
@@ -34,7 +35,7 @@ struct VerifiedPhotoReceipt: Decodable {
 extension APIClient {
   func transferPhoto(
     manifest: PreparedEvent, receipt: ProgrammeSyncReceipt,
-    reservation: PhotoFileReservation, stagedFile: URL
+    reservation: PhotoFileReservation, stagedFile: URL, package: PreparedPhotoPackage? = nil
   ) async throws -> VerifiedPhotoReceipt {
     let origin = try APIClient(server: manifest.server).base
     guard origin.scheme == base.scheme, origin.host == base.host, origin.port == base.port,
@@ -49,6 +50,12 @@ extension APIClient {
       APIEnvelope<VerifiedPhotoReceipt>.self, from: data
     ).data
     try verified.validate(reservation: reservation, receipt: receipt)
+    if let package {
+      guard let confirmation = verified.photoPackage else {
+        throw PreparationError.invalid("The server did not confirm all required photo versions. The photo stays queued.")
+      }
+      try confirmation.validate(package, fileUuid: reservation.uuid, complete: true)
+    }
     return verified
   }
 }
