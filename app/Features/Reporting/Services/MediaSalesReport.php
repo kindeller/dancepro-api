@@ -16,12 +16,15 @@ class MediaSalesReport
 
     public function report(array $filters): array
     {
-        $orders = $this->scopedOrders($filters);
         $tab = $filters['tab'] ?? null;
+        $orders = in_array($tab, ['revenue', 'access_codes', 'downloads'], true) ? collect() : $this->scopedOrders($filters);
         $previous = $tab === null || $tab === 'overview' ? $this->previousOrders($filters) : null;
 
         return [
             'summary' => $this->summary($orders),
+            'periods' => $tab === 'overview' ? $this->periods($filters) : [],
+            'revenue' => $tab === 'revenue' ? app(EventRevenueReport::class)->report($filters) : [],
+            'access_codes' => $tab === 'access_codes' ? app(MediaAccessCodeReport::class)->report($filters) : null,
             'previousSummary' => $previous === null ? null : $this->summary($previous),
             'customers' => $tab === null || $tab === 'customers' ? $this->customers($orders, $filters) : [],
             'products' => $tab === null || $tab === 'products' ? $this->products($orders) : [],
@@ -57,6 +60,17 @@ class MediaSalesReport
 
         return $this->query($filters)->with(['items.mediaCollection.concert', 'refunds.items'])->orderBy('paid_at')->get()
             ->map(fn (Order $order) => $financials->forReport($order, $filters['kind'] ?? null))->filter()->values();
+    }
+
+    private function periods(array $filters): array
+    {
+        $now = CarbonImmutable::now();
+        $filters['date_from'] = $now->startOfYear()->min($now->startOfWeek())->toDateString();
+        $filters['date_to'] = $now->toDateString();
+        $orders = $this->scopedOrders($filters)->filter(fn (Order $order) => $order->paid_at?->lte($now));
+
+        return collect(['Today' => $now->startOfDay(), 'This week' => $now->startOfWeek(), 'This month' => $now->startOfMonth(), 'This year' => $now->startOfYear()])
+            ->map(fn ($start) => $this->summary($orders->filter(fn (Order $order) => $order->paid_at?->gte($start))))->all();
     }
 
     private function previousOrders(array $filters): ?Collection

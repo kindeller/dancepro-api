@@ -98,6 +98,7 @@ use App\Features\Publicity\Controllers\AdminGallerySharingController;
 use App\Features\Publicity\Controllers\AdminSlideshowController;
 use App\Features\Publicity\Controllers\PublicityJoinController;
 use App\Features\Publicity\Controllers\ScreenController;
+use App\Features\Reporting\Controllers\AdminEventRevenueController;
 use App\Features\Reporting\Controllers\AdminMediaSalesController;
 use App\Features\Scheduling\Controllers\AdminEventTypeController;
 use App\Features\Scheduling\Controllers\AdminEventWorkflowController;
@@ -598,6 +599,13 @@ Route::middleware(['auth', 'admin.required', 'two-factor.required'])
         Route::get('media/watermarks/{watermark}/artwork', [AdminMediaWatermarkController::class, 'artwork'])->name('media-watermarks.artwork');
         Route::get('media/watermarks/{watermark}/preview', [AdminMediaWatermarkController::class, 'preview'])->name('media-watermarks.preview');
         Route::get('media/watermark', [AdminMediaCommerceController::class, 'watermark'])->name('media-settings.watermark');
+        Route::get('media/revenue/export', [AdminEventRevenueController::class, 'export'])->name('media-revenue.export');
+        Route::prefix('media/revenue/{kind}/{eventUuid}')->where(['kind' => 'competition|concert', 'eventUuid' => '[0-9a-fA-F-]{36}'])->controller(AdminEventRevenueController::class)->group(function (): void {
+            Route::get('/', 'show')->name('media-revenue.show');
+            Route::put('/', 'update')->name('media-revenue.update');
+            Route::post('/expenses', 'addExpense')->name('media-revenue.expenses.store');
+            Route::patch('/expenses/{expense}/void', 'voidExpense')->name('media-revenue.expenses.void');
+        });
         Route::get('media/sales', [AdminMediaSalesController::class, 'index'])->name('media-sales.index');
         Route::get('media/sales/export', [AdminMediaSalesController::class, 'export'])->name('media-sales.export');
         Route::get('media/sales/studios/{studio}/activity', [AdminMediaSalesController::class, 'studioActivity'])

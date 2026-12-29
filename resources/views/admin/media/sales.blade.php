@@ -1,4 +1,4 @@
-@extends('layouts.admin', ['title' => 'Sales reports', 'heading' => 'Sales reports', 'subheading' => 'Sales, customer engagement, discounts and download activity'])
+@extends('layouts.admin', ['title' => 'Sales dashboard', 'heading' => 'Sales dashboard', 'subheading' => 'Sales, customer engagement, discounts and download activity'])
 
 @section('content')
 @php
@@ -24,6 +24,8 @@
     .report-delta { margin-top:7px; font-size:12px; color:var(--muted); }
     .report-delta.up { color:#087a55; }.report-delta.down { color:#b42333; }
     .report-table-wrap { overflow-x:auto; }
+    .event-revenue-table th:first-child,.event-revenue-table td:first-child { position:sticky;left:0;background:var(--panel);min-width:210px;text-align:left;z-index:1; }
+    .revenue-good { background:#e4f5e9;color:#146b3b;font-weight:700; } .revenue-bad { background:#ffedef;color:#a51c30;font-weight:700; }
     .report-empty { padding:28px; text-align:center; color:var(--muted); }
     .report-filter-panel { margin-bottom:20px; }
     .report-filter-panel summary { cursor:pointer; font-weight:800; color:var(--brand-strong); }
@@ -42,13 +44,13 @@
 
 @php
     $tabGroups = [
-        'Performance' => ['overview' => 'Overview', 'customers' => 'Customer performance', 'products' => 'Product performance', 'events' => 'Event engagement'],
-        'Operations' => ['discounts' => 'Discounts & credit', 'downloads' => 'Downloads'],
+        'Performance' => ['overview' => 'Overview', 'customers' => 'Customer performance', 'products' => 'Product performance', 'events' => 'Event engagement', 'revenue' => 'Event revenue'],
+        'Operations' => ['discounts' => 'Discounts & credit', 'downloads' => 'Downloads', 'access_codes' => 'Unsuccessful access codes'],
 
     ];
 @endphp
 <p><a class="button secondary" href="{{ route('admin.orders.index') }}">Orders &amp; refunds</a></p>
-<nav class="report-tab-groups" aria-label="Sales reports">
+<nav class="report-tab-groups" aria-label="Sales dashboard">
     @foreach($tabGroups as $group => $tabs)
         <div class="report-tab-group"><span class="report-tab-group-label">{{ $group }}</span><div class="report-tabs" role="tablist">
             @foreach($tabs as $tab => $label)
@@ -64,23 +66,29 @@
         <input type="hidden" name="tab" value="{{ $activeTab }}">
         <label>From<input type="date" name="date_from" value="{{ $filters['date_from'] ?? '' }}"></label>
         <label>To<input type="date" name="date_to" value="{{ $filters['date_to'] ?? '' }}"></label>
-        @if($activeTab !== 'downloads')<label>Media type<select name="kind"><option value="">All media</option><option value="competition" @selected(($filters['kind'] ?? '') === 'competition')>Competition</option><option value="concert" @selected(($filters['kind'] ?? '') === 'concert')>Concert</option></select></label>@endif
-        <label>Customer or order<input type="search" name="customer" value="{{ $filters['customer'] ?? '' }}" placeholder="Name, email or order number"></label>
+        @if(!in_array($activeTab, ['downloads', 'revenue']))<label>Media type<select name="kind"><option value="">All media</option><option value="competition" @selected(($filters['kind'] ?? '') === 'competition')>Competition</option><option value="concert" @selected(($filters['kind'] ?? '') === 'concert')>Concert</option></select></label>@endif
+        @if($activeTab === 'revenue')<input type="hidden" name="kind" value="{{ $filters['kind'] ?? 'competition' }}">@else<label>Customer or order<input type="search" name="customer" value="{{ $filters['customer'] ?? '' }}" placeholder="Name, email or order number"></label>@endif
         <div class="report-actions"><button type="submit">Apply filters</button><a class="button secondary" href="{{ route('admin.media-sales.index', ['tab' => $activeTab]) }}">Clear</a></div>
     </form>
 </details>
 
 @if($activeTab === 'overview')
-    <div class="report-metrics">
-        @foreach(['sales' => ['Cash collected', $money($summary['sales'])], 'orders' => ['Paid orders', number_format($summary['orders'])], 'customers' => ['Customers', number_format($summary['customers'])], 'average_order' => ['Average order', $money($summary['average_order'])], 'median_order' => ['Median order', $money($summary['median_order'])]] as $key => [$label, $value])
-            @php($change = $delta($key))
-            <div class="report-metric"><span>{{ $label }}</span><strong>{{ $value }}</strong>@if($change !== null)<div class="report-delta {{ $change >= 0 ? 'up' : 'down' }}">{{ $change >= 0 ? '▲' : '▼' }} {{ number_format(abs($change), 1) }}% from previous matching period</div>@endif</div>
-        @endforeach
-    </div>
+    <section class="card card-pad" style="margin:18px 0"><h2>Sales overview</h2>
+        <p class="muted">Calendar periods through today, using the selected customer and media type. Date filters apply to the detailed breakdown below. Amounts include GST.</p>
+        <div class="report-table-wrap"><table><thead><tr><th>Metric</th>@foreach($results['periods'] as $label => $period)<th>{{ $label }}</th>@endforeach</tr></thead><tbody>
+            @foreach(['orders' => 'Paid orders', 'sales' => 'Sales · Cash collected', 'items' => 'Products sold', 'customers' => 'Customers', 'average_order' => 'Average order', 'refunds' => 'Completed refunds', 'net_receipts' => 'Net receipts', 'tax' => 'GST included', 'discounts' => 'Discounts', 'credit' => 'Account credit used'] as $key => $label)
+                <tr><th>{{ $label }}</th>@foreach($results['periods'] as $period)<td>{{ in_array($key, ['orders', 'items', 'customers']) ? number_format($period[$key]) : $money($period[$key]) }}</td>@endforeach</tr>
+            @endforeach
+        </tbody></table></div>
+    </section>
     <div class="grid two-col">
         <section class="card card-pad"><h2>Payment breakdown</h2><p>Gross before discounts <strong>{{ $money($summary['gross']) }}</strong></p><p class="muted">Dates select orders by when they were paid. Refunds include all completed refunds for those orders.</p><p>Completed refunds <strong>{{ $money($summary['refunds']) }}</strong> · Net receipts <strong>{{ $money($summary['net_receipts']) }}</strong></p><p><strong>{{ $money($summary['sales']) }}</strong> cash collected</p><p class="muted">Included GST: {{ $money($summary['tax']) }} · Discounts: {{ $money($summary['discounts']) }} · Account credit used: {{ $money($summary['credit']) }}</p></section>
         <section class="card card-pad"><h2>Items sold</h2><p><strong style="font-size:26px">{{ number_format($summary['items']) }}</strong></p><p class="muted">Across {{ number_format($summary['orders']) }} paid customer orders, including any later refunded.</p></section>
     </div>
+@elseif($activeTab === 'revenue')
+    @include('admin.media._event-revenue')
+@elseif($activeTab === 'access_codes')
+    @include('admin.media._access-code-failures')
 @elseif($activeTab === 'customers')
     <div class="report-shortcuts"><a class="button" href="{{ route('admin.customers.index') }}">Open customer accounts</a><span class="muted">Search an account, review activity or perform customer support actions.</span></div>
     <div class="report-metrics">
