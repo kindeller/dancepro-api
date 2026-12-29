@@ -94,7 +94,7 @@ class AdminWebsiteController extends Controller
     private function message(string $action): string
     {
         return match ($action) {
-            'publish' => 'Published to the website.','hide' => 'Removed from the website. The draft is retained.',default => 'Draft saved. The published version has not changed.'
+            'publish' => 'Published to the website.','link' => 'Biography linked to this crew profile and published.','hide' => 'Removed from the website. The draft is retained.',default => 'Draft saved. The published version has not changed.'
         };
     }
 }

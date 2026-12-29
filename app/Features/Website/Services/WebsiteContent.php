@@ -5,6 +5,7 @@ namespace App\Features\Website\Services;
 use App\Features\Crew\Models\CrewProfile;
 use App\Features\Customers\Models\CustomerHelpArticle;
 use App\Features\Scheduling\Models\SchedulingEvent;
+use App\Features\Website\Actions\LinkWebsiteCrewBiography;
 use App\Features\Website\Models\WebsiteBiography;
 use App\Features\Website\Models\WebsitePage;
 use App\Models\User;
@@ -83,22 +84,32 @@ class WebsiteContent
     {
         $bio = $crew->websiteBiography;
 
-        return ['crew' => $crew, 'bio' => $bio, 'draft' => $bio?->draft ?? ['name' => $crew->preferred_name, 'role' => 'DancePro crew', 'body' => $crew->biography, 'image' => null], 'sourceHash' => hash('sha256', (string) $crew->biography)];
+        return ['crew' => $crew, 'bio' => $bio, 'draft' => $bio?->draft ?? ['name' => $crew->preferred_name, 'role' => 'DancePro crew', 'body' => $crew->biography, 'image' => null], 'sourceHash' => hash('sha256', (string) $crew->biography), 'aboutCards' => app(LinkWebsiteCrewBiography::class)->available()];
     }
 
     public function saveBiography(CrewProfile $crew, array $input, User $user): void
     {
         DB::transaction(function () use ($crew, $input, $user) {
             $crew = CrewProfile::whereKey($crew->id)->lockForUpdate()->firstOrFail();
-            if ($input['action'] === 'publish' && (! hash_equals(hash('sha256', (string) $crew->biography), $input['source_hash']) || ! $crew->user->is_active)) {
+            if (in_array($input['action'], ['publish', 'link']) && (! hash_equals(hash('sha256', (string) $crew->biography), $input['source_hash']) || ! $crew->user->is_active)) {
                 throw ValidationException::withMessages(['body' => 'The crew biography changed or the account became inactive. Reload and review it before publishing.']);
             }
             $bio = WebsiteBiography::firstOrNew(['crew_profile_id' => $crew->id]);
-            $content = collect($input)->only(['name', 'role', 'body'])->all();
-            $content['image'] = $this->image($input, $bio->draft['image'] ?? null);
+            if ($input['action'] === 'link') {
+                $content = app(LinkWebsiteCrewBiography::class)->execute($crew, $input['about_card']);
+            } else {
+                $content = collect($input)->only(['name', 'role', 'body'])->all();
+                $content['body'] = $content['body'] ?? '';
+                $content['photo'] = array_key_exists('photo', $input) ? $input['photo'] : ($bio->draft['photo'] ?? null);
+                $content['source_card_name'] = $bio->draft['source_card_name'] ?? null;
+                $content['image'] = $this->image($input, $bio->draft['image'] ?? null);
+                if (($input['image'] ?? null) instanceof UploadedFile || ($input['remove_image'] ?? false)) {
+                    $content['photo'] = null;
+                }
+            }
             $bio->draft = $content;
-            $bio->sort_order = $input['sort_order'];
-            if ($input['action'] === 'publish') {
+            $bio->sort_order = $input['sort_order'] ?? $bio->sort_order ?? 0;
+            if (in_array($input['action'], ['publish', 'link'])) {
                 $bio->published = $content;
                 $bio->reviewed_source = $crew->biography;
                 $bio->published_at = now();

@@ -1,0 +1,145 @@
+{
+  "source": "Crew bios 2026.docx",
+  "sections": [
+    {
+      "title": "Sabrina",
+      "role": "Team Leader",
+      "body": "Sabrina started dancing at age two and has trained across all dance genres. She loves performing and photographing everyday life, and enjoys capturing the unique shapes and moments dancers create on stage. Seeing dancers smile when they view their photos is a highlight.\n\nShe joined DancePro in 2021 after completing a Diploma in Beauty Therapy, bringing together her love of dance and her interest in photography.",
+      "kind": "crew_bio",
+      "photo": "camera-01",
+      "visible": true,
+      "link_label": "",
+      "link_url": ""
+    },
+    {
+      "title": "Grace",
+      "role": "Team Leader",
+      "body": "Grace brings more than ten years of sports photography experience and over twenty years of dance experience to her work. Since joining DancePro in 2021, she has loved capturing talented dancers on stage.\n\nAlongside photography, Grace works as a primary school teacher. Acro is her favourite style to photograph, and she enjoys the challenge of catching the perfect moment in a routine.",
+      "kind": "crew_bio",
+      "photo": "camera-02",
+      "visible": true,
+      "link_label": "",
+      "link_url": ""
+    },
+    {
+      "title": "Diana",
+      "role": "Media Crew",
+      "body": "Diana started dancing at age five, performing in concerts, shows and cultural events. A self-taught photographer, she has worked professionally in portrait and wedding photography for more than five years and has been part of DancePro since 2018.\n\nShe loves the powerful emotion that dance and music create together, and the opportunity to capture that expression.",
+      "kind": "crew_bio",
+      "photo": "camera-03",
+      "visible": true,
+      "link_label": "Photography website",
+      "link_url": "https://www.dianaabeledaphotography.com/"
+    },
+    {
+      "title": "Tegan",
+      "role": "Team Leader",
+      "body": "Tegan began dancing at a young age and explored a range of genres before finding her niche in hip-hop-inspired choreography and free movement. She trains with The Society Academy’s crew programme and teaches its academy classes. Her experience includes local and national crew competitions, as well as performances around Perth.\n\nSince joining DancePro in 2023, Tegan has enjoyed drawing creative inspiration from dancers and giving back to the dance community by capturing special moments on stage.",
+      "kind": "crew_bio",
+      "photo": "camera-04",
+      "visible": true,
+      "link_label": "",
+      "link_url": ""
+    },
+    {
+      "title": "Hannah",
+      "role": "Team Leader",
+      "body": "Hannah started dancing at age three in Karratha and continued her training at Centre Stage Dance & Entertainment after moving to Perth. Her performing arts experience spans music concert photography, electrical work and sound editing.\n\nShe joined DancePro in 2023, combining her interests in dance and photography. Hannah enjoys capturing performers’ expression and recognising the effort behind every performance.",
+      "kind": "crew_bio",
+      "photo": "camera-05",
+      "visible": true,
+      "link_label": "",
+      "link_url": ""
+    },
+    {
+      "title": "Shania",
+      "role": "Media Crew",
+      "body": "Shania began dancing at age one and also trained in aerial silks and lyra. She studied photography in high school, earning a Certificate II in Visual Arts, before completing a Bachelor of Contemporary Arts with a major in Photomedia.\n\nWorking with DancePro brings together her love of dance and photography, and gives her the opportunity to see talented dancers from around Perth.",
+      "kind": "crew_bio",
+      "photo": "camera-06",
+      "visible": true,
+      "link_label": "",
+      "link_url": ""
+    },
+    {
+      "title": "Naomi",
+      "role": "Media Crew",
+      "body": "Naomi started dancing at age three, exploring jazz, tap, contemporary and acro before discovering a love of classical ballet. She also teaches junior ballet classes and has performed in community productions of Giselle, Cinderella and Romeo and Juliet.\n\nAfter studying photography at school and using dance images in her projects, Naomi joined DancePro in 2024, combining two of her favourite interests.",
+      "kind": "crew_bio",
+      "photo": "camera-07",
+      "visible": true,
+      "link_label": "",
+      "link_url": ""
+    },
+    {
+      "title": "Sollya",
+      "role": "Media Crew",
+      "body": "Sollya has danced since age five, exploring a variety of styles and all-star cheer. She now dances with her university team for fun while studying medicine.\n\nSince joining DancePro in 2024, she has drawn on her dance experience to photograph and film Perth dancers. She enjoys staying connected to the dance community and sharing her passion through photography and videography.",
+      "kind": "crew_bio",
+      "photo": "camera-08",
+      "visible": true,
+      "link_label": "",
+      "link_url": ""
+    },
+    {
+      "title": "Emilee",
+      "role": "Team Leader",
+      "body": "",
+      "kind": "crew_bio",
+      "photo": "camera-09",
+      "visible": true,
+      "link_label": "",
+      "link_url": ""
+    },
+    {
+      "title": "Ali",
+      "role": "Media Crew",
+      "body": "",
+      "kind": "crew_bio",
+      "photo": "camera-10",
+      "visible": true,
+      "link_label": "",
+      "link_url": ""
+    },
+    {
+      "title": "Leilani",
+      "role": "Media Crew",
+      "body": "",
+      "kind": "crew_bio",
+      "photo": "camera-11",
+      "visible": true,
+      "link_label": "",
+      "link_url": ""
+    },
+    {
+      "title": "Mallika",
+      "role": "Media Crew",
+      "body": "",
+      "kind": "crew_bio",
+      "photo": "camera-12",
+      "visible": true,
+      "link_label": "",
+      "link_url": ""
+    },
+    {
+      "title": "Rhaeja",
+      "role": "Media Crew",
+      "body": "",
+      "kind": "crew_bio",
+      "photo": "camera-13",
+      "visible": true,
+      "link_label": "",
+      "link_url": ""
+    },
+    {
+      "title": "Addison",
+      "role": "Media Crew",
+      "body": "",
+      "kind": "crew_bio",
+      "photo": "camera-01",
+      "visible": true,
+      "link_label": "",
+      "link_url": ""
+    }
+  ]
+}

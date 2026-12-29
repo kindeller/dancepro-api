@@ -1,4 +1,4 @@
-# Website Management
+# Website management
 
 ## What is available
 
@@ -10,14 +10,14 @@ redirecting to it) are public. Detailed service information is available at `/bo
 protected galleries and customer accounts keep their current access checks.
 Eligible accounts see Studio Hub, Crew Hub and Admin Hub in a separate second row.
 
-In admin, **Website Management** follows **Media management**:
+In admin, **Website management** follows **Media management**:
 
-- **Pages:** edit the blue heading text, title, description, introduction, optional
+- **Website pages:** edit the blue heading text, title, description, introduction, optional
   public image and section cards. Add/remove/hide cards, move them up/down and change button links.
   Save draft, preview the saved draft, then Approve & publish. Remove from website
   hides a page and retains its draft; even Home can be hidden, so publish it again
   to restore the root page.
-- **Events:** uncancelled competition and concert events appear automatically when
+- **Website events:** uncancelled competition and concert events appear automatically when
   their date range overlaps today through six calendar months ahead (inclusive,
   Perth time). Scheduling date and first/last shift dates determine the full range.
   An in-progress event remains visible through its finish date. Past events drop
@@ -37,7 +37,7 @@ In admin, **Website Management** follows **Media management**:
   Profile photographs are not automatically made public; upload the intended
   public image in this editor. Three explicitly labelled sample biography cards
   are included in About until actual crew profiles are approved. Edit, hide or
-  remove these in Pages → About; they create no fake crew accounts. The section
+  remove these in Website pages → About; they create no fake crew accounts. The section
   type “Placeholder crew bio” places them under Meet the crew.
 - **Help & FAQ:** add/edit, draft, publish and hide articles in the existing help
   library. Published answers appear both publicly and in customer Help. Only
@@ -81,7 +81,7 @@ portfolio showcase can be built later; this update does not claim they exist.
 ## Verification / next step
 
 See the Customer Web Gallery milestone for test and browser verification results.
-Next: review the starter page wording and public images in Website Management,
+Next: review the starter page wording and public images in Website management,
 choose upcoming events, and approve the first crew biographies before rollout.
 
 ## Full content refresh
@@ -96,7 +96,7 @@ existing recommendations; no new physical-product checkout was invented.
 
 The content uses current $800/$600 photography minimums, the $1,500-per-concert
 or $15-per-family video rule, one-hour photo setup, 1½–2-hour video setup, current
-Studio Hub due dates, director release, My Purchases/My Orders/My Messages,
+Studio Hub due dates, director release, My Gallery/My Orders/My Messages,
 individual concert downloads and bounded family invitations. Old Google forms,
 WeTransfer promises, dated shoot offers, perpetual access claims and blanket
 no-refund wording are not presented as the new workflow. Current rights wording
@@ -130,7 +130,7 @@ unchanged. Public derivatives are metadata-free WebP images at 640, 1280 and
 and dimensions live in `resources/content/website-photography.json`; page hero
 assignments live in `config/website.php`. These are deliberately selected public
 website assets, independent of private customer galleries and their permissions.
-No generated dancers or stock photographs are used. Existing website imagery
+Performance photographs are real supplied DancePro imagery. The owner-supplied generic camera photos used for crew cards are decorative and are not staff portraits. Existing website imagery
 was retrieved from the public Portfolio, Shoot Me, Studio Promo and Studio Portrait
 pages; the manifest records each source page and original image URL. Images are
 served locally rather than hotlinked to the old website.
@@ -157,7 +157,7 @@ The homepage's default heading photograph is the owner-selected white-hat
 concert performer (`home-performance` in the photography manifest). Desktop
 preserves the source composition with text on the left. Mobile crops only the
 empty left stage area, keeping the performer above the headline. An uploaded
-heading image still overrides this default through Website Management.
+heading image still overrides this default through Website management.
 
 
 ## Account-focused homepage
@@ -224,7 +224,7 @@ are divided into Overview, Purchases & refunds, Discounts & credits, Downloads
 `/terms?tab=discounts#website-content` opens the discount category directly;
 `/privacy` remains a working entry point to the Privacy category.
 
-Each category uses the existing Website Management page editor. The overview
+Each category uses the existing Website management page editor. The overview
 and privacy pages retain their existing stored content; six new `terms-*` pages
 provide the other categories. Drafts remain private until published. Hiding a
 page removes its category from navigation and makes its public URL unavailable.
@@ -253,3 +253,83 @@ Owner review items: confirm any service-specific cancellation schedule before
 adding it to the general terms; confirm current privacy provider/country and
 retention details before launch. No new cancellation fee or guaranteed delivery
 time was introduced in these pages.
+
+## Supplied crew biographies — 2 October 2026
+
+The About page includes fourteen public crew cards compiled from the owner's
+`Crew bios 2026.docx`. Eight have edited biography text; Emilee, Ali, Leilani,
+Mallika, Rhaeja and Addison have names and supplied roles only, with biography
+text left blank. No qualifications, experience, join dates or other details
+were inferred. Diana's supplied photography website link is retained.
+
+The thirteen supplied AVIF camera photographs are served unchanged from
+`public/images/crew-bios`. Addison reuses Sabrina's camera image. Circular framing
+uses CSS; original source files are unchanged. Photos have empty decorative alt
+text rather than claiming to depict the named person. File provenance is recorded
+in `resources/content/website-crew-photos.json`.
+
+Edit these cards in **Website management → Website pages → About**. Each uses the
+**Crew biography (About page)** section type, with name, role, optional text,
+curated camera-photo selection and an optional website button. Sections may be
+reordered or hidden and follow the existing draft/preview/publish workflow.
+The section limit is fifty, allowing the full crew and existing story sections.
+
+These are public page cards, independent of private crew identities. The local
+crew accounts did not match the supplied names; no employment profiles, logins,
+permissions or private submissions were created or changed. The existing linked
+crew-biography approval workflow remains available for real crew submissions.
+
+Migration `2026_10_02_060000_add_supplied_website_crew_biographies` appends the
+provided cards to existing About draft/published snapshots while preserving other
+content and a hidden page's unpublished state. The former sample cards are hidden.
+Reapplying preserves existing cards with the same name. Rollback removes only
+unchanged supplied cards, retains edited cards and restores sample visibility only
+where the import's marker still exists. Later saves through the editor discard that
+marker, preserving subsequent editorial visibility choices. It never deletes photos.
+
+Local verification: thirty-four website feature tests passed, including linking, blank
+biographies, safe photo selection, draft privacy, escaped text, idempotence and
+rollback preservation. Chromium confirmed fourteen loaded circular photos and
+six blank biographies at 1440px and 390px with no page overflow. Full-suite
+verification is recorded in the active Customer Web Gallery milestone.
+
+### Linking the supplied bios to real crew
+
+When the real crew profile exists, open **Website management → Crew bios →
+that person's biography**. Under **Link a supplied About biography**, select
+the matching name and use **Link and publish selected biography**. An
+administrator explicitly chooses the match; names do not automatically grant
+account links or permissions.
+
+The transaction copies the current supplied public text, role and camera-photo
+choice into that profile's approved WebsiteBiography, removes the duplicate
+page card and preserves the private crew submission. Blank biographies stay
+blank. Both crew-source and public-card fingerprints must still match the
+reviewed version; conflicting unpublished About edits must be reviewed first.
+A supplied biography cannot be linked twice, and each profile has one linked bio.
+
+After linking, manage its text, generic photo or uploaded real portrait in
+**Crew bios**, rather than About sections. The existing active-account filter
+and review prompt for subsequent crew submissions apply. Re-running the content
+import does not recreate linked cards. No actual local profiles were linked for
+QA because they do not match the document's people; feature tests use fixtures.
+
+The owner-requested removal of “Individual biographies are reviewed before they
+are published here.” is applied to the About draft, published snapshot and
+supplied content source. The internal approval workflow still operates.
+Final complete-suite result: 1,182 tests and 12,976 assertions passed.
+
+## Completed website copy review — 2 October 2026
+
+The owner requested implementation of the Website Text and Studio Payment Review.
+A field-specific content migration updates matching published and draft copy,
+preserving custom text, independent drafts, hidden pages/articles, crew cards
+and uploaded images. The reviewed sources and persistent records are both
+updated. Rollback reverses only unchanged replacement fields and hides the new
+linked-family guide without deleting editorial content. Current local records
+had no unmatched fields. See the completed review for copy and payment details.
+
+The factual media-code support notice is now published in Privacy at the owner's
+request. This does not change pricing, licences, legal rights or consent versions.
+Help screenshot captions and the three affected captures now show My Gallery
+and All/Photos/Videos, matching the actual controls.

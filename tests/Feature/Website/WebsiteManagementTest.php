@@ -98,7 +98,8 @@ class WebsiteManagementTest extends TestCase
 
     public function test_help_drafts_publish_to_both_help_pages_and_can_be_removed(): void
     {
-        $this->actingAs(User::factory()->admin()->create())->get(route('admin.website.help.create'))->assertOk();
+        $this->actingAs(User::factory()->admin()->create())->get(route('admin.website.help.create'))->assertOk()
+            ->assertSee('<title>Add help article</title>', false)->assertSee('<h1>Add help article</h1>', false);
         $input = ['category' => 'Concert help', 'title' => 'A new helpful answer', 'summary' => 'Brief answer', 'body' => 'Full useful instructions', 'keywords' => 'testing', 'sort_order' => 1, 'action' => 'draft'];
         $this->post(route('admin.website.help.store'), $input)->assertSessionHasNoErrors();
         $article = CustomerHelpArticle::where('title', $input['title'])->firstOrFail();
@@ -117,7 +118,7 @@ class WebsiteManagementTest extends TestCase
     {
         $admin = User::factory()->admin()->create();
         CrewProfile::factory()->for($admin)->create();
-        $this->actingAs($admin)->get(route('admin.website.pages.index'))->assertOk()->assertSeeInOrder(['Media management', 'Website Management', 'Sales &amp; reports'], false);
+        $this->actingAs($admin)->get(route('admin.website.pages.index'))->assertOk()->assertSeeInOrder(['Media management', 'Website management', 'Sales management', 'Sales dashboard', 'Orders &amp; refunds', 'Studio invoices', 'Customer management'], false);
         foreach (['pages.index', 'events.index', 'bios.index', 'help.index', 'help.create'] as $route) {
             $this->get(route('admin.website.'.$route))->assertOk();
         }
@@ -127,7 +128,7 @@ class WebsiteManagementTest extends TestCase
         @$doc->loadHTML($response->getContent());
         $xpath = new \DOMXPath($doc);
         $this->assertStringNotContainsString('Admin Hub', $xpath->query('//nav[@aria-label="Main navigation"]')->item(0)->textContent);
-        $this->assertStringContainsString('Admin Hub', $xpath->query('//nav[@aria-label="Your hubs"]')->item(0)->textContent);
-        $this->assertStringContainsString('Crew Hub', $xpath->query('//nav[@aria-label="Your hubs"]')->item(0)->textContent);
+        $this->assertStringContainsString('Admin Hub', $xpath->query('//nav[@aria-label="Your media and hubs"]')->item(0)->textContent);
+        $this->assertStringContainsString('Crew Hub', $xpath->query('//nav[@aria-label="Your media and hubs"]')->item(0)->textContent);
     }
 }

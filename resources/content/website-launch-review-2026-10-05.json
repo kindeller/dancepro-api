@@ -1,0 +1,15 @@
+{
+  "pages": {
+    "competition": [
+      {
+        "section": "Ordering & delivery",
+        "new_section": "Ordering & delivery",
+        "field": "body",
+        "before": "Open Media galleries, choose the competition and use the event access code supplied by the organiser or DancePro. In My Media, add competition access and link dancers to help find their routines.\n\nAvailable products may include individual photos, all photos from a routine, routine video and a photo/video package. The current event price list and Cart show prices and discounts; review the routine and product before payment.\n\nOrders and receipts appear in My Orders. Purchased media is delivered through My Gallery when ready. Processing items show their status, so there is no need to rely on a manually emailed transfer link. Check the access period shown and download a backup before expiry.",
+        "after": "Open Media galleries, choose the competition and use the media access code supplied by the organiser or DancePro. In My Media, add competition access and link dancers to help find their routines.\n\nChoose individual photos, the full video of a routine, or a photo & video package with every photo and the full video from that routine. The current event price list and Cart show prices and discounts; review the routine and product before payment.\n\nOrders and receipts appear in My Orders. Purchased media is delivered through My Gallery when ready. Processing items show their status, so there is no need to rely on a manually emailed transfer link. Check the access period shown and download a backup before expiry."
+      }
+    ]
+  },
+  "help": [],
+  "new_help": []
+}

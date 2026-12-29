@@ -5,7 +5,8 @@
 @php
     $visibleSections = collect($content['sections'] ?? [])->filter(fn ($section) => $section['visible'] ?? true);
     $placeholders = $page->slug === 'about' ? $visibleSections->where('kind', 'crew_placeholder') : collect();
-    $sections = $visibleSections->reject(fn ($section) => $page->slug === 'about' && ($section['kind'] ?? '') === 'crew_placeholder')->values();
+    $crewCards = $page->slug === 'about' ? $visibleSections->where('kind', 'crew_bio') : collect();
+    $sections = $visibleSections->reject(fn ($section) => $page->slug === 'about' && in_array($section['kind'] ?? '', ['crew_placeholder', 'crew_bio']))->values();
     $detailPage = !in_array($page->slug, ['home', 'about', 'services']);
     $photos = config('website.stories.'.$page->slug, []);
 @endphp
@@ -60,12 +61,21 @@
         </div>
     @endif
 </section>
-@if($page->slug === 'about' && ($bios->isNotEmpty() || $placeholders->isNotEmpty()))
+@if($page->slug === 'about' && ($bios->isNotEmpty() || $crewCards->isNotEmpty() || $placeholders->isNotEmpty()))
     <section class="web-crew container" id="our-crew"><div class="web-section-heading" data-reveal><span class="web-kicker">The people behind the lens</span><h2>Meet the crew<span>.</span></h2></div><div class="web-crew-grid">
         @foreach($bios as $bio)
             <article class="web-bio" data-reveal>
-                @if(!empty($bio->published['image']))<img class="website-avatar" loading="lazy" src="{{ Storage::disk(config('uploads.public_disk'))->url($bio->published['image']) }}" alt="{{ $bio->published['name'] }}">@else<div class="web-bio-mark" aria-hidden="true">DP</div>@endif
+                @if(!empty($bio->published['image']))<img class="website-avatar" loading="lazy" src="{{ Storage::disk(config('uploads.public_disk'))->url($bio->published['image']) }}" alt="{{ $bio->published['name'] }}">@elseif(!empty($bio->published['photo']) && ($photo = config('website.crew_photos.'.$bio->published['photo'])))<img class="website-avatar" width="180" height="180" loading="lazy" src="{{ asset($photo['path']) }}" style="object-position:{{ $photo['position'] }}" alt="">@else<div class="web-bio-mark" aria-hidden="true">DP</div>@endif
                 <span class="web-kicker">{{ $bio->published['role'] ?? '' }}</span><h3>{{ $bio->published['name'] }}</h3><p>{{ $bio->published['body'] }}</p>
+            </article>
+        @endforeach
+        @foreach($crewCards as $section)
+            <article class="web-bio" data-reveal data-crew-bio>
+                @if(!empty($section['photo']) && ($photo = config('website.crew_photos.'.$section['photo'])))<img class="website-avatar" width="180" height="180" loading="lazy" src="{{ asset($photo['path']) }}" style="object-position:{{ $photo['position'] }}" alt="">@endif
+                @if(!empty($section['role']))<span class="web-kicker">{{ $section['role'] }}</span>@endif
+                <h3>{{ $section['title'] }}</h3>
+                @if(!empty($section['body']))<p>{{ $section['body'] }}</p>@endif
+                @if(!empty($section['link_url']) && !empty($section['link_label']))<a class="web-text-link" href="{{ $section['link_url'] }}" rel="noopener">{{ $section['link_label'] }} ↗</a>@endif
             </article>
         @endforeach
         @foreach($placeholders as $section)

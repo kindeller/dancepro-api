@@ -2,7 +2,7 @@
     "eyebrow": "Your DancePro account",
     "heading": "Your performance. Yours to keep.",
     "description": "Your photos, videos and performance memories—all in your DancePro account.",
-    "body": "One account for your studios, events, purchases and messages.",
+    "body": "One account for your galleries in My Events, purchased or authorised media in My Gallery, receipts and order status in My Orders, and notifications and support in My Messages.",
     "sections": [
         {
             "title": "Create your account",
@@ -13,14 +13,14 @@
         },
         {
             "title": "Add your studio or event",
-            "body": "Add your dance studio or competition in My Media. Use the access code supplied by your studio or event where required.",
+            "body": "Add your studio in My Profile, then use My Media → My Events to add a competition or released concert video. Studio gallery codes and concert video access codes are separate; use the code supplied for the media you want to access.",
             "link_label": "",
             "link_url": "",
             "visible": true
         },
         {
             "title": "Access your photos & videos",
-            "body": "Browse released galleries, purchase your favourites and watch or download the videos available in your account.",
+            "body": "Open added galleries in My Events. Find purchased photos and authorised concert videos in My Gallery, with receipts in My Orders and updates in My Messages.",
             "link_label": "",
             "link_url": "",
             "visible": true

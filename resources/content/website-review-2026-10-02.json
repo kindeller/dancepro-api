@@ -1,0 +1,421 @@
+{
+  "pages": {
+    "book": [
+      {
+        "section": "Photos for families & studio principals",
+        "field": "body",
+        "before": "Families purchase full-resolution digital images through the studio gallery. Check the gallery and Cart for current pricing and applicable discounts. Preview focus and image quality before choosing.\n\nEligible linked studio principals, owners and directors receive the configured principal photo price in their account (currently $1 per image), without the old separate coupon process. For approved studio promotion, credit DancePro Photography & Video, www.DancePro.com.au or @DanceProPhoto. Please avoid publishing large quantities in the first fortnight after your concert, as this can affect family sales. Confirm any other commercial use with us.",
+        "after": "Families purchase full-resolution digital images through the studio gallery. Check the gallery and Cart for current pricing and applicable discounts. Preview focus and image quality before choosing.\n\nEligible linked studio principals, owners and directors receive the configured principal photo price in their account (currently $1 per image), without the old separate coupon process. For approved studio promotion, credit DancePro Photography & Video, www.DancePro.com.au or @DanceProPhoto. Please avoid publishing large quantities in the first fortnight after your concert, as this can affect family sales. Confirm any other commercial use with us.\n\nGallery previews may contain a watermark. Your purchased full-resolution photos do not. Album-cover branding may remain. Use the purchased-file download; saving a preview does not download your purchased original.",
+        "new_section": "Photos for families & studio principals"
+      },
+      {
+        "section": "Booking, preparation & payment",
+        "field": "body",
+        "before": "1. Choose Make booking in Studio Hub. Profile information is pre-filled where available.\n2. Review your event timeline and quote after submission. DancePro reviews the booking and sends confirmation.\n3. When requested, confirm final family numbers and reserved seats. The seats-and-families request gives ten days to respond.\n4. Upload the programme, opening videos, slideshows and other supplied clips through the relevant Studio Hub actions by their displayed due dates. These files help us prepare folders, video titles and the finished concert.\n5. Review the invoice in Studio Hub, download its PDF and pay through your account. Payment is due fourteen days after the invoice is sent; use the date shown on your invoice.\n\nKeep important booking updates in your account messages so the event details and preparation records can be kept current.",
+        "after": "1. Choose Make booking in Studio Hub. Profile information is pre-filled where available.\n2. Review your event timeline and quote after submission. DancePro reviews the booking and sends confirmation.\n3. When requested, confirm final family numbers and reserved seats. The seats-and-families request gives ten days to respond.\n4. Upload the programme, opening videos, slideshows and other supplied clips through the relevant Studio Hub actions by their displayed due dates. The programme helps us prepare folders and video titles. Opening videos and slideshows are supplied as separate videos in the concert’s file order. Set each file’s name and intended position in Studio Hub—for example, 18a. Slideshow after item 18. Leave the default ordering selected if no specific position is needed.\n5. Review the invoice in Studio Hub, download its PDF and pay through your account. Payment is due fourteen days after the invoice is sent; use the date shown on your invoice.\n\nKeep important booking updates in your account messages so the event details and preparation records can be kept current.",
+        "new_section": "Booking, preparation & payment"
+      },
+      {
+        "section": "Booking, preparation & payment",
+        "field": "link_label",
+        "before": "Open Studio Hub",
+        "after": "Book through Studio Hub",
+        "new_section": "Booking, preparation & payment"
+      },
+      {
+        "section": "Photo release & video review",
+        "field": "body",
+        "before": "The estimated photo-gallery release is 48 hours after the final event in the booking. The estimated video-ready-for-approval date is two weeks after that final event. These are estimates; your timeline and messages show current progress.\n\nYour Review & release concert video action becomes available when the video is ready. Check all routines, titles, supplied clips, picture and audio. Submit corrections in the review page if needed. When the corrected version is ready, review it again and release the concert. Your video access code becomes available after studio release, ready for you to send privately to dancers and families.",
+        "after": "The estimated photo-gallery release is 48 hours after the final event in the booking. The estimated video-ready-for-approval date is two weeks after that final event. These are estimates; your timeline and messages show current progress.\n\nYour Review & release concert video action becomes available after the initial review email has been successfully sent. Check every routine, title, supplied clip, picture and audio. If corrections are needed, send them through the review page. We will email the updated concert link when it is ready for you to release.\n\nOnce every concert in your review email is released, we will send you a message to forward to your dancers and families. It includes access codes, account instructions and streaming and download deadlines. Codes are also available in Studio Hub event actions.",
+        "new_section": "Photo release & video review"
+      },
+      {
+        "section": "Online access, downloads & family sharing",
+        "field": "body",
+        "before": "Families sign in to their own DancePro account and add the released concert using the studio’s video access code. They can stream available routines, view the supplied programme and download individual videos or start multiple separate downloads. The concert download manager does not create a ZIP.\n\nAccess lasts until the expiry shown in the account. Save files before then, check each download and keep a backup on another drive. Casting, TV playback and saved-file compatibility depend on the device.\n\nWhere enabled, Family sharing lets a customer invite up to three email-verified recipients without handing over their account or studio code. Invitations expire after 14 days if unaccepted; accepted access lasts up to 30 days, bounded by the original concert expiry. One intended saved copy and three download requests per shared video allow for interrupted attempts.",
+        "after": "Families use their own DancePro account and add the released concert in My Media → My Events with the studio’s video access code. The concert is then available in My Gallery for streaming and separate video downloads.\n\nCheck the streaming and download deadlines shown for this concert. Save files before their download deadline and keep a backup. My Family links account permissions; Share this concert with relatives provides separate limited invitations with their own access dates.",
+        "new_section": "Online access, downloads & family sharing"
+      },
+      {
+        "section": "Online access, downloads & family sharing",
+        "field": "link_label",
+        "before": "",
+        "after": "Help with concert access and downloads",
+        "new_section": "Online access, downloads & family sharing"
+      },
+      {
+        "section": "Online access, downloads & family sharing",
+        "field": "link_url",
+        "before": "",
+        "after": "/help#article-refresh-how-do-i-watch-and-save-my-concert",
+        "new_section": "Online access, downloads & family sharing"
+      },
+      {
+        "section": "Working with DancePro",
+        "new_section": "Working with DancePro",
+        "field": "link_label",
+        "before": "Make a concert booking",
+        "after": "Book through Studio Hub"
+      }
+    ],
+    "portfolio": [
+      {
+        "section": "Images, payment & usage",
+        "field": "link_label",
+        "before": "Enquire about a portfolio shoot",
+        "after": "Enquire about this service",
+        "new_section": "Images, payment & usage"
+      }
+    ],
+    "pose": [
+      {
+        "field": "heading",
+        "before": "Small session. Memorable images.",
+        "after": "Dance portraits, shaped around you."
+      },
+      {
+        "field": "description",
+        "before": "Prepare for a relaxed professional photo shoot.",
+        "after": "Personal dance portraits for your style, goals and portfolio."
+      },
+      {
+        "field": "body",
+        "before": "Mini sessions can include dance poses, headshots, body shots and audition/casting images. Bring a friend and build confidence in a professional shoot environment.",
+        "after": "Plan a personal dance portrait session around your styles, outfit ideas and the images you want to create. Discuss a Perth outdoor location or indoor studio setup with DancePro."
+      },
+      {
+        "section": "Session format",
+        "field": "title",
+        "before": "Session format",
+        "after": "Plan your personal portrait session",
+        "new_section": "Plan your personal portrait session"
+      },
+      {
+        "section": "Session format",
+        "field": "body",
+        "before": "Previous sessions have used around 20 minutes of camera time within a one-hour appointment, alternating dancers to allow outfit changes and preparation. The current announcement will confirm duration, age suitability, location, backgrounds, included images and price.\n\nContact us for the next dates rather than using an expired booking form. Headshot sessions primarily cover head and body portraits; tell us if you also need dance-action images.",
+        "after": "Tell us about your dance experience, preferred styles, outfit ideas and any audition or portfolio requirements. We will discuss the location, available studio options, session duration and image package before you book.",
+        "new_section": "Plan your personal portrait session"
+      },
+      {
+        "section": "What to bring",
+        "field": "title",
+        "before": "What to bring",
+        "after": "Prepare your poses & outfits",
+        "new_section": "Prepare your poses & outfits"
+      },
+      {
+        "section": "What to bring",
+        "field": "body",
+        "before": "Research poses and audition requirements. Bring reference images, plenty of outfit choices including plain black, white and colour options, suitable shoes, hair/makeup supplies, water and a changing sack if you have one. Arrive early and prepared. Avoid shiny or shimmery makeup if it does not suit the lighting; check hair and makeup carefully, as mini sessions generally include light editing.\n\nAnyone under 18 must have a parent or adult guardian present throughout.",
+        "after": "Bring reference images, suitable outfits and footwear, water and touch-up supplies. Practise safely and arrive ready. Our photographer can suggest poses and refinements. A parent or adult guardian must remain with anyone under 18.",
+        "new_section": "Prepare your poses & outfits"
+      },
+      {
+        "section": "Choosing & receiving your images",
+        "field": "link_label",
+        "before": "Ask about upcoming mini sessions",
+        "after": "Enquire about this service",
+        "new_section": "Choosing & receiving your images"
+      }
+    ],
+    "shootme": [
+      {
+        "field": "heading",
+        "before": "Refresh your audition portfolio.",
+        "after": "Small sessions. Special moments."
+      },
+      {
+        "field": "description",
+        "before": "Prepare for a relaxed professional photo shoot.",
+        "after": "Short mini dance shoots on selected dates, subject to availability."
+      },
+      {
+        "field": "body",
+        "before": "Mini sessions focus on headshots, body shots and audition/casting images.",
+        "after": "Mini shoots offer a shorter dance photography session on selected dates. Contact DancePro for the current schedule, location, available times and included image package."
+      },
+      {
+        "section": "Session format",
+        "field": "title",
+        "before": "Session format",
+        "after": "Find an available mini shoot",
+        "new_section": "Find an available mini shoot"
+      },
+      {
+        "section": "What to bring",
+        "field": "title",
+        "before": "What to bring",
+        "after": "Make the most of your mini session",
+        "new_section": "Make the most of your mini session"
+      },
+      {
+        "section": "Choosing & receiving your images",
+        "field": "link_label",
+        "before": "Ask about upcoming mini sessions",
+        "after": "Enquire about this service",
+        "new_section": "Choosing & receiving your images"
+      }
+    ],
+    "promo": [
+      {
+        "section": "Optional extras",
+        "field": "link_label",
+        "before": "Enquire about studio promotion",
+        "after": "Enquire about this service",
+        "new_section": "Optional extras"
+      }
+    ],
+    "studio": [
+      {
+        "section": "Images & enquiries",
+        "field": "link_label",
+        "before": "Plan a studio photo day",
+        "after": "Enquire about this service",
+        "new_section": "Images & enquiries"
+      }
+    ],
+    "privacy": [
+      {
+        "section": "Information we collect",
+        "field": "body",
+        "before": "You may provide your name, email, phone, address, dancer and studio links, event details, orders, preferences, messages, attachments and feedback. Studios and organisers provide event and performer information needed to organise galleries and deliver media. Crew supply employment, availability and profile information for their work. Payment processors handle payment information; account records include payment references and status.\n\nThe service records access grants, relevant viewing and download requests, approximate playback progress, family invitations and related activity. A download request is not proof that a file finished saving. Technical and security records can include timestamps, IP addresses, device/browser information and failed access attempts.",
+        "after": "You may provide your name, email, phone, address, dancer and studio links, event details, orders, preferences, messages, attachments and feedback. Studios and organisers provide event and performer information needed to organise galleries and deliver media. Crew supply employment, availability and profile information for their work. Payment processors handle payment information; account records include payment references and status.\n\nThe service records access grants, relevant viewing and download requests, approximate playback progress, family invitations and related activity. A download request is not proof that a file finished saving. Technical and security records can include timestamps, IP addresses, device/browser information and failed access attempts.\n\nFor media-access support, authorised staff can see unsuccessful media codes entered by signed-in customers, together with the account, date and error. These records are encrypted and retained for 90 days. Account passwords and login verification codes are not included.",
+        "new_section": "Information we collect"
+      }
+    ],
+    "home": [
+      {
+        "field": "body",
+        "before": "One account for your studios, events, purchases and messages.",
+        "after": "One account for your galleries in My Events, purchased or authorised media in My Gallery, receipts and order status in My Orders, and notifications and support in My Messages."
+      },
+      {
+        "section": "Add your studio or event",
+        "field": "body",
+        "before": "Add your dance studio or competition in My Media. Use the access code supplied by your studio or event where required.",
+        "after": "Add your studio in My Profile, then use My Media → My Events to add a competition or released concert video. Studio gallery codes and concert video access codes are separate; use the code supplied for the media you want to access.",
+        "new_section": "Add your studio or event"
+      },
+      {
+        "section": "Access your photos & videos",
+        "field": "body",
+        "before": "Browse released galleries, purchase your favourites and watch or download the videos available in your account.",
+        "after": "Open added galleries in My Events. Find purchased photos and authorised concert videos in My Gallery, with receipts in My Orders and updates in My Messages.",
+        "new_section": "Access your photos & videos"
+      }
+    ]
+  },
+  "help": [
+    {
+      "slug": "guide-media-account-guide",
+      "before": {
+        "slug": "guide-media-account-guide",
+        "category": "Getting started",
+        "title": "What is in My Events, My Gallery and My Orders?",
+        "summary": "Find galleries, keep your purchases together and check receipts.",
+        "body": "My Events: add a studio or competition using the access code supplied where required, open galleries and explore recommendations. Add concert video access with the separate code supplied by your studio after release.\n\nMy Gallery: use the All, Photos and Videos filters to find purchased media, expand a studio or competition, then open an event or routine album to view and download available files. Adding an event or saving a favourite is not a purchase. Concert videos supplied through your studio also appear in My Gallery after you add their access code. Open the studio, then the event album; the Videos filter goes straight to streaming and downloads.\n\nMy Orders: check order and payment status, open receipts and see whether media is ready, still preparing or past its download period. If payment is pending, follow the status shown before attempting another payment. For expired purchased media, choose Request reactivation; an extension needs DancePro approval.\n\nYour cart is for items you intend to buy. Favourites keep selections for later without placing an order. Prices, package inclusions, eligible discounts and any available account credit are shown during shopping and checkout. Review the final total before paying.",
+        "keywords": "events purchases orders receipts favourites cart packages discounts credit payment preparing reactivation",
+        "sort_order": 11
+      },
+      "after": {
+        "slug": "guide-media-account-guide",
+        "category": "Getting started",
+        "title": "What is in My Events, My Gallery and My Orders?",
+        "summary": "Find galleries, keep your purchases together and check receipts.",
+        "body": "My Events: open galleries you have added to your account. Add your studio in My Profile using its gallery code where required. Add competitions or released concert videos in My Media → My Events; concert video access uses the separate code supplied by your studio.\n\nMy Gallery: use All, Photos or Videos at gallery level, then expand a studio or competition heading. Studio albums group each event’s photos; competition albums group each routine. The filter does not appear inside an album. Concert event albums include a Stream & download this video action; selecting the album under Videos opens streaming and downloads directly.\n\nMy Orders: receipts, order status and available reactivation requests. My Messages: account notifications and support conversations. Adding an event or saving a favourite is not a purchase.",
+        "keywords": "events purchases orders receipts favourites cart packages discounts credit payment preparing reactivation",
+        "sort_order": 11
+      }
+    },
+    {
+      "slug": "guide-download-history",
+      "before": {
+        "slug": "guide-download-history",
+        "category": "Downloads",
+        "title": "Save purchases and understand download history",
+        "summary": "Keep a local copy and check the access dates shown in your account.",
+        "body": "Open My Media → My Gallery, choose All, Photos or Videos and open the event or routine. Use the download control beside an available purchased file. Where a purchased photo folder offers Download all as ZIP, you can save that photo collection together and extract it on your device.\n\nConcert videos use a different download manager: it requests separate video files, not a ZIP. You can also download each video individually. Allow multiple files if your browser asks, and check the browser download list for completed transfers.\n\nA green download tick and the date or count record that a file was requested. They do not prove that the transfer finished or that a copy is still on your device. If a repeat-download prompt appears, check your Downloads or Files folder before requesting another copy.\n\nCheck the streaming and download expiry dates shown for your media; they may be different. Save originals before access ends and keep a backup. Phone downloads normally appear in Files or Downloads; available save/share options depend on the device and file type. For expired purchased media, My Orders provides Request reactivation. Approval is not automatic.",
+        "keywords": "download downloaded history green tick count date ZIP photos files multiple videos phone tablet expiry backup",
+        "sort_order": 14
+      },
+      "after": {
+        "slug": "guide-download-history",
+        "category": "Downloads",
+        "title": "Save purchases and understand download history",
+        "summary": "Keep a local copy and check the access dates shown in your account.",
+        "body": "Open My Media → My Gallery, choose All, Photos or Videos and open the event or routine. Use the download control beside an available purchased file. Where a purchased photo folder offers Download all as ZIP, you can save that photo collection together and extract it on your device.\n\nConcert videos use a different download manager: it requests separate video files, not a ZIP. You can also download each video individually. Allow multiple files if your browser asks, and check the browser download list for completed transfers.\n\nA green download tick and the date or count record that a file was requested. They do not prove that the transfer finished or that a copy is still on your device. If a repeat-download prompt appears, check your Downloads or Files folder before requesting another copy.\n\nCheck the streaming and download expiry dates shown for your media; they may be different. Save originals before access ends and keep a backup. Phone downloads normally appear in Files or Downloads; available save/share options depend on the device and file type. For expired purchased media, My Orders provides Request reactivation. Approval is not automatic.\n\nFor larger photo orders, choose Prepare photo ZIP. You can leave the page; we will add a notification in My Messages when it is ready and email you if media-ready emails are enabled. A large collection may be prepared in separate ZIP parts; download and extract each part. Concert videos remain separate files.\n\nGallery previews may contain a watermark. Your purchased full-resolution photos do not. Album-cover branding may remain. Use the purchased-file download; saving a preview does not download your purchased original.",
+        "keywords": "download downloaded history green tick count date ZIP photos files multiple videos phone tablet expiry backup",
+        "sort_order": 14
+      }
+    },
+    {
+      "slug": "guide-studio-invoice-guide",
+      "before": {
+        "slug": "guide-studio-invoice-guide",
+        "category": "Studio Hub",
+        "title": "View, download and pay studio invoices",
+        "summary": "Quotes, minimum spends and issued invoices in one place.",
+        "body": "Open Studio Hub → Invoices using an account authorised for the studio. The quote and photography minimum-spend summary are shown above the invoices, alongside the booking information in Event timeline. A quote or minimum-spend summary is not itself an invoice to pay.\n\nOpen an issued invoice to check its items, adjustments, notes, balance and due date. Choose Download PDF to save a copy. When online payment is available, use the payment form on that invoice. Otherwise follow the payment instructions shown or contact DancePro.\n\nIf a payment is being verified, use Check payment status and do not pay again. Once recorded, payment details and the remaining balance appear on the invoice. If anything needs correcting, message DancePro before paying.\n\nStudio invoices are separate from personal media purchases: customer order receipts remain in My Media → My Orders. Only authorised studio accounts can view the studio’s invoices.",
+        "keywords": "invoice invoices PDF payment paid balance quote minimum spend discount notes receipt studio",
+        "sort_order": 16
+      },
+      "after": {
+        "slug": "guide-studio-invoice-guide",
+        "category": "Studio Hub",
+        "title": "View, download and pay studio invoices",
+        "summary": "Quotes, minimum spends and issued invoices in one place.",
+        "body": "Open Studio Hub → Invoices using an account authorised for the studio. The quote and photography minimum-spend summary are shown above the invoices, alongside the booking information in Event timeline. A quote or minimum-spend summary is not itself an invoice to pay.\n\nOpen an issued invoice to check its items, adjustments, notes, balance and due date. Choose Download PDF to save a copy. When online payment is available, use the payment form on that invoice. Otherwise follow the payment instructions shown or contact DancePro.\n\nIf a payment is being verified, use Check payment status and do not pay again. Once recorded, payment details and the remaining balance appear on the invoice. If anything needs correcting, message DancePro before paying.\n\nStudio invoices are separate from personal media purchases: customer order receipts remain in My Media → My Orders. Only authorised studio accounts can view the studio’s invoices.\n\nChoose Pay by bank transfer (preferred) or Card on the invoice. Copy the exact balance due, account name, BSB, account number and invoice-number reference. If you report a transfer, the invoice stays unpaid until payment is received and recorded. Do not pay again while a transfer is awaiting confirmation or a card attempt is pending.",
+        "keywords": "invoice invoices PDF payment paid balance quote minimum spend discount notes receipt studio",
+        "sort_order": 16
+      }
+    },
+    {
+      "slug": "guide-studio-review-guide",
+      "before": {
+        "slug": "guide-studio-review-guide",
+        "category": "Studio Hub",
+        "title": "Review, request corrections and release your concert video",
+        "summary": "The studio director controls when the finished concert reaches families.",
+        "body": "Open Studio Hub → Events and find Review & release concert video under Your actions. It becomes available after DancePro has successfully sent the initial review email. Watch every item, including titles, picture, sound and supplied studio videos or slideshows. Preview downloads are disabled until release.\n\nIf changes are needed, use Corrections requested and include the video filename, time in the video and the change needed. Your feedback remains visible. DancePro makes and uploads the corrections, then emails the updated concert link when it is ready to release. Release remains unavailable while corrections are outstanding.\n\nWhen you are happy with all items, tick the review confirmation and choose Release concert video. Released concerts are automatically added to My Gallery for everyone with active Studio Hub access to your studio. Ordinary customers still enter the video access code.\n\nAfter every concert in the original review email has been released, DancePro sends the studio a ready-to-forward message for dancers and families. It also appears under Studio Hub Messages. It lists the concerts, video access codes, streaming and download deadlines, account steps, download and backup advice, photo gallery information and any enabled family invitation options. Forward that message to your participating families; video codes and family sharing settings are not shown on the Studio Hub release page.\n\nEligible customers can use Share with family on the concert player for private invitations without sharing their account password or studio code, when enabled for the studio. Invitations have their own expiry and download limits.\n\nEvent timeline gives estimated delivery dates and preparation deadlines. The video review estimate is not a promise that families can watch on that date: studio review and release must happen first.",
+        "keywords": "studio director review approval corrections release access code video slideshow timeline family handover notification",
+        "sort_order": 17
+      },
+      "after": {
+        "slug": "guide-studio-review-guide",
+        "category": "Studio Hub",
+        "title": "Review, request corrections and release your concert video",
+        "summary": "The studio director controls when the finished concert reaches families.",
+        "body": "Open Studio Hub → Events and find Review & release concert video under Your actions. It becomes available after DancePro has successfully sent the initial review email. Watch every item, including titles, picture, sound and supplied studio videos or slideshows. Preview downloads are disabled until release.\n\nIf changes are needed, use Corrections requested and include the video filename, time in the video and the change needed. Your feedback remains visible. DancePro makes and uploads the corrections, then emails the updated concert link when it is ready to release. Release remains unavailable while corrections are outstanding.\n\nWhen you are happy with all items, tick the review confirmation and choose Release concert video. Released concerts are automatically added to My Gallery for everyone with active Studio Hub access to your studio. Ordinary customers still enter the video access code.\n\nAfter every concert in the original review email has been released, DancePro sends the studio a ready-to-forward message for dancers and families. It also appears under Studio Hub Messages. It lists the concerts, video access codes, streaming and download deadlines, account steps, download and backup advice, photo gallery information and any enabled family invitation options. Forward that message to your participating families; video codes and family sharing settings are not shown on the Studio Hub release page.\n\nEligible customers can use Share with family on the concert player for private invitations without sharing their account password or studio code, when enabled for the studio. Invitations have their own expiry and download limits.\n\nEvent timeline gives estimated delivery dates and preparation deadlines. The video review estimate is not a promise that families can watch on that date: studio review and release must happen first.\n\nOnce every concert in the initial review email has been released, DancePro sends a family handover message with access, account instructions and each concert’s streaming and download deadlines. Video access codes are also in Studio Hub event actions.",
+        "keywords": "studio director review approval corrections release access code video slideshow timeline family handover notification",
+        "sort_order": 17
+      }
+    },
+    {
+      "slug": "refresh-where-do-i-get-the-studio-or-event-access-code",
+      "before": {
+        "category": "Gallery access",
+        "title": "Where do I get the studio or event access code?",
+        "summary": "Ask the studio or event organiser and keep codes private.",
+        "body": "Competition access details may be supplied on the programme, venue flyers, event QR material or by the organiser. Studio photo-gallery access is supplied by your studio. The concert video access code is separate and is sent to families by the studio after the director releases the video.\n\nDancePro does not publicly distribute protected studio video codes. Check the event/year and ask your studio if one is missing. Never post access codes or your account password publicly.",
+        "keywords": null,
+        "sort_order": 120
+      },
+      "after": {
+        "category": "Gallery access",
+        "title": "Where do I get the studio or event access code?",
+        "summary": "Ask the studio or event organiser and keep codes private.",
+        "body": "Competition access details may be supplied on the programme, venue flyers, event QR material or by the organiser. Studio photo-gallery access is supplied by your studio. The concert video access code is separate and is sent to families by the studio after the director releases the video.\n\nDancePro does not publicly distribute protected studio video codes. Check the event/year and ask your studio if one is missing. Never post access codes or your account password publicly.\n\nCurrent media access codes are not case-sensitive. Check the selected year and studio if your code does not work. Account passwords and login verification codes follow their own sign-in rules.",
+        "keywords": null,
+        "sort_order": 120
+      }
+    },
+    {
+      "slug": "refresh-how-do-i-watch-and-save-my-concert",
+      "before": {
+        "category": "Concert videos",
+        "title": "How do I watch and save my concert?",
+        "summary": "Studio release comes first; then add the concert to your account.",
+        "body": "After the studio director releases the concert, use the video access code supplied by your studio to add it in My Media. Open the concert and play available routines. Download individual videos or use the multiple-file manager; allow multiple downloads if the browser asks. Each file downloads separately, not as a concert ZIP.\n\nThe manager counts requests, so also check your browser to confirm completed files. Pause stops new requests rather than cancelling transfers already started. Save files before the expiry shown and keep a backup. Streaming, casting and saved-file playback depend on the device and connection.",
+        "keywords": null,
+        "sort_order": 120
+      },
+      "after": {
+        "category": "Concert videos",
+        "title": "How do I watch and save my concert?",
+        "summary": "Studio release comes first; then add the concert to your account.",
+        "body": "After the studio director releases the concert, use the video access code supplied by your studio to add it in My Media. Open the concert and play available routines. Download individual videos or use the multiple-file manager; allow multiple downloads if the browser asks. Each file downloads separately, not as a concert ZIP.\n\nThe manager counts requests, so also check your browser to confirm completed files. Pause stops new requests rather than cancelling transfers already started. Check the streaming and download deadlines shown for this concert. Save files before the download deadline and keep a backup. Streaming, casting and saved-file playback depend on the device and connection.\n\nCurrent media access codes are not case-sensitive. Check the selected year and studio if your code does not work. Account passwords and login verification codes follow their own sign-in rules.",
+        "keywords": null,
+        "sort_order": 120
+      }
+    },
+    {
+      "slug": "refresh-can-i-print-crop-or-share-my-purchased-images",
+      "before": {
+        "category": "Photos",
+        "title": "Can I print, crop or share my purchased images?",
+        "summary": "Use the full-resolution file and your licence.",
+        "body": "Full-resolution purchased photos are suitable for personal saving, editing, cropping, printing and sharing, subject to the licence. Check the available pixel dimensions and focus for the intended print size; cropping reduces resolution and prints can look darker than a backlit screen. Never print or copy a watermarked preview.\n\nBusiness advertising, studio publicity and other commercial use require the appropriate permission. Eligible studio principals have their account price and agreed attribution requirements. Ask DancePro before using media outside personal use.",
+        "keywords": null,
+        "sort_order": 120
+      },
+      "after": {
+        "category": "Photos",
+        "title": "Can I print, crop or share my purchased images?",
+        "summary": "Use the full-resolution file and your licence.",
+        "body": "Full-resolution purchased photos are suitable for personal saving, editing, cropping, printing and sharing, subject to the licence. Check the available pixel dimensions and focus for the intended print size; cropping reduces resolution and prints can look darker than a backlit screen. Never print or copy a watermarked preview.\n\nBusiness advertising, studio publicity and other commercial use require the appropriate permission. Eligible studio principals have their account price and agreed attribution requirements. Ask DancePro before using media outside personal use.\n\nGallery previews may contain a watermark. Your purchased full-resolution photos do not. Album-cover branding may remain. Use the purchased-file download; saving a preview does not download your purchased original.",
+        "keywords": null,
+        "sort_order": 120
+      }
+    },
+    {
+      "slug": "refresh-how-do-i-send-programmes-seat-numbers-and-slideshows",
+      "before": {
+        "category": "Studio Hub",
+        "title": "How do I send programmes, seat numbers and slideshows?",
+        "summary": "Use Your actions in Studio Hub for each relevant concert.",
+        "body": "Confirm the final family total and reserve seats for each concert when requested. The seats-and-families email gives ten days to respond. Upload the programme and all opening videos, slideshows or supplied clips using the event actions and due dates shown in Studio Hub. The programme helps prepare video titles and gallery folders.\n\nTell DancePro about replacements or late changes. Invoices can be viewed, downloaded as a PDF and paid in the Invoices tab. Photo release is estimated 48 hours after the final event; video approval is estimated two weeks after it. Review the actual timeline for current progress.",
+        "keywords": null,
+        "sort_order": 120
+      },
+      "after": {
+        "category": "Studio Hub",
+        "title": "How do I send programmes, seat numbers and slideshows?",
+        "summary": "Use Your actions in Studio Hub for each relevant concert.",
+        "body": "Confirm the final family total and reserve seats for each concert when requested. The seats-and-families email gives ten days to respond. Upload the programme and all opening videos, slideshows or supplied clips using the event actions and due dates shown in Studio Hub. The programme helps prepare video titles and gallery folders.\n\nTell DancePro about replacements or late changes. Invoices can be viewed, downloaded as a PDF and paid in the Invoices tab. Photo release is estimated 48 hours after the final event; video approval is estimated two weeks after it. Review the actual timeline for current progress.\n\nStudio opening videos and slideshows are supplied as separate files in concert order. Set a professional filename and intended position for each file, such as 18a. Slideshow after item 18. The default ordering leaves supplied files in their numeric/alphabetical order.",
+        "keywords": null,
+        "sort_order": 120
+      }
+    },
+    {
+      "slug": "why-do-i-need-a-gallery-login-code",
+      "before": {
+        "slug": "why-do-i-need-a-gallery-login-code",
+        "title": "Why do I need a gallery access code?",
+        "body": "Choose the correct gallery and enter the access code supplied by DancePro, your studio or the event organiser. In My Media, competition galleries use the event media access code. Concert photo access is linked to the studio verified in My Profile.\n\nA concert video access code is used separately for Download concert video. If access fails, check the event, code and account email, then contact us through Help."
+      },
+      "after": {
+        "slug": "why-do-i-need-a-gallery-login-code",
+        "title": "Why do I need a gallery access code?",
+        "body": "Choose the correct gallery and enter the access code supplied by DancePro, your studio or the event organiser. In My Media, competition galleries use the event media access code. Concert photo access is linked to the studio verified in My Profile.\n\nA concert video access code is used separately for Stream & download concert videos. If access fails, check the event, code and account email, then contact us through Help.\n\nCurrent media access codes are not case-sensitive. Check the selected year and studio if your code does not work. Account passwords and login verification codes follow their own sign-in rules."
+      }
+    },
+    {
+      "slug": "why-are-gallery-photos-watermarked",
+      "before": {
+        "slug": "why-are-gallery-photos-watermarked",
+        "title": "Why are gallery photos watermarked?",
+        "body": "Watermarks protect preview images before purchase. They do not indicate a fault with the original file. Use the purchased download from My orders or My Media after checkout.\n\nDo not screenshot gallery previews as a substitute for purchased media."
+      },
+      "after": {
+        "slug": "why-are-gallery-photos-watermarked",
+        "title": "Why are gallery photos watermarked?",
+        "body": "Gallery previews may contain a watermark. Your purchased full-resolution photos do not. Album-cover branding may remain. Use the purchased-file download; saving a preview does not download your purchased original.\n\nDo not screenshot gallery previews as a substitute for purchased media."
+      }
+    },
+    {
+      "slug": "website-sharing-concert-videos-with-family",
+      "before": {
+        "slug": "website-sharing-concert-videos-with-family",
+        "title": "Sharing concert videos with family",
+        "body": "Open your concert in My Media and choose Family sharing. Select videos and create an invitation for your family member’s email. Copy the link and send it to them. They verify their email without creating an account. You can invite up to three recipients per concert. Invitations must be accepted within 14 days; access lasts up to 30 days after acceptance, within the concert’s original expiry. Where downloads are enabled, save one copy; three download requests per video allow for mistakes. Renewing does not reset that allowance. You can revoke access, but copies already saved cannot be recalled."
+      },
+      "after": {
+        "slug": "website-sharing-concert-videos-with-family",
+        "title": "Share this concert with relatives: limited invitations",
+        "body": "Open your concert in My Media and choose Family sharing. Select videos and create an invitation for your family member’s email. Copy the link and send it to them. They verify their email without creating an account. You can invite up to three recipients per concert. Invitations must be accepted within 14 days; access lasts up to 30 days after acceptance, within the concert’s original expiry. Where downloads are enabled, save one copy; three download requests per video allow for mistakes. Renewing does not reset that allowance. You can revoke access, but copies already saved cannot be recalled.\n\nThis is separate from My Family linked accounts and permissions. Check the streaming and download deadlines shown for this concert and invitation."
+      }
+    }
+  ],
+  "new_help": [
+    {
+      "slug": "guide-my-family-linked-accounts",
+      "category": "Account & privacy",
+      "title": "My Family: linked accounts and permissions",
+      "summary": "Link family accounts without sharing a password.",
+      "body": "Open My Media → My Family to manage linked accounts and invitations. Each person uses their own account and completes the required verification. Review the permissions shown for each linked account; only eligible purchased media can be shared through those permissions. Linking an account does not automatically grant every studio or event access code.\n\nThis is separate from Share this concert with relatives, which creates limited guest invitations for selected concert videos. Those invitations have their own acceptance, streaming and download deadlines. Never share your account password.",
+      "keywords": "family linked accounts permissions invitation guest relatives",
+      "sort_order": 16
+    }
+  ]
+}
