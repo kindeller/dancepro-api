@@ -75,4 +75,12 @@ class StudioInvoice extends Model
     {
         return $this->status !== 'issued' ? ucfirst($this->status) : ($this->hasPendingPayment() ? 'Payment pending' : ($this->balanceCents() === 0 ? 'Paid' : ($this->paidCents() > 0 ? 'Part paid' : ($this->due_date->lt(today()) ? 'Overdue' : 'Unpaid'))));
     }
+
+    public function hasReportedBankTransfer(): bool
+    {
+        $report = $this->events()->whereIn('action', ['bank_transfer_reported', 'bank_transfer_cancelled'])->latest('id')->first();
+
+        return $report?->action === 'bank_transfer_reported'
+            && $this->paidCents() < (int) $report->details['previous_paid_cents'] + (int) $report->details['amount_cents'];
+    }
 }

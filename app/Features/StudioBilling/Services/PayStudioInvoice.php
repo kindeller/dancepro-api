@@ -22,6 +22,7 @@ class PayStudioInvoice
             }
             $this->check($invoice->status === 'issued' && $invoice->balanceCents() > 0, 'There is no payable balance on this invoice.');
             $this->check(! $invoice->hasPendingPayment(), 'A payment is already being processed. Check its status before trying again.');
+            $this->check(! $invoice->hasReportedBankTransfer(), 'Your bank transfer is awaiting confirmation. Do not pay again; contact DancePro if it was not completed.');
             $this->check($this->gateway->available($invoice), 'Online payments are not configured for this invoice.');
             $this->check((int) $data['balance_cents'] === $invoice->balanceCents(), 'The invoice balance has changed. Reload before paying.');
             $payment = $invoice->payments()->create(['idempotency_key' => $data['idempotency_key'], 'user_id' => $actor->id, 'provider' => $this->gateway->mode(), 'status' => 'processing', 'is_test' => $invoice->is_test, 'amount_cents' => $invoice->balanceCents(), 'currency' => 'AUD']);

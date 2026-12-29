@@ -13,3 +13,18 @@ Online payments use a distinct Braintree integration rather than the retail fake
 Manual received payments permit partial balances and require a date and reference. Correcting a manual entry records a reversal with a reason; it does not refund money. Gateway refunds and credit notes need a separate future workflow. Test invoices and sandbox/simulated payments cannot settle live invoices. Local fake mode is refused outside local/testing environments.
 
 No card credentials or live transactions were needed to implement or test this feature. Production activation requires configured gateway credentials/AUD merchant account, sandbox end-to-end verification, HTTPS and the application scheduler. Settlement polling is every 15 minutes; uncertain transactions with no unique provider match remain blocked for staff investigation. This feature does not implement the separate director video-review/payment gate.
+
+### Customer bank-transfer reports — 2 October 2026
+
+A customer report of a bank transfer is an invoice audit event, not a financial
+payment row. Its recorded amount and prior received total allow partial receipts
+to remain pending until the reported amount is confirmed. Authorised studio users
+can withdraw an incomplete report; administrator-confirmed ledger entries remain
+unchanged. Reports and payment attempts share the invoice lock, preventing a new
+card attempt during a reported transfer or unresolved gateway outcome. Only the
+existing confirmed-payment ledger controls paid status and release eligibility.
+
+The owner-confirmed account-holder correction is a narrow, audited exception to
+the issuer snapshot: only the payee name on unpaid invoices with the same
+configured BSB/account was corrected. Totals, destinations, bill-to information,
+paid historical invoices and payment ledger entries are preserved.

@@ -7,7 +7,9 @@ use App\Features\Bookings\Services\StudioBookingPlans;
 use App\Features\Customers\Services\StudioCommunicationHistory;
 use App\Features\StudioBilling\Models\StudioInvoice;
 use App\Features\StudioBilling\Requests\PayStudioInvoiceRequest;
+use App\Features\StudioBilling\Requests\ReportBankTransferRequest;
 use App\Features\StudioBilling\Services\PayStudioInvoice;
+use App\Features\StudioBilling\Services\StudioBankTransfers;
 use App\Features\StudioBilling\Services\StudioInvoiceAccess;
 use App\Features\StudioBilling\Services\StudioInvoiceGateway;
 use App\Features\StudioBilling\Services\StudioInvoicePdf;
@@ -49,6 +51,7 @@ class CustomerStudioInvoiceController extends Controller
     {
         $this->access->invoice($request->user(), $studio, $studioInvoice);
         abort_unless($studioInvoice->status === 'issued' && $studioInvoice->balanceCents() > 0, 422);
+        abort_if($studioInvoice->hasPendingPayment() || $studioInvoice->hasReportedBankTransfer(), 422, 'A payment is awaiting confirmation.');
 
         return response()->json(['token' => $gateway->token($studioInvoice)])->header('Cache-Control', 'no-store');
     }
@@ -73,5 +76,14 @@ class CustomerStudioInvoiceController extends Controller
         $this->access->invoice($request->user(), $studio, $studioInvoice);
 
         return $pdf->download($studioInvoice);
+    }
+
+    public function bankTransfer(ReportBankTransferRequest $request, Studio $studio, StudioInvoice $studioInvoice, StudioBankTransfers $transfers)
+    {
+        $transfers->report($studioInvoice, $request->user(), $request->validated());
+
+        return back()->with('status', $request->validated('action') === 'report'
+            ? 'Waiting for payment to be received and recorded.'
+            : 'Transfer report withdrawn. Check your bank account before making another payment.');
     }
 }

@@ -132,3 +132,45 @@ Rollback deliberately does not recreate the misplaced notifications.
 The Studio-only correction was verified against the local paid invoice: its email
 remains sent, its Studio messages receipt remains present, and its personal inbox
 notification is absent. No payment or email was repeated during the correction.
+
+## Preferred bank transfer and customer reports — 2 October 2026
+
+Issued unpaid invoices offer Bank transfer (preferred), expanded directly below
+Balance due, and Card when available. The amount due, account name, BSB, account
+number and exact invoice-number reference are copyable. The legacy `bank_name`
+setting is the account holder name, as labelled in the settings editor. The owner
+confirmed DancePro Photo & Video locally; only matching unpaid invoice payee names
+were corrected and audited. Bank destinations and ledger entries were preserved.
+
+A linked Studio Hub account can report a completed transfer. The service checks
+invoice ownership, current balance, payable status and pending card attempts under
+the invoice lock. Reporting adds an audit event, not a confirmed payment, and
+never satisfies payment-gated release. Repeated reporting is idempotent. The page
+shows Waiting for payment to be received and recorded and blocks card payment
+and token generation while a transfer is awaiting confirmation. An account can
+withdraw a report if the transfer was not completed; that does not undo receipts.
+
+Administrators still record actual received funds through the existing ledger.
+Partial receipts leave the report pending until its reported amount is received.
+Pending card outcomes hide further payment choices. Test invoices do not offer
+real bank transfers. Support Act as cannot invoke the new payment-report route.
+
+Invoice PDFs and future invoice emails show the same payment wording and exact
+invoice reference; their QR/link opens the authenticated invoice. Card setup waits
+until its panel opens. No bank-feed reconciliation or new provider was added.
+
+## Admin invoice status tags
+
+The Studio invoices list shows coloured labels using confirmed payments and the
+remaining balance: Pending (yellow), Overdue (red), Paid (green), and Partial
+(yellow). An invoice is overdue when a balance remains after its due date; one
+due today is still pending. Overdue partial invoices show both Overdue and
+Partial, so the partial receipt cannot conceal the late balance. Processing
+card payments show an additional yellow Payment processing tag and do not count
+as paid. Draft, Void, Test and zero-value No payment due labels are neutral.
+
+This is a presentation change only; invoice due dates, receipts, ledger entries
+and release/payment gates keep their existing rules.
+
+Admin list status tags appear at the top right of each invoice card, with the
+outstanding balance underneath; the layout is retained on narrow screens.

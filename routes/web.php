@@ -418,6 +418,7 @@ Route::middleware(['auth', 'two-factor.required', 'customer.onboarded'])
         Route::get('{studioInvoice}/token', [CustomerStudioInvoiceController::class, 'token'])->middleware('throttle:10,1')->name('token');
         Route::post('{studioInvoice}/pay', [CustomerStudioInvoiceController::class, 'pay'])->middleware('throttle:5,1')->name('pay');
         Route::post('{studioInvoice}/check-payment', [CustomerStudioInvoiceController::class, 'reconcile'])->middleware('throttle:5,1')->name('reconcile');
+        Route::post('{studioInvoice}/bank-transfer', [CustomerStudioInvoiceController::class, 'bankTransfer'])->middleware('throttle:5,1')->name('bank-transfer');
     });
 
 Route::middleware(['auth', 'admin.required', 'two-factor.required'])

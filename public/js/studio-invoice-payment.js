@@ -3,6 +3,17 @@
     if (!form || form.dataset.mode !== 'braintree') return;
     const button = document.getElementById('pay-invoice');
     const error = document.getElementById('payment-error');
+    const choice = form.closest('[data-payment-method="card"]');
+    if (choice && !choice.open) {
+        await new Promise(resolve => {
+            const opened = () => {
+                if (!choice.open) return;
+                choice.removeEventListener('toggle', opened);
+                resolve();
+            };
+            choice.addEventListener('toggle', opened);
+        });
+    }
     let submitting = false;
     try {
         const response = await fetch(form.dataset.tokenUrl, { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' });
